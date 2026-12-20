@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oracle Tracer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f6;color:#182d44;font:13px "Segoe UI",Arial,sans-serif;--border:#dce3ec;--muted:#63768b;--blue:#1666cc;--navy:#102339}
+header,.flex,.bar,button,.group,.brand,.tag,footer,.tabs{display:flex;align-items:center;gap:8px}header{background:var(--navy);color:white;padding:12px 20px;gap:13px;flex-wrap:wrap}svg{width:16px;height:16px;flex:none;vertical-align:middle}.brand{font-weight:650;letter-spacing:-.45px;font-size:19px;margin-right:9px}.brand svg{width:31px;height:31px;color:#4de0bb;stroke-width:2.6}.group+.group{border-left:1px solid #405065;padding-left:13px}button,select,input{font:inherit;color:inherit;border:1px solid #d3dce7;border-radius:6px;background:white;padding:7px 10px}button,select,tr[data-i]{cursor:pointer}button{white-space:nowrap;font-weight:550;justify-content:center}button:hover{background:#edf4fd}header button{background:#20364e;border-color:#39506a;padding:9px 13px}header button:hover{background:#304d6c}button.primary{background:#15bd94;color:#062e2a;border-color:#15bd94}button.primary:hover{background:#45d7ae}button.stop:not(:disabled){background:#de4852;border-color:#de4852;color:white}button:disabled{opacity:.43;cursor:default}button:focus-visible,input:focus,select:focus{outline:2px solid #549cff}.grow{flex:1}.demo{color:#ffdb96;background:#403b38;border:1px solid #635341;padding:4px 8px;border-radius:5px;font-size:12px}.dot{display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;flex:none}.green{color:#23cd94}.mute,small{color:var(--muted)}small{font-size:12px}main{padding:14px 18px;display:grid;gap:14px;grid-template-rows:minmax(238px,39fr) minmax(345px,61fr);height:calc(100dvh - 94px);min-height:625px}.panel{background:white;border:1px solid #d6dfea;border-radius:9px;box-shadow:0 1px 3px #172a4106;overflow:hidden;display:flex;flex-direction:column;min-width:0}.bar{flex:none;padding:10px 15px;border-bottom:1px solid var(--border);min-height:54px}.bar>svg{color:#2365bc;width:19px;height:19px}h2{font-size:15px;margin:0;letter-spacing:-.2px;font-weight:650}.badge{background:#e9eff7;color:#50647f;font-size:12px;padding:2px 7px;border-radius:5px;font-weight:600}.search{position:relative}.search svg{position:absolute;left:10px;top:8px;color:#74859a}.search input{padding-left:33px;width:clamp(170px,22vw,325px)}.scroll{overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#c4cfdd transparent}table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{padding:8px 13px;border-bottom:1px solid #e8edf3;height:36px}th{font-size:12px;background:#f5f7fb;color:#586b83;position:sticky;top:0;z-index:1;font-weight:600;height:33px}tr[data-i]:hover{background:#f1f7fe}tr.selected,tr.selected:hover{background:#e3f0ff;color:#104885}tr.selected td:first-child{box-shadow:inset 3px 0 #207af0}td:first-child,th:first-child{padding-left:17px}.tag{display:inline-flex;gap:6px;font-size:12px;color:#718097;font-weight:500}.Active,.Tracing{color:#078257}.Blocked,.Error{color:#ce4053}.radio{display:block;border:1px solid #b9c6d6;width:14px;height:14px;border-radius:50%;background:white}.selected .radio{border:4px solid #2273e0}.mono,pre{font:12.5px/1.6 Consolas,monospace}.split{display:grid;grid-template-columns:62% 38%;flex:1;min-height:0}.details{border-left:1px solid var(--border);overflow:auto;scrollbar-width:thin}.tabs{gap:18px;padding:0 15px;border-bottom:1px solid var(--border);position:sticky;top:0;background:white;z-index:2;overflow:auto}.tabs button{border:0;border-radius:0;background:none;color:#65758b;padding:10px 0;border-bottom:2px solid transparent}.tabs button.on{color:var(--blue);border-color:currentColor}.tabs .copy{margin-left:auto;padding:6px}.tabs .copy:hover{background:#edf4fd}.pad{padding:14px 16px}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.kw{color:#6941cd;font-weight:600}.val{color:#bf5416}.code{background:#f7f9fc;border:1px solid #e4eaf3;padding:12px;border-radius:6px;margin:9px 0 14px;color:#193d63;line-height:1.65}.kind{font:600 11px Consolas,monospace;padding:3px 6px;border-radius:4px;background:#eaf0f7;color:#4f647f}.SELECT,.FETCH{background:#e1efff;color:#135dbb}.UPDATE,.WAIT{background:#fff0d7;color:#a45b06}.INSERT,.COMMIT{background:#dff6ed;color:#087956}.BEGIN,.EXEC{background:#efe8ff;color:#7447c8}.ERROR{background:#ffe4e7;color:#b91e42}.snippet{max-width:clamp(115px,20vw,500px);overflow:hidden;text-overflow:ellipsis}.num{text-align:right}#ops td,#ops th{padding-inline:10px}#ops td{height:39px}#ops td:first-child{color:#607892;padding-left:15px}.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px}.kv span{color:var(--muted)}.kv b{overflow-wrap:anywhere}.bind th,.bind td{height:28px;padding:5px 9px;font-size:12px}.bind{margin:6px 0 12px}.empty{padding:30px;text-align:center;color:var(--muted)}footer{background:#fff;border-top:1px solid #d6dfea;height:33px;padding:0 19px;color:var(--muted);font-size:12px}.file{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:28vw}.menu{position:relative}.menu>div{position:absolute;right:0;top:43px;background:white;box-shadow:0 5px 22px #15284522;border:1px solid var(--border);padding:5px;z-index:9;border-radius:8px}.menu>div button{background:white;color:#143453;border:none;width:100%;justify-content:start}.menu>div button:hover{background:#eef5fd}dialog{color:inherit;width:380px;padding:20px;border:none;border-radius:12px}dialog::backdrop{background:#0a21385e}label{display:block;margin:15px 0}label input:not([type=checkbox]){width:100%;display:block;margin-top:6px}input[type=checkbox]{accent-color:var(--blue);vertical-align:middle}#toast{position:fixed;bottom:42px;left:50%;transform:translateX(-50%);background:#132c44;color:white;padding:11px 18px;border-radius:7px;z-index:5}#toast:empty{display:none}.line{height:18px;border-left:1px solid var(--border);margin:0 5px}
+@media(max-width:1100px){header{gap:8px;padding:10px}header button{padding:8px}.brand{font-size:16px;margin:0}.group+.group{padding-left:8px}.split{grid-template-columns:58% 42%}.bar{flex-wrap:wrap}.file{max-width:16vw}main{padding:10px;gap:10px}.demo{display:none}}
+@media(max-width:900px){main{height:auto;grid-template-rows:280px auto}.split{display:block}.split>.scroll{height:260px}.details{border-top:1px solid var(--border);min-height:260px}.bar{padding:9px}.bar .file{max-width:45vw}.snippet{max-width:30vw}footer{height:auto;padding:9px;flex-wrap:wrap}.bar .grow{display:none}header .grow{display:none}.brand{width:100%}.group+.group{border:0;padding:0}.demo{display:inline}.search input{width:170px}.menu>div{right:0}.bar h2{font-size:14px}.split>.scroll table{min-width:660px}}
+</style></head><body>
+<header id="toolbar"></header>
+<main>
+<div class="panel">
+<div class="bar" id="sessionBar"><h2>Sessions</h2><span class="badge" id="total"></span><div class="grow"></div><div class="search"><input type="search" id="query" placeholder="Search SID, user, machine…"></div><select id="status" aria-label="Session status"><option>All statuses</option><option>Active</option><option>Inactive</option><option>Blocked</option></select></div>
+<div class="scroll" id="sessions"></div>
+</div>
+<div class="panel">
+<div class="bar" id="traceBar"><h2>Trace events</h2><span class="badge" id="count"></span><span id="source" class="file mute"></span><span id="running" class="tag Tracing"></span><div class="grow"></div><div class="search"><input type="search" id="find" placeholder="Search trace…"></div><select id="kind" aria-label="Event type"><option>All events</option><option>SQL</option><option>WAIT</option><option>ERROR</option></select></div>
+<div class="split"><div id="ops" class="scroll"></div><div class="details" id="details"></div></div>
+</div>
+</main>
+<footer id="foot"></footer>
+<dialog id="connect"><form id="login"><h2>Connect · Demo</h2><p class="mute">Simulated Oracle 11g connection. No password needed.</p><label>Service name<input id="service" required maxlength="36" value="ERP_PROD"></label><label>Host<input value="db01.example.test" required></label><label>Port<input type="number" min="1" max="65535" value="1521" required></label><div class="flex"><button type="button" onclick="disconnect()">Disconnect</button><div class="grow"></div><button type="button" onclick="$('connect').close()">Cancel</button><button class="primary">Connect</button></div></form></dialog>
+<dialog id="options"><h2>Trace options</h2><label><input id="wait" type="checkbox" checked> Capture waits</label><label><input id="bind" type="checkbox" checked> Capture bind values</label><label>Auto stop in minutes<input id="minutes" type="number" min="1" max="60" value="5"></label><button onclick="if($('minutes').reportValidity())$('options').close()">Done</button></dialog>
+<input type="file" hidden id="picker" accept=".trc,.txt"><div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id),paths={
+pulse:'M2 12h5l3-9 4 18 3-9h5',
+db:'M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+sessions:'M3 4h18v13H3zM8 21h8m-4-4v4M6 10h3l2-3 3 7 2-4h2',
+file:'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6',
+history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l3 2',
+settings:'M3 6h5m4 0h9M3 18h10m4 0h4M8 4h4v4H8zM13 16h4v4h-4z',
+users:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M16 4q6 3 0 7m1 4q5 0 5 6',
+block:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M6 6l12 12',
+radio:'M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0M7 7q-4 5 0 10M17 7q4 5 0 10M4 4q-7 8 0 16M20 4q7 8 0 16',
+right:'M9 6l6 6-6 6',left:'M15 6l-6 6 6 6',play:'M6 4l13 8-13 8z',stop:'M5 5h14v14H5z',search:'M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15l6 6',refresh:'M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6',copy:'M8 8h12v13H8zM15 5V3H4v13h1',close:'M6 6l12 12M6 18L18 6',upload:'M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6',plus:'M12 5v14M5 12h14'}
+const ic=k=>'<svg viewBox="0 0 24 24" fill="'+(['play','stop'].includes(k)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const btn=(name,action,icon='',cls='')=>'<button class="'+cls+'" onclick="'+action+'">'+(icon?ic(icon):'')+name+'</button>'
+const tag=s=>'<span class="tag '+s+'"><i class="dot"></i>'+s+'</span>'
+const kv=obj=>'<div class="kv">'+Object.entries(obj).map(([k,v])=>'<span>'+k+'</span><b>'+esc(v)+'</b>').join('')+'</div>'
+const sql=x=>esc(x).replace(/\b(SELECT|UPDATE|SET|INSERT INTO|VALUES|AND|FROM|WHERE|ORDER BY|DESC)\b/g,'<span class="kw">$1</span>').replace(/:B\d/g,'<span class="val">$&</span>')
+let timer;function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2600)}
+const db='ERP_PROD',base='D:\\oracle\\diag\\rdbms\\erp\\erp\\trace\\'
+let mapped='',rows=Array.from({length:48},(_,i)=>{
+let x=i%8;return {sid:[125,142,188,207,234,259,281,315][x]+400*Math.floor(i/8),serial:1563+i*83,user:['ERP_USER','FINANCE','ERP_USER','REPORTS','INVENTORY','SYS_ADMIN','HR_USER','ERP_USER'][x],machine:['SALES-PC01','ACC-PC04','POS-02','RPT-SRV01','STORE-PC03','DBA-PC','HR-PC02','POS-01'][x],program:['ERP.exe','Finance.exe','POS.exe','JDBC Client','Stock.exe','TOAD.exe','HR.exe','POS.exe'][x],status:i===3||i===19?'Blocked':i%3===0||i===2?'Active':'Inactive',id:(835274591321+i*3487921).toString(32)+'b6z9p',file:'erp_ora_'+(1542+i*37)+'.trc',sql:['SELECT bill_no, customer_id, total_amount\nFROM sales_invoice\nWHERE branch_id = :B1 AND bill_no = :B2','SELECT balance FROM accounts WHERE account_id = :B1','SELECT price FROM items WHERE barcode = :B1','UPDATE report_jobs SET status = :B1 WHERE job_id = :B2','SELECT qty FROM stock WHERE item_id = :B1','SELECT name FROM v$database','SELECT employee_name FROM employees WHERE id = :B1','SELECT item_code FROM items WHERE id = :B1'][x]}})
+
+
+Object.assign(paths,{download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',folder:'M2 18V5h8l3 3h9v3M2 19l3-8h17l-3 8z',down:'M6 9l6 6 6-6',list:'M3 5h18v14H3zM3 10h18M3 14h18M9 5v14'})
+let online=true,service=db,sel=0,active=false,started=0,source=0,trace=[],at=0,tab=0,raw='',file=rows[0].file,local=false,elapsed=0,stopAt,waits=true,binds=true
+const table=(keys,body)=>'<table><thead><tr>'+keys.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
+const empty=s=>'<div class="empty">'+s+'</div>'
+function toolbar(){
+$('toolbar').innerHTML='<div class="brand">'+ic('pulse')+'Oracle Tracer</div><div class="group">'+btn('Connect',"$('connect').showModal()",'db')+btn('Refresh','refresh()','refresh')+'</div><div class="group">'+btn('Start trace','start()','play','primary')+btn('Stop','stopTrace()','stop','stop')+'<button title="Trace options" onclick="options.showModal()">'+ic('settings')+'</button></div><div class="group">'+btn('Open .trc','picker.click()','folder')+'<div class="menu">'+btn('Export '+ic('down'),'toggleMenu()','download')+'<div hidden id="exports">'+btn('Trace file (.trc)','save(0)','file')+btn('Visible events (.csv)','save(1)','list')+btn('SQL statements (.sql)','save(2)','file')+'</div></div></div><div class="grow"></div><span class="demo">Demo mode</span><div class="flex"><i class="dot '+(online?'green':'')+'"></i>'+esc(online?service:'Offline')+'</div>'
+let buttons=$('toolbar').querySelectorAll('button')
+;[active,!online,!online||active||sel<0,!active,active,active,!raw].forEach((v,i)=>buttons[i].disabled=v)
+$('status').disabled=$('query').disabled=active||!online
+}
+function toggleMenu(){$('exports').hidden=!$('exports').hidden}
+document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('exports').hidden=true})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('exports').hidden=true})
+function sessions(){
+let list=rows.map((_,i)=>i).filter(i=>online&&($('status').value==='All statuses'||rows[i].status===$('status').value)&&Object.values(rows[i]).join(' ').toLowerCase().includes($('query').value.trim().toLowerCase()))
+if(!list.includes(sel))sel=list[0]??-1
+$('total').textContent=list.length
+$('sessions').innerHTML=list.length?table(['','SID','Serial #','Username','Machine','Program','Status','SQL ID','Trace file'],list.map(i=>{let r=rows[i];return '<tr data-i="'+i+'" class="'+(i===sel?'selected':'')+'"><td><i class="radio"></i></td><td><b>'+r.sid+'</b></td><td>'+r.serial+'</td><td>'+r.user+'</td><td>'+r.machine+'</td><td>'+r.program+'</td><td>'+tag(active&&i===sel?'Tracing':r.status)+'</td><td class="mono">'+r.id+'</td><td class="mono mute">'+r.file+'</td></tr>'}).join('')):empty(online?'No matching sessions':'Connect to see sessions, or open a trace file.')
+toolbar();footer()}
+function refresh(){sessions();toast('Demo sessions refreshed')}
+$('sessions').onclick=e=>{let tr=e.target.closest('[data-i]');if(!tr)return;if(active)return toast('Stop the current trace before switching sessions.');sel=+tr.dataset.i;sessions()}
+$('query').oninput=$('status').onchange=()=>{sessions();$('sessions').scrollTop=0}
+$('login').onsubmit=e=>{e.preventDefault();service=$('service').value;online=true;$('connect').close();sessions();toast('Connected · Demo mode')}
+function disconnect(){online=false;$('connect').close();sessions()}
+function footer(){
+$('foot').innerHTML=ic('db')+(online?'Oracle 11g R2 · Demo':'Disconnected')+'<span class="line"></span>'+(sel>=0?'Selected SID <b>'+rows[sel].sid+'</b>':'No session selected')+'<span class="grow"></span>'+(local?'Local file · Basic parsing':'Simulated trace')+'<span class="line"></span>'+trace.length+' events · '+(raw.length/1024).toFixed(1)+' KB'
+$('running').innerHTML=active?'<i class="dot"></i> Recording '+new Date(Date.now()-started).toISOString().slice(11,19):''
+}
+const statements=[rows[0].sql,'SELECT item_code, qty, price\nFROM invoice_lines\nWHERE bill_no = :B1','UPDATE stock SET qty = qty - :B1\nWHERE item_code = :B2','INSERT INTO invoice_log (bill_no, user_id)\nVALUES (:B1, :B2)','SELECT customer_name FROM customers\nWHERE customer_id = :B1','BEGIN post_invoice(:B1); END;','COMMIT']
+function addDemo(){
+let i=trace.length,j=i%8,r=rows[source],s=j===0?r.sql:statements[j>3?j-1:j],w=j===3&&waits,ms=[12480,3250,45710,3510,9830,621,20830,1280][j],n=[1,12,4,0,1,1,0,0][j],kind=w?'WAIT':s.split(' ')[0],id=i+1
+let values=binds&&!w?Array.from(s.matchAll(/:B\d/g),([name],k)=>[name,'NUMBER',String([[3,10251],[10251],[2,721],[10251,16],[183],[10251],[]][statements.indexOf(s)]?.[k]??(k+1))]):[]
+let block=w?"WAIT #"+i+": nam='db file sequential read' ela= "+ms+" file#=4 block#=12345 blocks=1":'PARSING IN CURSOR #'+id+" len="+s.length+" dep=0 sqlid='"+(j===0?r.id:(7145288932+i).toString(32)+'c3b95s')+"'\n"+s+"\nEND OF STMT\n"+(values.length?'BINDS #'+id+':\n'+values.map((b,k)=>' Bind#'+k+'\n  oacdty=02\n  value='+b[2]).join('\n')+'\n':'')+'EXEC #'+id+':c=350,e='+ms+',r='+n
+raw+=block+'\n';trace.push({kind,s:w?'db file sequential read':s,n,ms:ms/1000,values,block})
+}
+function resetView(){at=tab=0;$('find').value='';$('kind').value='All events';$('ops').scrollTop=0}
+function start(){if(sel<0||active)return
+source=sel;local=false;file=rows[sel].file;trace=[];raw='';waits=$('wait').checked;binds=$('bind').checked;active=true;started=Date.now();stopAt=started+60000*Number($('minutes').value||5);resetView();addDemo();sessions();eventsGrid()}
+function stopTrace(){active=false;sessions();eventsGrid();toast('Trace stopped · Ready to export')}
+setInterval(()=>{if(active){if(Date.now()>=stopAt)return stopTrace();addDemo();eventsGrid()}},1000)
+function visible(){let q=$('find').value.toLowerCase(),k=$('kind').value;return trace.map((_,i)=>i).filter(i=>{let a=trace[i];return (k==='All events'||(k==='SQL'?!['WAIT','ERROR'].includes(a.kind):a.kind===k))&&(a.s+' '+a.kind).toLowerCase().includes(q)})}
+function eventsGrid(){
+let list=visible();if(!list.includes(at))at=list[0]??-1
+$('source').textContent=(local?'':'SID '+rows[source].sid+'  ·  ')+file
+$('source').title=local?file:base+file
+$('count').textContent=list.length
+let el=$('ops'),scroll=el.scrollTop,follow=active&&el.scrollHeight-el.clientHeight-scroll<6
+el.innerHTML=list.length?table(['#','Type','Statement / Event','Time (ms)','Rows'],list.map(i=>{let a=trace[i];return '<tr data-i="'+i+'" class="'+(i===at?'selected':'')+'"><td>'+(i+1)+'</td><td><span class="kind '+esc(a.kind)+'">'+esc(a.kind)+'</span></td><td class="mono snippet">'+esc(a.s)+'</td><td class="num">'+(a.ms==null?'—':a.ms.toFixed(3))+'</td><td class="num">'+(a.n??'—')+'</td></tr>'}).join('')):empty(trace.length?'No matching events':'No recognized events. See raw trace.')
+el.scrollTop=follow?el.scrollHeight:scroll
+if(!active||$('details').dataset.key!==file+'-'+at||trace.length===1)details()
+footer()}
+$('ops').onclick=e=>{let tr=e.target.closest('[data-i]');if(!tr)return;at=+tr.dataset.i;tab=0;$('ops').querySelector('.selected')?.classList.remove('selected');tr.classList.add('selected');details()}
+$('find').oninput=$('kind').onchange=()=>{eventsGrid();$('ops').scrollTop=0}
+function details(){
+let a=trace[at],d=$('details');d.dataset.key=file+'-'+at;d.scrollTop=0
+if(!a){d.innerHTML=trace.length?'':'<pre class="pad">'+esc(raw.slice(0,10000))+'</pre>';return}
+let isSql=!['WAIT','ERROR'].includes(a.kind)
+d.innerHTML='<div class="tabs">'+['Details','Raw trace'].map((v,i)=>btn(v,'tab='+i+';details()','',tab===i?'on':'')).join('')+'<button class="copy" title="Copy text" onclick="copyEvent()">'+ic('copy')+' Copy</button></div><div class="pad">'+(tab?'<pre>'+esc(a.block)+'</pre>':'<div class="flex"><b>'+(isSql?'SQL statement':'Event')+' #'+(at+1)+'</b><span class="grow"></span><span class="kind '+esc(a.kind)+'">'+esc(a.kind)+'</span></div><pre class="code">'+sql(a.s)+'</pre>'+(isSql?'<b>Bind variables</b><div class="bind">'+(a.values.length?table(['Name','Type','Value'],a.values.map(v=>'<tr>'+v.map(c=>'<td class="mono">'+esc(c)+'</td>').join('')+'</tr>').join('')):'<small>No captured values</small>')+'</div>':'')+kv({'Elapsed':a.ms==null?'—':a.ms.toFixed(3)+' ms','Rows':a.n??'—'}))+'</div>'}
+async function copyEvent(){try{await navigator.clipboard.writeText(tab?trace[at].block:trace[at].s);toast('Copied')}catch{toast('Select text and press Ctrl+C')}}
+
+
+let original
+function parse(text){
+let result=[],cursors=new Map(),lines=text.split(/\r?\n/),cursor,bind=null,idx=0
+for(let i=0;i<lines.length;i++){
+let line=lines[i],m=line.match(/^PARSING IN CURSOR #(\d+)/)
+if(m){let k=i;while(i+1<lines.length&&lines[i+1].trim()!=='END OF STMT')i++
+let s=lines.slice(k+1,i+1).join('\n').trim();if(i+1<lines.length)i++
+cursor={s,kind:s.match(/^\s*(\w+)/)?.[1].toUpperCase()||'SQL',block:lines.slice(k,i+1).join('\n'),values:[]};cursors.set(m[1],cursor);result.push(cursor);bind=null;continue}
+m=line.match(/^(PARSE|EXEC|FETCH|WAIT|ERROR|BINDS) #(\d+)/)
+if(m){let type=m[1],c=cursors.get(m[2]);bind=null;idx=0
+let us=line.match(/\b(?:ela|e)=\s*(\d+)/)?.[1],ms=us===undefined?null:+us/1000,n=line.match(/\br=(\d+)/)?.[1]
+if(!c||type==='WAIT'||type==='ERROR'){result.push({kind:type,s:line.match(/nam='([^']+)'/)?.[1]||line,block:line,values:[],ms,n});continue}
+if(type==='BINDS')bind=c
+c.block+='\n'+line
+if(ms!=null)c.ms=(c.ms||0)+ms
+if(n!=null&&type!=='PARSE')c.n=(c.n||0)+Number(n)
+}else if(bind){bind.block+='\n'+line;if(/^\s*Bind#/.test(line))bind.typ='—'
+let t=line.match(/oacdty=(\d+)/);if(t)bind.typ=({1:'VARCHAR2',2:'NUMBER',12:'DATE'})[+t[1]]||t[1]
+let v=line.match(/^\s*value=(.*)/);if(v)bind.values.push([bind.s.match(/:\w+/g)?.[idx++]||'Bind #'+idx,bind.typ||'—',v[1]])}
+}
+return result}
+$('picker').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||active)return
+if(f.size>5*1024*1024)return toast('Preview limit: 5 MB')
+try{let text=await f.text(),items=parse(text);if(active)return
+if(items.length>5000)return toast('Preview limit: 5,000 events')
+original=f;file=f.name;local=true;raw=text;trace=items;resetView();eventsGrid();toolbar();toast('Local preview · Basic SQL, waits and errors')}catch{toast('Could not read trace')}}
+function save(k){
+$('exports').hidden=true
+let list=visible().map(i=>trace[i]),csv=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'
+let body=k===0?(local?original:raw):k===1?'\ufeffType,Statement,Elapsed_ms,Rows\r\n'+list.map(a=>[a.kind,a.s,a.ms,a.n].map(csv).join(',')).join('\r\n'):list.filter(a=>!['WAIT','ERROR','BINDS','EXEC','FETCH','PARSE'].includes(a.kind)).map(a=>a.s.replace(/;?$/,';')).join('\n\n')
+let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([body],{type:'application/octet-stream'}));link.download=file.replace(/\.[^.]+$/,'')+['.trc','.csv','.sql'][k];link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
+$('sessionBar').insertAdjacentHTML('afterbegin',ic('sessions'))
+$('traceBar').insertAdjacentHTML('afterbegin',ic('list'))
+for(let el of document.querySelectorAll('.search'))el.insertAdjacentHTML('afterbegin',ic('search'))
+for(let i=0;i<12;i++)addDemo()
+sessions();eventsGrid()
+</script></body></html>

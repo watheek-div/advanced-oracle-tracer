@@ -1,0 +1,10 @@
+.tools/
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.trc
+*.trm
+*.log
+.env
