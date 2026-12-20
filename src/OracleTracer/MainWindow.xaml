@@ -16,6 +16,7 @@
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         PreviewKeyDown="Window_PreviewKeyDown">
+    <!-- Design convention: Render statuses, warnings, event types, and counts as readable plain text (parenthesized counts, selected-row background); do not add tags, pills, badges, chips, or status dots. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -238,36 +239,27 @@
                     </Border>
                 </WrapPanel>
 
-                <!-- Right Status Indicator -->
+                <!-- Right Status Text -->
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             VerticalAlignment="Center"
                             Margin="10,2,0,2">
-                    <Border Background="{StaticResource PreviewBadgeBgBrush}"
-                            BorderBrush="{StaticResource PreviewBadgeBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="5"
-                            Padding="8,3"
-                            Margin="0,0,12,0"
-                            ToolTip="Workspace UI shell only — database connection, trace parsing, live capture, and export are pending.">
-                        <TextBlock Text="{Binding EnvironmentBadgeText}"
-                                   Foreground="{StaticResource PreviewBadgeFgBrush}"
-                                   FontSize="11.5"
-                                   FontWeight="SemiBold" />
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="7"
-                                 Height="7"
-                                 Fill="{StaticResource StatusOfflineDotBrush}"
-                                 Margin="0,0,7,0"
-                                 VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding ConnectionStatusText}"
-                                   Foreground="{StaticResource StatusToolbarTextBrush}"
-                                   FontSize="12.5"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
+                    <TextBlock Text="{Binding EnvironmentBadgeText}"
+                               Foreground="{StaticResource StatusToolbarMutedTextBrush}"
+                               FontSize="12"
+                               FontWeight="Normal"
+                               VerticalAlignment="Center"
+                               ToolTip="Workspace UI shell only — database connection, trace parsing, live capture, and export are pending." />
+                    <TextBlock Text="·"
+                               Foreground="{StaticResource StatusToolbarMutedTextBrush}"
+                               FontSize="12"
+                               Margin="8,0"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ConnectionStatusText}"
+                               Foreground="{StaticResource StatusToolbarTextBrush}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -324,16 +316,12 @@
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            VerticalAlignment="Center" />
-                                <Border Background="{StaticResource BadgeBgBrush}"
-                                        CornerRadius="5"
-                                        Padding="7,2"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding VisibleSessionCount}"
-                                               Foreground="{StaticResource BadgeFgBrush}"
-                                               FontSize="11.5"
-                                               FontWeight="SemiBold" />
-                                </Border>
+                                <TextBlock Text="{Binding VisibleSessionCount, StringFormat='({0})'}"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="13.5"
+                                           FontWeight="Normal"
+                                           Margin="6,0,0,0"
+                                           VerticalAlignment="Center" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -423,32 +411,6 @@
                                   SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
                                   AutomationProperties.Name="Sessions">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Width="40" CanUserResize="False" CanUserSort="False" Header="">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Border Width="14"
-                                                    Height="14"
-                                                    CornerRadius="7"
-                                                    Background="White"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="BorderBrush" Value="{StaticResource RadioBorderBrush}" />
-                                                        <Setter Property="BorderThickness" Value="1" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
-                                                                <Setter Property="BorderBrush" Value="{StaticResource BlueSelectBarBrush}" />
-                                                                <Setter Property="BorderThickness" Value="4" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                            </Border>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-
                                 <DataGridTextColumn Header="SID" Width="84" Binding="{Binding Sid}">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
@@ -493,24 +455,16 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTemplateColumn Header="Status" Width="104" SortMemberPath="Status">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Ellipse Width="7"
-                                                         Height="7"
-                                                         Margin="0,0,6,0"
-                                                         VerticalAlignment="Center"
-                                                         Fill="{Binding Status, Converter={StaticResource SessionStatusBrushConverter}}" />
-                                                <TextBlock Text="{Binding Status}"
-                                                           FontSize="12"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{Binding Status, Converter={StaticResource SessionStatusBrushConverter}}"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Status" Width="104" SortMemberPath="Status" Binding="{Binding Status}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontSize" Value="12" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter Property="Foreground" Value="{Binding Status, Converter={StaticResource SessionStatusBrushConverter}}" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
 
                                 <DataGridTextColumn Header="SQL ID" Width="136" Binding="{Binding SqlId}">
                                     <DataGridTextColumn.ElementStyle>
@@ -545,23 +499,19 @@
                                     MaxWidth="520"
                                     IsHitTestVisible="False"
                                     Visibility="{Binding HasVisibleSessions, Converter={StaticResource InverseBoolToVisConverter}}">
-                            <Border Width="36"
-                                    Height="36"
-                                    CornerRadius="18"
-                                    Background="{StaticResource BadgeBgBrush}"
-                                    HorizontalAlignment="Center"
-                                    Margin="0,0,0,10">
-                                <Viewbox Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Canvas Width="24" Height="24">
-                                        <Path Data="{StaticResource IconDatabase}"
-                                              Stroke="{StaticResource TextMutedBrush}"
-                                              StrokeThickness="1.9"
-                                              StrokeStartLineCap="Round"
-                                              StrokeEndLineCap="Round"
-                                              StrokeLineJoin="Round" />
-                                    </Canvas>
-                                </Viewbox>
-                            </Border>
+                            <Viewbox Width="22"
+                                     Height="22"
+                                     HorizontalAlignment="Center"
+                                     Margin="0,0,0,10">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="{StaticResource IconDatabase}"
+                                          Stroke="{StaticResource TextMutedBrush}"
+                                          StrokeThickness="1.9"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round" />
+                                </Canvas>
+                            </Viewbox>
                             <TextBlock Text="{Binding SessionsEmptyTitle}"
                                        FontSize="13.5"
                                        FontWeight="SemiBold"
@@ -629,22 +579,18 @@
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            VerticalAlignment="Center" />
-                                <Border Background="{StaticResource BadgeBgBrush}"
-                                        CornerRadius="5"
-                                        Padding="7,2"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding VisibleEventCount}"
-                                               Foreground="{StaticResource BadgeFgBrush}"
-                                               FontSize="11.5"
-                                               FontWeight="SemiBold" />
-                                </Border>
+                                <TextBlock Text="{Binding VisibleEventCount, StringFormat='({0})'}"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="13.5"
+                                           FontWeight="Normal"
+                                           Margin="6,0,0,0"
+                                           VerticalAlignment="Center" />
                             </StackPanel>
 
                             <!-- Selected Offline File / Source Status -->
                             <Grid Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                                 <TextBlock Text="No trace selected"
-                                           Foreground="{StaticResource TextPlaceholderBrush}"
+                                           Foreground="{StaticResource TextMutedBrush}"
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"
@@ -656,19 +602,12 @@
                                     <StackPanel DockPanel.Dock="Right"
                                                 Orientation="Horizontal"
                                                 VerticalAlignment="Center"
-                                                Margin="8,0,0,0">
-                                        <Border Background="{StaticResource PendingBadgeBgBrush}"
-                                                BorderBrush="{StaticResource PendingBadgeBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="4"
-                                                Padding="6,1"
-                                                VerticalAlignment="Center"
-                                                ToolTip="Offline file selected only. Trace file parsing is not yet implemented.">
-                                            <TextBlock Text="Parser pending"
-                                                       FontSize="11"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{StaticResource PendingBadgeFgBrush}" />
-                                        </Border>
+                                                Margin="6,0,0,0">
+                                        <TextBlock Text="· Parser pending"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource PendingTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   ToolTip="Offline file selected only. Trace file parsing is not yet implemented." />
                                         <Button x:Name="ClearTraceFileButton"
                                                 Style="{StaticResource InlineGhostButtonStyle}"
                                                 Content="Clear"
@@ -795,23 +734,17 @@
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
 
-                                    <DataGridTemplateColumn Header="Type" Width="86" SortMemberPath="Kind">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding Kind, Converter={StaticResource EventKindBgConverter}}"
-                                                        CornerRadius="4"
-                                                        Padding="6,2"
-                                                        HorizontalAlignment="Left"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Kind}"
-                                                               FontFamily="Consolas"
-                                                               FontSize="11"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{Binding Kind, Converter={StaticResource EventKindFgConverter}}" />
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Type" Width="86" SortMemberPath="Kind" Binding="{Binding Kind}">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontFamily" Value="Consolas" />
+                                                <Setter Property="FontSize" Value="12" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                <Setter Property="Foreground" Value="{Binding Kind, Converter={StaticResource EventKindFgConverter}}" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
 
                                     <DataGridTextColumn Header="Statement / Event" Width="*" MinWidth="180" Binding="{Binding Summary}">
                                         <DataGridTextColumn.ElementStyle>
@@ -864,23 +797,19 @@
                                         MaxWidth="440"
                                         IsHitTestVisible="False"
                                         Visibility="{Binding HasVisibleEvents, Converter={StaticResource InverseBoolToVisConverter}}">
-                                <Border Width="38"
-                                        Height="38"
-                                        CornerRadius="19"
-                                        Background="{StaticResource BadgeBgBrush}"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,0,0,10">
-                                    <Viewbox Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Canvas Width="24" Height="24">
-                                            <Path Data="{StaticResource IconFile}"
-                                                  Stroke="{StaticResource TextMutedBrush}"
-                                                  StrokeThickness="1.9"
-                                                  StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round"
-                                                  StrokeLineJoin="Round" />
-                                        </Canvas>
-                                    </Viewbox>
-                                </Border>
+                                <Viewbox Width="22"
+                                         Height="22"
+                                         HorizontalAlignment="Center"
+                                         Margin="0,0,0,10">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{StaticResource IconFile}"
+                                              Stroke="{StaticResource TextMutedBrush}"
+                                              StrokeThickness="1.9"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
                                 <TextBlock Text="{Binding EventsEmptyTitle}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
@@ -929,17 +858,13 @@
                                                 </StackPanel.Style>
 
                                                 <DockPanel Margin="0,0,0,9">
-                                                    <Border DockPanel.Dock="Right"
-                                                            Background="{Binding SelectedEvent.Kind, Converter={StaticResource EventKindBgConverter}}"
-                                                            CornerRadius="4"
-                                                            Padding="6,2"
-                                                            VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding SelectedEvent.Kind}"
-                                                                   FontFamily="Consolas"
-                                                                   FontSize="11"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{Binding SelectedEvent.Kind, Converter={StaticResource EventKindFgConverter}}" />
-                                                    </Border>
+                                                    <TextBlock DockPanel.Dock="Right"
+                                                               Text="{Binding SelectedEvent.Kind}"
+                                                               FontFamily="Consolas"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{Binding SelectedEvent.Kind, Converter={StaticResource EventKindFgConverter}}"
+                                                               VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding SelectedEventHeading}"
                                                                FontSize="13.5"
                                                                FontWeight="SemiBold"
@@ -1077,17 +1002,11 @@
                                                            FontWeight="SemiBold"
                                                            Foreground="{StaticResource TextSecondaryBrush}"
                                                            Margin="0,0,0,6" />
-                                                <Border Background="{StaticResource SurfaceSubtleBrush}"
-                                                        BorderBrush="{StaticResource BorderRowBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="6"
-                                                        Padding="10,8"
-                                                        Margin="0,0,0,14">
-                                                    <TextBlock Text="{Binding DetailsOfflineNote}"
-                                                               FontSize="12"
-                                                               Foreground="{StaticResource TextMutedBrush}"
-                                                               TextWrapping="Wrap" />
-                                                </Border>
+                                                <TextBlock Text="{Binding DetailsOfflineNote}"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource TextMutedBrush}"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,0,0,14" />
 
                                                 <TextBlock Text="SQL"
                                                            FontSize="12"

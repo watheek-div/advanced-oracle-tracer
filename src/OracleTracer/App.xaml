@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:OracleTracer">
     <Application.Resources>
+        <!-- Design convention: Avoid tags, pills, badges, chips, status dots, and glowing indicators; show status, warnings, event types, and parenthesized counts as readable plain text and use row background for selection. -->
         <!-- Color Palette -->
         <SolidColorBrush x:Key="WindowBgBrush" Color="#EDF1F6" />
         <SolidColorBrush x:Key="NavyBrush" Color="#102339" />
@@ -54,17 +55,10 @@
         <SolidColorBrush x:Key="ButtonLightPressedBgBrush" Color="#DFECFC" />
         <SolidColorBrush x:Key="FocusRingBrush" Color="#549CFF" />
 
-        <SolidColorBrush x:Key="BadgeBgBrush" Color="#E9EFF7" />
-        <SolidColorBrush x:Key="BadgeFgBrush" Color="#50647F" />
-        <SolidColorBrush x:Key="PreviewBadgeBgBrush" Color="#403B38" />
-        <SolidColorBrush x:Key="PreviewBadgeBorderBrush" Color="#635341" />
-        <SolidColorBrush x:Key="PreviewBadgeFgBrush" Color="#FFDB96" />
-        <SolidColorBrush x:Key="PendingBadgeBgBrush" Color="#FFF3DC" />
-        <SolidColorBrush x:Key="PendingBadgeBorderBrush" Color="#E8CD96" />
-        <SolidColorBrush x:Key="PendingBadgeFgBrush" Color="#8A570C" />
+        <SolidColorBrush x:Key="PendingTextBrush" Color="#8A570C" />
 
-        <SolidColorBrush x:Key="StatusOfflineDotBrush" Color="#7E91A6" />
         <SolidColorBrush x:Key="StatusToolbarTextBrush" Color="#DDE6F0" />
+        <SolidColorBrush x:Key="StatusToolbarMutedTextBrush" Color="#C2D0E0" />
         <SolidColorBrush x:Key="RadioBorderBrush" Color="#B9C6D6" />
         <SolidColorBrush x:Key="SplitterRestBrush" Color="#C8D3E1" />
         <SolidColorBrush x:Key="ScrollbarThumbBrush" Color="#C4CFDD" />
@@ -90,7 +84,6 @@
         <Geometry x:Key="IconClose">M6,6 L18,18 M6,18 L18,6</Geometry>
 
         <!-- Converters -->
-        <local:EventKindToBackgroundConverter x:Key="EventKindBgConverter" />
         <local:EventKindToForegroundConverter x:Key="EventKindFgConverter" />
         <local:SessionStatusToBrushConverter x:Key="SessionStatusBrushConverter" />
         <local:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVisConverter" />
