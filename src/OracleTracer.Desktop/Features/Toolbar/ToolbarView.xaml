@@ -69,9 +69,10 @@
                         <Button x:Name="RefreshButton"
                                 Style="{StaticResource ToolbarButtonStyle}"
                                 IsEnabled="{Binding CanRefresh}"
-                                ToolTip="Refresh — session listing is not yet implemented."
+                                ToolTip="{Binding RefreshButtonToolTip}"
                                 AutomationProperties.Name="Refresh"
-                                AutomationProperties.HelpText="Session listing is not yet implemented.">
+                                AutomationProperties.HelpText="{Binding RefreshButtonToolTip}"
+                                Click="RefreshButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center">
                                     <Canvas Width="24" Height="24">
@@ -227,7 +228,7 @@
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
-                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Session listing, live tracing, trace parsing, and export are pending." />
+                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Live tracing, trace parsing, and export are pending." />
                 <TextBlock Text="·"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"

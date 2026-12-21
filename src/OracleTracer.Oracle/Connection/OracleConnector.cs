@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Data.Common;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Oracle.ManagedDataAccess.Client;
+using OracleTracer.Sessions;
 
 namespace OracleTracer.Connection;
 
@@ -10,6 +13,15 @@ public sealed class OracleConnector : IOracleConnector
 {
     private const string IdentityQuery =
         "SELECT SYS_CONTEXT('USERENV','DB_NAME'), SYS_CONTEXT('USERENV','INSTANCE_NAME') FROM DUAL";
+
+    // Oracle 11g R2 compatible read-only local-instance query for user sessions only.
+    // LEFT JOIN keeps sessions whose V$PROCESS row or TRACEFILE is missing.
+    private const string SessionsQuery =
+        "SELECT s.SID, s.SERIAL#, s.USERNAME, s.MACHINE, s.PROGRAM, s.STATUS, s.SQL_ID, s.SQL_TRACE, p.TRACEFILE " +
+        "FROM V$SESSION s " +
+        "LEFT JOIN V$PROCESS p ON s.PADDR = p.ADDR " +
+        "WHERE s.TYPE = 'USER' " +
+        "ORDER BY s.SID, s.SERIAL#";
 
     public async Task<IOracleDatabaseConnection> OpenAsync(
         OracleConnectionSettings settings,
@@ -55,7 +67,9 @@ public sealed class OracleConnector : IOracleConnector
 
     private sealed class OracleDatabaseConnection : IOracleDatabaseConnection
     {
+        private readonly object _operationGate = new();
         private readonly OracleConnection _connection;
+        private WorkerCancellationBridge? _activeCancellation;
         private bool _disposed;
 
         public OracleDatabaseConnection(OracleConnection connection, DatabaseIdentity identity)
@@ -66,27 +80,184 @@ public sealed class OracleConnector : IOracleConnector
 
         public DatabaseIdentity Identity { get; }
 
-        public bool IsOpen => !_disposed && _connection.State == System.Data.ConnectionState.Open;
+        public bool IsOpen
+        {
+            get
+            {
+                lock (_operationGate)
+                {
+                    return !_disposed && _connection.State == System.Data.ConnectionState.Open;
+                }
+            }
+        }
+
+        public async Task<IReadOnlyList<OracleSessionInfo>> ListSessionsAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            OracleCommand command;
+            WorkerCancellationBridge cancellationBridge;
+            CancellationTokenRegistration commandRegistration;
+            lock (_operationGate)
+            {
+                if (_disposed || _connection.State != System.Data.ConnectionState.Open)
+                {
+                    throw new InvalidOperationException("The Oracle connection is not open.");
+                }
+
+                command = _connection.CreateCommand();
+                WorkerCancellationBridge? createdBridge = null;
+                try
+                {
+                    command.CommandText = SessionsQuery;
+                    command.CommandTimeout = OracleConnectionSettings.DefaultConnectionTimeoutSeconds;
+                    createdBridge = new WorkerCancellationBridge();
+                    commandRegistration = createdBridge.DriverToken.Register(CancelCommand, command);
+                    cancellationBridge = createdBridge;
+                    _activeCancellation = cancellationBridge;
+                }
+                catch
+                {
+                    createdBridge?.Dispose();
+                    command.Dispose();
+                    throw;
+                }
+            }
+
+            DbDataReader? reader = null;
+            try
+            {
+                cancellationBridge.Start(cancellationToken);
+                CancellationToken driverToken = cancellationBridge.DriverToken;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                reader = await command.ExecuteReaderAsync(driverToken).ConfigureAwait(false);
+                var sessions = new List<OracleSessionInfo>();
+                while (await reader.ReadAsync(driverToken).ConfigureAwait(false))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    sessions.Add(ReadSessionRow(reader));
+                }
+
+                return sessions;
+            }
+            finally
+            {
+                try
+                {
+                    await cancellationBridge.CompleteAndWaitAsync().ConfigureAwait(false);
+                    reader?.Dispose();
+                }
+                finally
+                {
+                    lock (_operationGate)
+                    {
+                        if (ReferenceEquals(_activeCancellation, cancellationBridge))
+                        {
+                            _activeCancellation = null;
+                        }
+                    }
+
+                    commandRegistration.Dispose();
+                    cancellationBridge.Dispose();
+                    command.Dispose();
+                }
+            }
+        }
 
         public void Close()
         {
-            if (_disposed)
+            WorkerCancellationBridge? cancellation;
+            lock (_operationGate)
             {
-                return;
+                if (_disposed)
+                {
+                    return;
+                }
+
+                cancellation = _activeCancellation;
             }
 
-            _connection.Close();
+            cancellation?.RequestCancel();
+
+            lock (_operationGate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _connection.Close();
+            }
         }
 
         public void Dispose()
         {
-            if (_disposed)
+            WorkerCancellationBridge? cancellation;
+            lock (_operationGate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                cancellation = _activeCancellation;
+                _activeCancellation = null;
+            }
+
+            cancellation?.RequestCancel();
+            _connection.Dispose();
+        }
+
+        private static OracleSessionInfo ReadSessionRow(DbDataReader reader) =>
+            new(
+                ReadInt32(reader, 0),
+                ReadInt32(reader, 1),
+                ReadNullableString(reader, 2),
+                ReadNullableString(reader, 3),
+                ReadNullableString(reader, 4),
+                ReadNullableString(reader, 5),
+                ReadNullableString(reader, 6),
+                ReadNullableString(reader, 7),
+                ReadNullableString(reader, 8));
+
+        private static int ReadInt32(DbDataReader reader, int ordinal)
+        {
+            if (reader.IsDBNull(ordinal))
+            {
+                return 0;
+            }
+
+            object value = reader.GetValue(ordinal);
+            return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+        }
+
+        private static string? ReadNullableString(DbDataReader reader, int ordinal)
+        {
+            if (reader.IsDBNull(ordinal))
+            {
+                return null;
+            }
+
+            object value = reader.GetValue(ordinal);
+            return value as string ?? Convert.ToString(value, CultureInfo.InvariantCulture);
+        }
+
+        private static void CancelCommand(object? state)
+        {
+            if (state is not OracleCommand command)
             {
                 return;
             }
 
-            _disposed = true;
-            _connection.Dispose();
+            try
+            {
+                command.Cancel();
+            }
+            catch
+            {
+            }
         }
     }
 }

@@ -1,10 +1,15 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using OracleTracer.Connection;
+using OracleTracer.Sessions;
 
 namespace OracleTracer;
 
 public sealed class SessionRow
 {
+    public string DatabaseName { get; set; } = string.Empty;
+    public string InstanceName { get; set; } = string.Empty;
     public int Sid { get; set; }
     public int SerialNumber { get; set; }
     public string Username { get; set; } = string.Empty;
@@ -12,7 +17,46 @@ public sealed class SessionRow
     public string Program { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public string SqlId { get; set; } = string.Empty;
+    public string SqlTrace { get; set; } = string.Empty;
     public string TraceFile { get; set; } = string.Empty;
+
+    public SessionSelectionKey SelectionKey =>
+        new(DatabaseName, InstanceName, Sid, SerialNumber);
+
+    public string TraceFileDisplay => string.IsNullOrEmpty(TraceFile) ? "—" : TraceFile;
+    public string? TraceFileToolTip => string.IsNullOrEmpty(TraceFile) ? null : TraceFile;
+    public string? UsernameToolTip => string.IsNullOrEmpty(Username) ? null : Username;
+    public string? MachineToolTip => string.IsNullOrEmpty(Machine) ? null : Machine;
+    public string? ProgramToolTip => string.IsNullOrEmpty(Program) ? null : Program;
+    public string? SqlIdToolTip => string.IsNullOrEmpty(SqlId) ? null : SqlId;
+
+    public static SessionRow FromOracleSession(DatabaseIdentity identity, OracleSessionInfo session)
+    {
+        if (identity is null)
+        {
+            throw new ArgumentNullException(nameof(identity));
+        }
+
+        if (session is null)
+        {
+            throw new ArgumentNullException(nameof(session));
+        }
+
+        return new SessionRow
+        {
+            DatabaseName = identity.DatabaseName,
+            InstanceName = identity.InstanceName,
+            Sid = session.Sid,
+            SerialNumber = session.SerialNumber,
+            Username = session.Username,
+            Machine = session.Machine,
+            Program = session.Program,
+            Status = session.Status,
+            SqlId = session.SqlId,
+            SqlTrace = session.SqlTrace,
+            TraceFile = session.TraceFile
+        };
+    }
 }
 
 public sealed class BindVariableRow

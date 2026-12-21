@@ -48,11 +48,11 @@ public sealed class SessionStatusToBrushConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        string status = (value as string ?? string.Empty).Trim();
+        string status = (value as string ?? string.Empty).Trim().ToUpperInvariant();
         return status switch
         {
-            "Active" or "Tracing" => ActiveBrush,
-            "Blocked" or "Error" => AlertBrush,
+            "ACTIVE" or "TRACING" => ActiveBrush,
+            "BLOCKED" or "ERROR" => AlertBrush,
             _ => DefaultBrush
         };
     }

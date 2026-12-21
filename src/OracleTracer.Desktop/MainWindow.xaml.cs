@@ -1,10 +1,12 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OracleTracer.Connection;
+using OracleTracer.Sessions;
 
 namespace OracleTracer;
 
@@ -12,11 +14,13 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private DispatcherTimer? _noticeTimer;
+    private bool _suppressNextRefreshNotice;
 
     public MainWindow()
     {
         InitializeComponent();
         _viewModel = new MainViewModel();
+        _viewModel.SessionRefreshCompleted += SessionRefreshCompleted_Handler;
         DataContext = _viewModel;
     }
 
@@ -29,6 +33,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         _viewModel.CancelConnect();
+        _viewModel.CancelSessionRefresh();
         base.OnClosing(e);
     }
 
@@ -40,6 +45,7 @@ public partial class MainWindow : Window
             _noticeTimer = null;
         }
 
+        _viewModel.SessionRefreshCompleted -= SessionRefreshCompleted_Handler;
         _viewModel.Dispose();
         base.OnClosed(e);
     }
@@ -149,6 +155,53 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void RefreshRequested_Handler(object? sender, EventArgs e) =>
+        await RefreshSessionsInteractiveAsync();
+
+    private void SessionRefreshCompleted_Handler(object? sender, SessionQueryResult e)
+    {
+        if (!_suppressNextRefreshNotice &&
+            (e.Status == SessionQueryStatus.Failed || e.Status == SessionQueryStatus.TimedOut))
+        {
+            ShowNotice(e.Message);
+        }
+    }
+
+    private async Task RefreshSessionsInteractiveAsync()
+    {
+        if (!_viewModel.CanRefreshSessions)
+        {
+            return;
+        }
+
+        _suppressNextRefreshNotice = true;
+        SessionQueryResult result;
+        try
+        {
+            result = await _viewModel.RefreshSessionsAsync(
+                TimeSpan.FromSeconds(OracleConnectionSettings.DefaultConnectionTimeoutSeconds));
+        }
+        catch (Exception)
+        {
+            ShowNotice("Could not load Oracle sessions. Check database privileges and try refreshing.");
+            return;
+        }
+        finally
+        {
+            _suppressNextRefreshNotice = false;
+        }
+
+        switch (result.Status)
+        {
+            case SessionQueryStatus.Success:
+            case SessionQueryStatus.Failed:
+            case SessionQueryStatus.TimedOut:
+            case SessionQueryStatus.Canceled:
+                ShowNotice(result.Message);
+                break;
+        }
+    }
+
     private void ClearTraceFileRequested_Handler(object? sender, EventArgs e)
     {
         _viewModel.ClearSelectedTraceFile();
@@ -215,6 +268,14 @@ public partial class MainWindow : Window
             else if (_viewModel.CanFilterSessions)
             {
                 SessionsView.FocusSearch();
+                e.Handled = true;
+            }
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F5)
+        {
+            if (_viewModel.CanRefreshSessions)
+            {
+                _ = RefreshSessionsInteractiveAsync();
                 e.Handled = true;
             }
         }
