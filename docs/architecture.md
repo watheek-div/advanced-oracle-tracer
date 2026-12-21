@@ -31,24 +31,27 @@ OracleTracer.Tests (console Exe, net48, x64, UseWPF)
 
 ### `src/OracleTracer.Core`
 
-Shared connection contracts and validated input models, with no I/O:
+Shared connection and session contracts and validated input models, with no I/O:
 
-- `Connection/IOracleConnector.cs` - `IOracleConnector.OpenAsync` and `IOracleDatabaseConnection` (`Identity`, `IsOpen`, `Close`, `Dispose`).
+- `Connection/IOracleConnector.cs` - `IOracleConnector.OpenAsync` and `IOracleDatabaseConnection` (`Identity`, `IsOpen`, `ListSessionsAsync`, `Close`, `Dispose`).
 - `Connection/OracleConnectionSettings.cs` - immutable validated settings; trims inputs, rejects invalid values, stores the password without exposing it in `ToString()`.
 - `Connection/OracleInputValidator.cs` - host, port, service name/SID, and user name validation, including length limits and allowed characters.
 - `Connection/OracleIdentifierKind.cs` - service name versus SID selection.
 - `Connection/DatabaseIdentity.cs` - database and instance display identity with `Unknown` fallback.
 - `Connection/ConnectionAttemptResult.cs` - statuses (`Success`, `Canceled`, `TimedOut`, `Failed`, `Busy`, `AlreadyConnected`) and safe result messages.
+- `Sessions/OracleSessionInfo.cs` - immutable normalized session row data (SID, serial#, username, machine, program, status, SQL ID, SQL trace state, optional trace file path).
+- `Sessions/SessionSelectionKey.cs` - case-insensitive database/instance identity plus SID and serial# key used to restore session selection safely and reject reused SIDs or cross-instance matches.
+- `Sessions/SessionQueryResult.cs` - statuses (`Success`, `NotConnected`, `Busy`, `Canceled`, `Stale`, `TimedOut`, `Failed`), connection generation tag, session list, and safe result messages.
 
 ### `src/OracleTracer.Oracle`
 
-Connection mechanics built on the Core contracts:
+Connection and read-only session query mechanics built on the Core contracts:
 
-- `Connection/OracleConnector.cs` - opens an `OracleConnection` with the built connection string, reads `SYS_CONTEXT('USERENV','DB_NAME')` and `SYS_CONTEXT('USERENV','INSTANCE_NAME')` from `DUAL`, disposes the raw connection on failure, and wraps the open connection as `IOracleDatabaseConnection`.
+- `Connection/OracleConnector.cs` - opens an `OracleConnection` with the built connection string, reads `SYS_CONTEXT('USERENV','DB_NAME')` and `SYS_CONTEXT('USERENV','INSTANCE_NAME')` from `DUAL`, disposes the raw connection on failure, and wraps the open connection as `IOracleDatabaseConnection`. `ListSessionsAsync` runs the read-only Oracle 11g R2 local-instance query against `V$SESSION` with `LEFT JOIN V$PROCESS` for `s.TYPE = 'USER'`, preserving rows with missing process data or `TRACEFILE`. It tracks the active `OracleCommand` so cancellation calls `command.Cancel()` safely.
 - `Connection/OracleDataSourceBuilder.cs` - validates inputs and assembles `(DESCRIPTION=...)` descriptors for service name (`SERVICE_NAME`) or SID (`SID`).
 - `Connection/OracleConnectionStringExtensions.cs` - builds the managed-driver connection string with `Pooling=false`, `PersistSecurityInfo=false`, and the 15-second default timeout.
-- `Connection/OracleConnectionErrorMapper.cs` - maps Oracle error numbers to safe text and maps exceptions to safe messages without raw exception text, endpoints, or passwords.
-- `Connection/ConnectionCoordinator.cs` - owns the current connection, in-flight attempt, timeout, linked cancellation, disconnect state, and background cleanup. Opening is invoked through a `LongRunning` task so a synchronous driver block cannot block the caller; superseded, canceled, timed-out, disconnected, or late connections are disposed in the background and tracked by `PendingCleanup`.
+- `Connection/OracleConnectionErrorMapper.cs` - maps Oracle error numbers to safe text and maps connection and session-query exceptions (including `ORA-00942` and `ORA-01031` privilege hints) to safe messages without raw exception text, endpoints, or passwords.
+- `Connection/ConnectionCoordinator.cs` - owns the current connection lease, connection generation, in-flight connect and session refresh attempts, timeout, linked cancellation, disconnect state, and background cleanup. Opening and session listing are invoked through `LongRunning` tasks so a synchronous driver block cannot block the caller; overlapping refreshes on the same connection are rejected as `Busy`; stale results after disconnect/reconnect are discarded via connection generation; connection disposal is deferred via `ConnectionLease` until any in-flight session query exits, preventing unsafe concurrent disposal races.
 
 ### `src/OracleTracer.TraceEngine`
 
@@ -59,27 +62,29 @@ An intentionally empty library boundary for future offline trace parsing and liv
 WPF composition, presentation state, and views:
 
 - `App.xaml` / `App.xaml.cs` - application resources and startup. `--check` creates an Oracle connection and command without opening a connection, constructs and lays out `MainWindow` at 640x360, and exits `0` only on x64 when the driver objects were created; exceptions in check mode exit `1`.
-- `MainWindow.xaml` / `MainWindow.xaml.cs` - single-screen workspace, window clamp to the work area, keyboard shortcuts, transient notice banner, file picker, and dialog orchestration.
-- `MainViewModel.cs` - composes the feature view models and `ConnectionCoordinator`, forwards connection state and trace-file metadata, and exposes connect/cancel/disconnect operations.
-- `Models.cs` - session, trace event, bind variable, and trace option presentation models plus formatting displays.
-- `Features/Toolbar`, `Features/Sessions`, `Features/TraceEvents`, `Features/EventDetails` - feature view models and views; sessions and trace events are currently empty collections with honest offline/empty-state text.
+- `MainWindow.xaml` / `MainWindow.xaml.cs` - single-screen workspace, window clamp to the work area, keyboard shortcuts (`Ctrl+O`, `Ctrl+F`, `F5`), transient notice banner, file picker, and dialog orchestration.
+- `MainViewModel.cs` - composes the feature view models and `ConnectionCoordinator`, triggers session loading after connecting and on manual refresh, discards stale refresh results across disconnect/reconnect via request version and connection generation, marshals coordinator refresh-state changes back to the UI context, forwards connection/session state and trace-file metadata, and exposes connect/cancel/disconnect/refresh operations.
+- `Models.cs` - session, trace event, bind variable, and trace option presentation models plus formatting displays and `SessionRow.FromOracleSession`.
+- `Features/Toolbar` - connection, manual refresh, disabled future trace/export controls, trace options, and offline trace-file actions with plain-text status.
+- `Features/Sessions` - sessions DataGrid (SID, Serial #, Username, Machine, Program, Status, SQL ID, SQL trace, Trace file), live search and status filtering, parenthesized visible count, plain-text inline loading/error status, and instance + SID + serial# selection restoration using the latest user selection at refresh completion.
+- `Features/TraceEvents`, `Features/EventDetails` - trace events remain empty collections with honest offline/empty-state text pending parser and live-trace implementation.
 - `Features/Connection/ConnectDialogViewModel.cs` and `ConnectDialog.xaml(.cs)` - connection form validation, focus target selection, and dialog result.
 - `Features/TraceOptions/TraceOptionsDialogViewModel.cs` and `TraceOptionsDialog.xaml(.cs)` - trace preference validation for future live tracing.
-- `Converters.cs`, `Resources/*.xaml` - value converters, shared brushes/typography/icons/control styles, focus visuals, and design conventions.
+- `Converters.cs`, `Resources/*.xaml` - value converters (including case-insensitive session-status foreground coloring), shared brushes/typography/icons/control styles, focus visuals, and design conventions.
 - `Features/Shared/*` - `ObservableObject` and byte-size formatting.
 
-The Desktop layer contains no SQL or Oracle driver calls outside `App.xaml.cs`'s `--check` driver smoke test. Connection work is delegated through `MainViewModel` to Core and Oracle abstractions.
+The Desktop layer contains no SQL or Oracle driver calls outside `App.xaml.cs`'s `--check` driver smoke test. Connection and session query work is delegated through `MainViewModel` to Core and Oracle abstractions.
 
 ### `tests/OracleTracer.Tests`
 
-A dependency-free console runner preserving the existing pass/fail output and nonzero exit code on failure. `Program.cs` only registers the 21 checks; suites and doubles are grouped by responsibility:
+A dependency-free console runner preserving the existing pass/fail output and nonzero exit code on failure. `Program.cs` registers the 39 checks (the original 21 plus 18 session query and view-model checks); suites and doubles are grouped by responsibility:
 
 - `Suites/Core` - input/injection and port validation, settings text safety.
-- `Suites/Oracle` - service/SID descriptors, connection-string data safety, safe error mapping, and coordinator lifecycle (blocking open, timeout, cancellation, disconnect, cleanup, disposal, busy handling).
-- `Suites/Desktop` - the WPF STA connection dialog validation check, isolated from non-UI checks.
-- `TestDoubles/Oracle` - reusable fake connections, fake connectors, a synchronously blocking connector, and a blocking-close connection.
+- `Suites/Oracle` - service/SID descriptors, connection-string data safety, safe error mapping (connection and session queries), coordinator lifecycle (blocking open, timeout, cancellation, disconnect, cleanup, disposal, busy handling), and session refresh safety (missing process data, privilege/error mapping, overlapping refresh busy, synchronous blocking timeout, deferred disposal race safety, stale refresh after reconnect, pre-cancel).
+- `Suites/Desktop` - WPF STA connection dialog validation check, sessions grid/toolbar STA binding check, and deterministic offline `SessionsViewModel`/`MainViewModel` checks (missing process data, search/status filters and counts, empty/error states, selection restoration, SID reuse, instance mismatch, selection changes during refresh, stale refresh after disconnect/reconnect, offline trace-file preservation).
+- `TestDoubles/Oracle` - reusable fake connections (with configurable `ListSessionsAsync` and concurrent-disposal tracking), fake connectors, a synchronously blocking connector, and a blocking-close connection.
 - `TestDoubles/Desktop` - STA application/control lookup host.
-- `Support` - runner, assertions, bounded waits, and synthetic settings data (`db.example.test`, `tester`, synthetic password text only).
+- `Support` - runner, assertions, bounded waits, single-threaded test `SynchronizationContext` pump, and synthetic settings data (`db.example.test`, `tester`, synthetic password text only).
 
 ## Extension points
 
@@ -96,5 +101,5 @@ A dependency-free console runner preserving the existing pass/fail output and no
 - **`--check`** is a build/startup smoke check. It instantiates the managed Oracle driver objects and lays out the main window, but never opens a connection. It exits nonzero if the driver or WPF layout fails or the process is not x64.
 - **Prototype (`docs/prototype/index.html`)** is a static browser mock using simulated sessions and local previews. It is not connected to the WPF application or Oracle.
 - **Offline trace-file selection** in WPF records the selected `.trc`/`.txt` path, file name, and file size metadata only. File contents are not read or parsed, raw trace output stays empty, and the UI states that the parser is pending.
-- **Live Oracle mode** uses the bundled `Oracle.ManagedDataAccess` 19.33.0 driver with the Oracle 11g R2 target. Connecting executes only the `USERENV` identity query and requires `CREATE SESSION`; session listing, refresh, filtering, live tracing, trace parsing, and export are not implemented. Real connectivity, identity query results, and Oracle error codes against a live Oracle 11.2 R2 server are **untested in this repository**; manual verification requires an authorized test environment (see `README.md`). Other Oracle versions are untested.
+- **Live Oracle mode** uses the bundled `Oracle.ManagedDataAccess` 19.33.0 driver with the Oracle 11g R2 target. Connecting executes the `USERENV` identity query (requires `CREATE SESSION`) and then runs the read-only local-instance session query against `V$SESSION` and `LEFT JOIN V$PROCESS` for `s.TYPE = 'USER'` (requires `SELECT` on `SYS.V_$SESSION` and `SYS.V_$PROCESS`, or `SELECT_CATALOG_ROLE`). The status filter matches `V$SESSION.STATUS` values only and does not query `BLOCKING_SESSION` for lock-wait detection. Live tracing, trace control, path mapping, trace parsing, and export are not implemented. Real connectivity, identity/session query results, and Oracle error codes against a live Oracle 11.2 R2 server are **untested in this repository**; manual verification requires an authorized test environment (see `README.md`). Other Oracle versions are untested.
 - **Credential handling** is in-memory for one connection attempt: credentials are not saved, logged, or persisted; the settings `ToString()` omits the password and connection-string details; error text is mapped to safe messages; pooling and `PersistSecurityInfo` are disabled. The offline tests cannot verify external server audit/log behavior.

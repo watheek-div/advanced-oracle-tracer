@@ -32,6 +32,7 @@
         <toolbar:ToolbarView Grid.Row="0"
                              DataContext="{Binding Toolbar}"
                              ConnectRequested="ConnectRequested_Handler"
+                             RefreshRequested="RefreshRequested_Handler"
                              TraceOptionsRequested="TraceOptionsRequested_Handler"
                              OpenTraceFileRequested="OpenTraceFileRequested_Handler" />
 

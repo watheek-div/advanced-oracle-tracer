@@ -1,5 +1,9 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using OracleTracer.Connection;
+using OracleTracer.Sessions;
 
 namespace OracleTracer.Tests.TestDoubles.Oracle;
 
@@ -25,6 +29,9 @@ internal sealed class BlockingCloseConnection : IOracleDatabaseConnection
     public bool IsOpen => Volatile.Read(ref _isOpen) == 1;
     public int CloseCount => Volatile.Read(ref _closeCount);
     public int DisposeCount => Volatile.Read(ref _disposeCount);
+
+    public Task<IReadOnlyList<OracleSessionInfo>> ListSessionsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OracleSessionInfo>>(Array.Empty<OracleSessionInfo>());
 
     public void Close()
     {

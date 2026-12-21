@@ -53,13 +53,33 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
 
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding HeaderStatusText}"
+                               Margin="12,0,12,0"
+                               VerticalAlignment="Center"
+                               FontSize="{StaticResource FontSizeMeta}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding HeaderStatusText}"
+                               Visibility="{Binding HeaderStatusText, Converter={StaticResource NullOrEmptyToVisConverter}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsHeaderStatusError}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Style="{StaticResource SearchBoxBorderStyle}"
                                 Width="225"
                                 Margin="0,0,8,0"
                                 IsEnabled="{Binding CanFilterSessions}"
                                 ToolTipService.ShowOnDisabled="True"
-                                ToolTip="Session search is not yet implemented.">
+                                ToolTip="Filter loaded sessions by SID, serial #, username, machine, program, status, SQL ID, SQL trace state, or trace file (Ctrl+F).">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -126,7 +146,7 @@
                                   ItemsSource="{Binding SessionStatusFilters}"
                                   SelectedItem="{Binding SelectedSessionStatus, Mode=TwoWay}"
                                   IsEnabled="{Binding CanFilterSessions}"
-                                  ToolTip="Session status filtering is not yet implemented."
+                                  ToolTip="Filter loaded sessions by status."
                                   AutomationProperties.Name="Session status filter" />
                     </StackPanel>
                 </Grid>
@@ -140,7 +160,7 @@
                           SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
                           AutomationProperties.Name="Sessions">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="SID" Width="84" Binding="{Binding Sid}">
+                        <DataGridTextColumn Header="SID" Width="66" Binding="{Binding Sid}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontWeight" Value="SemiBold" />
@@ -149,7 +169,7 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="Serial #" Width="84" Binding="{Binding SerialNumber}">
+                        <DataGridTextColumn Header="Serial #" Width="72" Binding="{Binding SerialNumber}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="VerticalAlignment" Value="Center" />
@@ -157,34 +177,37 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="Username" Width="128" Binding="{Binding Username}">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                    <Setter Property="VerticalAlignment" Value="Center" />
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTextColumn Header="Machine" Width="136" Binding="{Binding Machine}">
+                        <DataGridTextColumn Header="Username" Width="110" Binding="{Binding Username}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding UsernameToolTip}" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="Program" Width="124" Binding="{Binding Program}">
+                        <DataGridTextColumn Header="Machine" Width="116" Binding="{Binding Machine}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding MachineToolTip}" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="Status" Width="104" SortMemberPath="Status" Binding="{Binding Status}">
+                        <DataGridTextColumn Header="Program" Width="116" Binding="{Binding Program}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding ProgramToolTip}" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <DataGridTextColumn Header="Status" Width="84" SortMemberPath="Status" Binding="{Binding Status}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
@@ -195,25 +218,37 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="SQL ID" Width="136" Binding="{Binding SqlId}">
+                        <DataGridTextColumn Header="SQL ID" Width="112" Binding="{Binding SqlId}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding SqlIdToolTip}" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <DataGridTextColumn Header="SQL trace" Width="84" SortMemberPath="SqlTrace" Binding="{Binding SqlTrace}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="Trace file" Width="*" MinWidth="160" Binding="{Binding TraceFile}">
+                        <DataGridTextColumn Header="Trace file" Width="*" MinWidth="140" SortMemberPath="TraceFile" Binding="{Binding TraceFileDisplay}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
                                     <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                    <Setter Property="ToolTip" Value="{Binding TraceFile}" />
+                                    <Setter Property="ToolTip" Value="{Binding TraceFileToolTip}" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
@@ -221,7 +256,7 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <!-- Honest Disconnected / Empty State -->
+                <!-- Honest Disconnected / Loading / Error / Empty State -->
                 <StackPanel Margin="24,36,24,16"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
@@ -244,16 +279,36 @@
                     <TextBlock Text="{Binding SessionsEmptyTitle}"
                                FontSize="{StaticResource FontSizeSectionHeading}"
                                FontWeight="SemiBold"
-                               Foreground="{StaticResource TextSecondaryBrush}"
                                HorizontalAlignment="Center"
-                               TextAlignment="Center" />
+                               TextAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEmptyErrorState}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <TextBlock Text="{Binding SessionsEmptyDescription}"
                                Margin="0,4,0,0"
                                FontSize="{StaticResource FontSizeControl}"
-                               Foreground="{StaticResource TextMutedBrush}"
                                HorizontalAlignment="Center"
                                TextAlignment="Center"
-                               TextWrapping="Wrap" />
+                               TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEmptyErrorState}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Grid>
         </Grid>

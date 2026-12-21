@@ -2,7 +2,7 @@
 
 A Windows desktop tool in development for tracing selected Oracle sessions and inspecting SQL trace files.
 
-[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database and selecting a local `.trc` file offline. Session listing, trace parsing, live tracing, and export are not yet implemented.
+[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database, listing/searching/filtering/refreshing user sessions, and selecting a local `.trc` file offline. Live tracing, trace control, path mapping, trace parsing, and export are not yet implemented.
 
 ![Single-screen prototype with simulated sessions and SQL events](docs/prototype/preview.png)
 
@@ -35,14 +35,14 @@ The test harness uses synthetic settings and test doubles only. It does not open
 .\tests\OracleTracer.Tests\bin\Release\net48\OracleTracer.Tests.exe
 ```
 
-The runner runs all 21 checks, including the separate WPF STA dialog check and the non-UI Core/Oracle checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`. No empty test project is created for the unimplemented trace engine.
+The runner runs all 39 checks (the original 21 plus 18 session query and view-model checks), including the separate WPF STA checks and the non-UI Core/Oracle checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`. No empty test project is created for the unimplemented trace engine.
 
-The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping, connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, blocking open/close behavior, and disposal.
+The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping (connection and session queries including `ORA-00942`/`ORA-01031`), connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, blocking open/close/session-query behavior, deferred disposal race safety, missing process data, search and status filters, counts, empty results, SID reuse, instance mismatch, selection changes during refresh, stale refresh after disconnect/reconnect, offline `.trc` selection preservation, and STA control bindings.
 
 ## Offline versus live Oracle limitations
 
 - **Offline:** automated tests, the `--check` startup smoke check, the browser prototype, and `.trc` selection never contact a database or network. Tests use synthetic values; `--check` instantiates driver objects and lays out the main window without opening a connection; selecting a trace file records only its name and size metadata, not its contents.
-- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target and run only the `USERENV` identity query (requires `CREATE SESSION`). Live connectivity, identity results, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Session listing, tracing, parsing, and export remain unimplemented.
+- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target, run the `USERENV` identity query (requires `CREATE SESSION`), and then query local-instance user sessions from `V$SESSION` with `LEFT JOIN V$PROCESS` (requires read privileges on `SYS.V_$SESSION` and `SYS.V_$PROCESS`, or `SELECT_CATALOG_ROLE`). Live connectivity, identity/session query results, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Live tracing, trace control, path mapping, parsing, and export remain unimplemented.
 
 See [docs/architecture.md](docs/architecture.md) for the full dependency and limitation details.
 
@@ -56,13 +56,37 @@ After connecting, the toolbar and footer show the database and instance identity
 SELECT SYS_CONTEXT('USERENV','DB_NAME'), SYS_CONTEXT('USERENV','INSTANCE_NAME') FROM DUAL
 ```
 
-This query uses built-in `USERENV` context and requires only `CREATE SESSION`; no additional grants are needed. Session data, refresh, filters, live tracing, and export remain unavailable until later issues. Offline `.trc` selection and `--check` continue to work without a database.
+This query uses built-in `USERENV` context and requires only `CREATE SESSION`; no additional grants are needed for connecting itself.
+
+## Session listing and read permissions
+
+Once connected (and when clicking **Refresh** or pressing `F5`), the application executes this read-only Oracle 11g R2 compatible local-instance query for user sessions only:
+
+```sql
+SELECT s.SID, s.SERIAL#, s.USERNAME, s.MACHINE, s.PROGRAM, s.STATUS, s.SQL_ID, s.SQL_TRACE, p.TRACEFILE
+FROM V$SESSION s
+LEFT JOIN V$PROCESS p ON s.PADDR = p.ADDR
+WHERE s.TYPE = 'USER'
+ORDER BY s.SID, s.SERIAL#
+```
+
+- `LEFT JOIN V$PROCESS` keeps user sessions even when a matching process row or `TRACEFILE` is missing (`—` is displayed in the **Trace file** column).
+- Selection is restored across refreshes by connected database/instance identity + `SID` + `SERIAL#` using the latest user selection at refresh completion. Selection is cleared when a session disappears, a `SID` is reused with a new `SERIAL#`, a filter hides it, or the connection disconnects.
+- Search filters loaded rows by `SID`, `SERIAL#`, username, machine, program, status, SQL ID, SQL trace state, or trace file path (`Ctrl+F` focuses session search when no trace events are loaded). The status dropdown filters by `V$SESSION.STATUS` values (`Active`, `Inactive`, `Killed`, `Cached`, `Sniped`, and `Blocked`); it does not query `BLOCKING_SESSION` for lock-wait detection.
+- **Required read permissions:** `V$SESSION` and `V$PROCESS` are public synonyms, so granting directly on `V$SESSION` fails with `ORA-02030`. Grant `SELECT` on the underlying fixed views (preferred least privilege) or grant `SELECT_CATALOG_ROLE`:
+
+```sql
+GRANT SELECT ON SYS.V_$SESSION TO <user>;
+GRANT SELECT ON SYS.V_$PROCESS TO <user>;
+```
+
+Without these grants Oracle typically reports `ORA-00942` (or `ORA-01031`), which the UI displays as a safe plain-text error message. Live tracing, trace control, path mapping, trace parsing, and export remain unavailable until later issues. Offline `.trc` selection and `--check` continue to work without a database.
 
 ### Verification status
 
-- Offline automated tests: run on Windows with .NET Framework 4.8; all checks pass.
-- `--check` startup check: passes without a database connection.
-- Live Oracle 11.2 R2 connection: **untested in this repository**. Real database connectivity, identity query results, and Oracle error codes have not been verified against a live server. Other Oracle versions are also untested.
+- Offline automated tests: compile and run via `.\build.ps1` and `.\tests\OracleTracer.Tests\bin\Release\net48\OracleTracer.Tests.exe` (coordinator/local runner verifies results).
+- `--check` startup check: runs via `.\build.ps1` without a database connection.
+- Live Oracle 11.2 R2 connection and session listing: **untested in this repository**. Real database connectivity, identity/session query results, and Oracle error codes have not been verified against a live server. Other Oracle versions are also untested.
 
 ### Manual verification checklist (authorized Oracle 11.2 environment)
 
@@ -72,11 +96,15 @@ Use only an authorized test environment and a least-privilege test account. Do n
 2. Before connecting, select a local `.trc` file with **Open .trc** and confirm the file name appears with the parser-pending note; no database is needed.
 3. Click **Connect** and confirm the dialog shows masked password input and no saved profile fields.
 4. Try an empty or malformed host, port, identifier, and user name; confirm the dialog shows plain validation text and stays open.
-5. Connect with the authorized account using **Service name**. Confirm the toolbar and footer show `DB_NAME (INSTANCE_NAME)`, the main button changes to **Disconnect**, and session/refresh/trace/export controls remain unavailable.
-6. Disconnect, reconnect using **SID**, and confirm the identity again.
-7. Enter a wrong password and confirm a safe authentication message such as `ORA-01017` appears without raw exception text or the password.
-8. Enter a wrong service name or SID and an unreachable host/port in the authorized environment; confirm safe connectivity messages such as `ORA-12514`, `ORA-12505`, or a reachability message without raw details.
-9. Start a connection and click **Cancel** while it is pending; confirm the UI stays responsive, returns to **Disconnected**, and can connect again.
-10. If the authorized environment can simulate an unresponsive listener, confirm the attempt ends with a timeout message and the window remains responsive.
-11. Close the application while connected and while a connection is pending; confirm the process exits without hanging.
-12. Confirm no passwords appear in the UI, logs, trace options, or any saved file.
+5. Connect with an authorized account that has `CREATE SESSION` **without** `SELECT` on `SYS.V_$SESSION`/`SYS.V_$PROCESS`; confirm the connection succeeds (`DB_NAME (INSTANCE_NAME)`), the sessions pane shows a safe privilege error (`ORA-00942` or `ORA-01031`) without raw exception text or credentials, and offline `.trc` selection remains intact.
+6. Grant `SELECT ON SYS.V_$SESSION` and `SELECT ON SYS.V_$PROCESS` (or use an authorized read-only test account), click **Refresh** (or press `F5`), and confirm user sessions populate with **SID**, **Serial #**, **Username**, **Machine**, **Program**, **Status**, **SQL ID**, **SQL trace**, and **Trace file** (`—` when unavailable), while background sessions are excluded and live trace/export controls remain disabled.
+7. Confirm the parenthesized `Sessions (N)` count updates when using search (e.g., SID, username, machine, SQL ID, `enabled`/`disabled`, trace file) and the status filter dropdown; confirm `Ctrl+F` focuses the session search box and `Esc` or the clear button clears search text.
+8. Select a user session, click **Refresh**, and confirm the selection is restored when the same instance + `SID` + `SERIAL#` still exists. Change selection while a refresh is running (if slow enough) and verify the latest selection is kept. Disconnect and reconnect a test session so its `SID` disappears or is reused with a new `SERIAL#`; refresh and confirm stale selection is cleared.
+9. Verify layout at default size (1280x760) and minimum size (760x460): plain text only (no badges, pills, glowing indicators, or status dots), long values trim with tooltips, and header error text truncates cleanly with a tooltip while empty-state error text wraps cleanly.
+10. Disconnect, reconnect using **SID**, and confirm sessions reload for the new connection while old rows/selection were cleared immediately on disconnect.
+11. Enter a wrong password and confirm a safe authentication message such as `ORA-01017` appears without raw exception text or the password.
+12. Enter a wrong service name or SID and an unreachable host/port in the authorized environment; confirm safe connectivity messages such as `ORA-12514`, `ORA-12505`, or a reachability message without raw details.
+13. Start a connection and click **Cancel** while it is pending; confirm the UI stays responsive, returns to **Disconnected**, and can connect again.
+14. If the authorized environment can simulate an unresponsive listener or slow query, confirm the attempt ends with a timeout message and the window remains responsive.
+15. Close the application while connected, while a connection is pending, and while a refresh is pending; confirm the process exits without hanging.
+16. Confirm no passwords appear in the UI, logs, trace options, or any saved file.

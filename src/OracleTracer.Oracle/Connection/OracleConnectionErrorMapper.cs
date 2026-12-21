@@ -35,6 +35,52 @@ public static class OracleConnectionErrorMapper
         return "Could not connect to Oracle. Verify the connection details and try again.";
     }
 
+    public static string ToSafeSessionQueryMessage(Exception exception)
+    {
+        Exception current = Unwrap(exception);
+
+        if (current is OperationCanceledException)
+        {
+            return "The session refresh was canceled.";
+        }
+
+        if (current is TimeoutException)
+        {
+            return "The session query timed out.";
+        }
+
+        if (current is OracleException oracleException)
+        {
+            return MapSessionQueryOracleNumber(oracleException.Number);
+        }
+
+        if (current is SocketException || current is IOException)
+        {
+            return "Could not reach the database while listing sessions. Check the connection and try refreshing.";
+        }
+
+        return "Could not load Oracle sessions. Check database privileges and connection state, then try refreshing.";
+    }
+
+    public static string MapSessionQueryOracleNumber(int number)
+    {
+        return number switch
+        {
+            904 => "The connected database does not expose the expected session columns (ORA-00904).",
+            942 => "Insufficient privileges to read V$SESSION or V$PROCESS (ORA-00942). Ask a DBA to grant SELECT on SYS.V_$SESSION and SYS.V_$PROCESS (or SELECT_CATALOG_ROLE).",
+            1012 => "The Oracle session is no longer logged on (ORA-01012).",
+            1013 => "The session refresh was canceled (ORA-01013).",
+            1031 => "Insufficient privileges to list Oracle sessions (ORA-01031). Ask a DBA to grant SELECT on SYS.V_$SESSION and SYS.V_$PROCESS (or SELECT_CATALOG_ROLE).",
+            1034 => "Oracle is not available (ORA-01034).",
+            3113 => "The Oracle connection was lost while listing sessions (ORA-03113).",
+            3114 => "Not connected to Oracle (ORA-03114).",
+            3135 => "The Oracle connection lost contact while listing sessions (ORA-03135).",
+            12170 => "The session query timed out (ORA-12170).",
+            12203 or 12541 or 12543 or 12545 or 12560 => MapOracleNumber(number),
+            _ => "Oracle reported an error while listing sessions (ORA-" + number.ToString("D5", CultureInfo.InvariantCulture) + ")."
+        };
+    }
+
     public static string MapOracleNumber(int number)
     {
         return number switch

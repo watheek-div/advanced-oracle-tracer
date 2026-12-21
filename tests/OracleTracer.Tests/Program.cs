@@ -34,6 +34,27 @@ internal static class Program
         runner.AddAsync("Pre-canceled token cancels without timeout", ConnectionLifecycleSuite.TestPreCanceledToken);
         runner.AddAsync("Dispose does not synchronously close database connection", ConnectionLifecycleSuite.TestDisposeDoesNotBlockOnSynchronousClose);
         runner.AddAsync("Connect is rejected while disconnecting", ConnectionLifecycleSuite.TestConnectRejectedWhileDisconnecting);
+        runner.Add("Session query error codes map to safe text", SessionQuerySuite.TestSessionQueryErrorMapping);
+        runner.AddAsync("Session refresh returns normalized rows including missing process data", SessionQuerySuite.TestSessionRefreshSuccessAndMissingProcessData);
+        runner.AddAsync("Session refresh failure stays safe", SessionQuerySuite.TestSessionRefreshFailureIsSafe);
+        runner.AddAsync("Overlapping session refresh reports busy", SessionQuerySuite.TestOverlappingSessionRefreshReportsBusy);
+        runner.AddAsync("Synchronous blocking session query times out without blocking caller", SessionQuerySuite.TestSynchronousBlockingSessionQueryTimesOutWithoutBlocking);
+        runner.AddAsync("Disconnect during blocking session query defers disposal", SessionQuerySuite.TestDisconnectDuringBlockingSessionQueryDefersDispose);
+        runner.AddAsync("Stale session refresh after reconnect is rejected", SessionQuerySuite.TestStaleRefreshAfterReconnectIsRejected);
+        runner.AddAsync("Dispose during blocking session query does not block or race", SessionQuerySuite.TestDisposeDuringBlockingSessionQueryDoesNotBlockOrRace);
+        runner.AddAsync("Pre-canceled session refresh cancels without querying", SessionQuerySuite.TestPreCanceledSessionRefreshCancelsWithoutQuery);
+        runner.AddAsync("Session refresh while disconnected returns not connected", SessionQuerySuite.TestSessionRefreshWhenDisconnectedReturnsNotConnected);
+        runner.Add("Blocking session cancellation callback does not block disconnect or race dispose", SessionQuerySuite.TestBlockingCancellationCallbackDoesNotBlockDisconnectOrRaceDispose);
+        runner.Add("Blocking session cancellation callback does not block cancel or race subsequent query", SessionQuerySuite.TestBlockingCancellationCallbackDoesNotBlockCancelOrRaceSubsequentQuery);
+        runner.Add("Blocking session cancellation callback does not block dispose", SessionQuerySuite.TestBlockingCancellationCallbackDoesNotBlockDispose);
+        runner.Add("Sessions view model preserves missing process data and display fields", SessionsViewModelSuite.TestMissingProcessDataAndDisplayFields);
+        runner.Add("Sessions view model filters and counts sessions", SessionsViewModelSuite.TestSearchAndStatusFiltersAndCounts);
+        runner.Add("Sessions view model handles empty results and safe errors", SessionsViewModelSuite.TestEmptyResultsAndErrorStates);
+        runner.Add("Sessions view model restores selection and clears on SID reuse or instance mismatch", SessionsViewModelSuite.TestSelectionRestoreAndSidReuseAndInstanceMismatch);
+        runner.Add("Sessions view model uses latest selection changed during refresh", SessionsViewModelSuite.TestSelectionChangeDuringRefreshUsesLatestSelection);
+        runner.Add("Sessions view model ignores stale refresh after disconnect and reconnect", SessionsViewModelSuite.TestStaleRefreshAfterDisconnectAndReconnectIsIgnored);
+        runner.Add("Offline trace file selection stays preserved during session refresh flow", SessionsViewModelSuite.TestOfflineTraceFileSelectionPreservedDuringSessionsFlow);
+        runner.Add("Sessions grid columns and toolbar refresh bind on STA", SessionsViewModelSuite.TestSessionGridColumnsAndToolbarRefreshOnSta);
 
         return runner.RunAll();
     }
