@@ -1,0 +1,19 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Vector Icon Geometries (24x24 viewBox, ported from index.html) -->
+    <Geometry x:Key="IconPulse">M2,12 h5 l3,-9 l4,18 l3,-9 h5</Geometry>
+    <Geometry x:Key="IconDatabase">M4,6 a8,3 0 1 0 16,0 a8,3 0 1 0 -16,0 v12 a8,3 0 0 0 16,0 V6 M4,12 a8,3 0 0 0 16,0</Geometry>
+    <Geometry x:Key="IconSessions">M3,4 h18 v13 H3 z M8,21 h8 m-4,-4 v4 M6,10 h3 l2,-3 l3,7 l2,-4 h2</Geometry>
+    <Geometry x:Key="IconList">M3,5 h18 v14 H3 z M3,10 h18 M3,14 h18 M9,5 v14</Geometry>
+    <Geometry x:Key="IconFile">M5,2 h9 l5,5 v15 H5 z M14,2 v6 h5 M8,12 h8 m-8,4 h6</Geometry>
+    <Geometry x:Key="IconSettings">M3,6 h5 m4,0 h9 M3,18 h10 m4,0 h4 M8,4 h4 v4 H8 z M13,16 h4 v4 h-4 z</Geometry>
+    <Geometry x:Key="IconPlay">M6,4 L19,12 L6,20 Z</Geometry>
+    <Geometry x:Key="IconStop">M5,5 H19 V19 H5 Z</Geometry>
+    <Geometry x:Key="IconSearch">M17,10 a7,7 0 1 1 -14,0 a7,7 0 1 1 14,0 M15,15 l6,6</Geometry>
+    <Geometry x:Key="IconRefresh">M3,10 a9,9 0 0 1 16,-4 l2,3 m0,-6 v6 h-6 M21,14 a9,9 0 0 1 -16,4 l-2,-3 m0,6 v-6 h6</Geometry>
+    <Geometry x:Key="IconCopy">M8,8 H20 V21 H8 Z M15,5 V3 H4 V16 H5</Geometry>
+    <Geometry x:Key="IconFolder">M2,18 V5 h8 l3,3 h9 v3 M2,19 l3,-8 h17 l-3,8 z</Geometry>
+    <Geometry x:Key="IconDownload">M12,3 v12 m-5,-5 l5,5 l5,-5 M3,16 v5 h18 v-5</Geometry>
+    <Geometry x:Key="IconChevronDown">M6,9 L12,15 L18,9</Geometry>
+    <Geometry x:Key="IconClose">M6,6 L18,18 M6,18 L18,6</Geometry>
+</ResourceDictionary>
