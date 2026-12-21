@@ -2,9 +2,9 @@
 
 A Windows desktop tool in development for tracing selected Oracle sessions and inspecting SQL trace files.
 
-[Open the HTML prototype](index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database and selecting a local `.trc` file offline. Session listing, trace parsing, live tracing, and export are not yet implemented.
+[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database and selecting a local `.trc` file offline. Session listing, trace parsing, live tracing, and export are not yet implemented.
 
-![Single-screen prototype with simulated sessions and SQL events](preview.png)
+![Single-screen prototype with simulated sessions and SQL events](docs/prototype/preview.png)
 
 ## Project layout
 
@@ -12,6 +12,10 @@ A Windows desktop tool in development for tracing selected Oracle sessions and i
 - `src/OracleTracer.Core` - shared contracts and domain models; builds without WPF or Oracle driver dependencies.
 - `src/OracleTracer.Oracle` - the pinned `Oracle.ManagedDataAccess` 19.33.0 managed driver and Oracle connection implementation; references Core only.
 - `src/OracleTracer.TraceEngine` - independent trace engine library boundary with no parser features yet; references Core only.
+- `tests/OracleTracer.Tests` - dependency-free offline test executable with Core, Oracle, and Desktop suites and reusable synthetic test doubles.
+- `docs/architecture.md` - actual project dependencies, responsibilities, extension points, and offline versus live Oracle limits.
+- `docs/design-guidelines.md` - single-screen, plain-text status/counts, keyboard access, and resizing rules.
+- `docs/prototype/` - unchanged HTML prototype and preview image.
 
 ## Build and verify
 
@@ -25,13 +29,22 @@ This builds Release, including the offline tests, and runs the hidden `--check` 
 
 ## Offline tests
 
-The test harness uses synthetic settings and test doubles only. It does not open a database connection, read credentials, or require a network. Run it after building:
+The test harness uses synthetic settings and test doubles only. It does not open a database connection, read credentials, or require a network. Run every offline test after building with this single command:
 
 ```powershell
 .\tests\OracleTracer.Tests\bin\Release\net48\OracleTracer.Tests.exe
 ```
 
-The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping, connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, and disposal. The executable returns exit code `0` when all checks pass.
+The runner runs all 21 checks, including the separate WPF STA dialog check and the non-UI Core/Oracle checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`. No empty test project is created for the unimplemented trace engine.
+
+The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping, connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, blocking open/close behavior, and disposal.
+
+## Offline versus live Oracle limitations
+
+- **Offline:** automated tests, the `--check` startup smoke check, the browser prototype, and `.trc` selection never contact a database or network. Tests use synthetic values; `--check` instantiates driver objects and lays out the main window without opening a connection; selecting a trace file records only its name and size metadata, not its contents.
+- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target and run only the `USERENV` identity query (requires `CREATE SESSION`). Live connectivity, identity results, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Session listing, tracing, parsing, and export remain unimplemented.
+
+See [docs/architecture.md](docs/architecture.md) for the full dependency and limitation details.
 
 ## Connection
 
