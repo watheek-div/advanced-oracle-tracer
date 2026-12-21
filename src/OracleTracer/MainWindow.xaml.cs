@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using OracleTracer.Connection;
 
 namespace OracleTracer;
 
@@ -26,6 +27,12 @@ public partial class MainWindow : Window
         ClampToWorkArea();
     }
 
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        _viewModel.CancelConnect();
+        base.OnClosing(e);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         if (_noticeTimer is not null)
@@ -34,6 +41,7 @@ public partial class MainWindow : Window
             _noticeTimer = null;
         }
 
+        _viewModel.Dispose();
         base.OnClosed(e);
     }
 
@@ -80,6 +88,67 @@ public partial class MainWindow : Window
 
     private void OpenTraceFileButton_Click(object sender, RoutedEventArgs e) =>
         OpenTraceFileDialog();
+
+    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.IsDisconnecting)
+        {
+            return;
+        }
+
+        if (_viewModel.IsConnectionBusy)
+        {
+            _viewModel.CancelConnect();
+            ShowNotice("Canceling connection…");
+            return;
+        }
+
+        if (_viewModel.IsConnected)
+        {
+            await _viewModel.DisconnectAsync();
+            ShowNotice("Disconnected from Oracle.");
+            return;
+        }
+
+        var dialog = new ConnectDialog
+        {
+            Owner = this
+        };
+
+        if (dialog.ShowDialog() != true || dialog.Result is null)
+        {
+            return;
+        }
+
+        ConnectionAttemptResult result;
+        try
+        {
+            result = await _viewModel.ConnectAsync(
+                dialog.Result,
+                TimeSpan.FromSeconds(OracleConnectionSettings.DefaultConnectionTimeoutSeconds));
+        }
+        catch (Exception)
+        {
+            ShowNotice("Could not connect to Oracle. Verify the connection details and try again.");
+            return;
+        }
+
+        switch (result.Status)
+        {
+            case ConnectionAttemptStatus.Success:
+                ShowNotice(result.Message);
+                break;
+            case ConnectionAttemptStatus.Canceled:
+                ShowNotice("Connection canceled.");
+                break;
+            case ConnectionAttemptStatus.TimedOut:
+                ShowNotice("Connection timed out.");
+                break;
+            default:
+                ShowNotice(result.Message);
+                break;
+        }
+    }
 
     private void ClearTraceFileButton_Click(object sender, RoutedEventArgs e)
     {

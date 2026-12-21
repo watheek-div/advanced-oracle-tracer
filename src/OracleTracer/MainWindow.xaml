@@ -70,9 +70,10 @@
                                     Style="{StaticResource ToolbarButtonStyle}"
                                     IsEnabled="{Binding CanConnect}"
                                     Margin="0,0,7,0"
-                                    ToolTip="Connect — Oracle database connection is not yet implemented."
-                                    AutomationProperties.Name="Connect"
-                                    AutomationProperties.HelpText="Database connection is not yet implemented.">
+                                    ToolTip="{Binding ConnectButtonToolTip}"
+                                    AutomationProperties.Name="{Binding ConnectButtonText}"
+                                    AutomationProperties.HelpText="{Binding ConnectButtonToolTip}"
+                                    Click="ConnectButton_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <Viewbox Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center">
                                         <Canvas Width="24" Height="24">
@@ -84,16 +85,16 @@
                                                   StrokeLineJoin="Round" />
                                         </Canvas>
                                     </Viewbox>
-                                    <TextBlock Text="Connect" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ConnectButtonText}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
 
                             <Button x:Name="RefreshButton"
                                     Style="{StaticResource ToolbarButtonStyle}"
                                     IsEnabled="{Binding CanRefresh}"
-                                    ToolTip="Refresh — requires an active database connection (pending implementation)."
+                                    ToolTip="Refresh — session listing is not yet implemented."
                                     AutomationProperties.Name="Refresh"
-                                    AutomationProperties.HelpText="Requires an active database connection.">
+                                    AutomationProperties.HelpText="Session listing is not yet implemented.">
                                 <StackPanel Orientation="Horizontal">
                                     <Viewbox Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center">
                                         <Canvas Width="24" Height="24">
@@ -249,7 +250,7 @@
                                FontSize="12"
                                FontWeight="Normal"
                                VerticalAlignment="Center"
-                               ToolTip="Workspace UI shell only — database connection, trace parsing, live capture, and export are pending." />
+                               ToolTip="Bundled Oracle.ManagedDataAccess driver. Session listing, live tracing, trace parsing, and export are pending." />
                     <TextBlock Text="·"
                                Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                                FontSize="12"
@@ -330,7 +331,7 @@
                                         Margin="0,0,8,0"
                                         IsEnabled="{Binding CanFilterSessions}"
                                         ToolTipService.ShowOnDisabled="True"
-                                        ToolTip="Session search is available after connecting to a database (pending).">
+                                        ToolTip="Session search is not yet implemented.">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -397,7 +398,7 @@
                                           ItemsSource="{Binding SessionStatusFilters}"
                                           SelectedItem="{Binding SelectedSessionStatus, Mode=TwoWay}"
                                           IsEnabled="{Binding CanFilterSessions}"
-                                          ToolTip="Filter sessions by status (available after connecting)."
+                                          ToolTip="Session status filtering is not yet implemented."
                                           AutomationProperties.Name="Session status filter" />
                             </StackPanel>
                         </Grid>
