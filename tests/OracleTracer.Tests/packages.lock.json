@@ -117,10 +117,28 @@
         "resolved": "4.6.2",
         "contentHash": "yQgmjfFximrNm9LIV3mL6T5MzjeC+epeE5rl4hXxAlYmxby7RM1dPSkIKXk9HNkl6G54h2JHOmLD46+Pey+IRg=="
       },
-      "oracletracer": {
+      "OracleTracer": {
         "type": "Project",
         "dependencies": {
-          "Oracle.ManagedDataAccess": "[19.33.0, )"
+          "OracleTracer.Core": "[1.0.0, )",
+          "OracleTracer.Oracle": "[1.0.0, )",
+          "OracleTracer.TraceEngine": "[1.0.0, )"
+        }
+      },
+      "oracletracer.core": {
+        "type": "Project"
+      },
+      "oracletracer.oracle": {
+        "type": "Project",
+        "dependencies": {
+          "Oracle.ManagedDataAccess": "[19.33.0, )",
+          "OracleTracer.Core": "[1.0.0, )"
+        }
+      },
+      "oracletracer.traceengine": {
+        "type": "Project",
+        "dependencies": {
+          "OracleTracer.Core": "[1.0.0, )"
         }
       }
     },

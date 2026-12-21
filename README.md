@@ -6,6 +6,13 @@ A Windows desktop tool in development for tracing selected Oracle sessions and i
 
 ![Single-screen prototype with simulated sessions and SQL events](preview.png)
 
+## Project layout
+
+- `src/OracleTracer.Desktop` - WPF entry point, composition, views, and presentation models; builds the x64 .NET Framework 4.8 `OracleTracer.exe`.
+- `src/OracleTracer.Core` - shared contracts and domain models; builds without WPF or Oracle driver dependencies.
+- `src/OracleTracer.Oracle` - the pinned `Oracle.ManagedDataAccess` 19.33.0 managed driver and Oracle connection implementation; references Core only.
+- `src/OracleTracer.TraceEngine` - independent trace engine library boundary with no parser features yet; references Core only.
+
 ## Build and verify
 
 Use Windows x64 with .NET Framework 4.8 or later and the .NET 10 SDK specified in [global.json](global.json). Install the SDK on PATH or extract it into `.tools/dotnet`. The first restore requires NuGet access.
@@ -14,7 +21,7 @@ Use Windows x64 with .NET Framework 4.8 or later and the .NET 10 SDK specified i
 .\build.ps1
 ```
 
-This builds Release, including the offline tests, and runs the hidden `--check` startup check without opening a database connection. Add `-Run` to show the startup window. Use `-Offline` after a successful restore on the same machine.
+This builds Release, including the offline tests, and runs the hidden `--check` startup check without opening a database connection. Add `-Run` to show the startup window. Use `-Offline` after a successful restore on the same machine. The build output is `src\OracleTracer.Desktop\bin\Release\net48\OracleTracer.exe`.
 
 ## Offline tests
 
