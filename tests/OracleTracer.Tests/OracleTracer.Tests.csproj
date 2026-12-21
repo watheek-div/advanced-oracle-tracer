@@ -11,6 +11,6 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\OracleTracer\OracleTracer.csproj" />
+    <ProjectReference Include="..\..\src\OracleTracer.Desktop\OracleTracer.Desktop.csproj" />
   </ItemGroup>
 </Project>

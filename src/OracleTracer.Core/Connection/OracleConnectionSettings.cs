@@ -1,5 +1,4 @@
 using System;
-using Oracle.ManagedDataAccess.Client;
 
 namespace OracleTracer.Connection;
 
@@ -53,21 +52,6 @@ public sealed class OracleConnectionSettings
     public string DatabaseName { get; }
     public string Username { get; }
     public string Password { get; }
-
-    public string BuildConnectionString()
-    {
-        var builder = new OracleConnectionStringBuilder
-        {
-            UserID = Username,
-            Password = Password,
-            DataSource = OracleDataSourceBuilder.Build(IdentifierKind, Host, Port, DatabaseName),
-            Pooling = false,
-            ConnectionTimeout = DefaultConnectionTimeoutSeconds,
-            PersistSecurityInfo = false
-        };
-
-        return builder.ConnectionString;
-    }
 
     public override string ToString()
     {

@@ -17,23 +17,22 @@
         "resolved": "1.0.3",
         "contentHash": "zMk4D+9zyiEWByyQ7oPImPN/Jhpj166Ky0Nlla4eXlNL8hI/BtSJsgR8Inldd4NNpIAH3oh8yym0W2DrhXdSLQ=="
       },
-      "Oracle.ManagedDataAccess": {
-        "type": "Direct",
-        "requested": "[19.33.0, )",
-        "resolved": "19.33.0",
-        "contentHash": "xoHGF4eHVMtfnpkBS08hHzAKpE6X8Re2kdqcRkTsuI58ufg7WpFofPSW8A4odL9jdjOryUCdda5nvvHRBDWbGQ==",
-        "dependencies": {
-          "System.Formats.Asn1": "6.0.1",
-          "System.Memory": "4.6.3",
-          "System.Text.Json": "10.0.9"
-        }
-      },
       "Microsoft.Bcl.AsyncInterfaces": {
         "type": "Transitive",
         "resolved": "10.0.9",
         "contentHash": "Aq7M8lG6BrHeatqKqncVm9m55ec34k6nnfPRLe/PvGg+b/pAsRM2ejofeKmCLjTXMa+5NGXm382f8CG/D5WDow==",
         "dependencies": {
           "System.Threading.Tasks.Extensions": "4.6.3"
+        }
+      },
+      "Oracle.ManagedDataAccess": {
+        "type": "Transitive",
+        "resolved": "19.33.0",
+        "contentHash": "xoHGF4eHVMtfnpkBS08hHzAKpE6X8Re2kdqcRkTsuI58ufg7WpFofPSW8A4odL9jdjOryUCdda5nvvHRBDWbGQ==",
+        "dependencies": {
+          "System.Formats.Asn1": "6.0.1",
+          "System.Memory": "4.6.3",
+          "System.Text.Json": "10.0.9"
         }
       },
       "System.Buffers": {
@@ -118,6 +117,22 @@
         "type": "Transitive",
         "resolved": "4.6.2",
         "contentHash": "yQgmjfFximrNm9LIV3mL6T5MzjeC+epeE5rl4hXxAlYmxby7RM1dPSkIKXk9HNkl6G54h2JHOmLD46+Pey+IRg=="
+      },
+      "oracletracer.core": {
+        "type": "Project"
+      },
+      "oracletracer.oracle": {
+        "type": "Project",
+        "dependencies": {
+          "Oracle.ManagedDataAccess": "[19.33.0, )",
+          "OracleTracer.Core": "[1.0.0, )"
+        }
+      },
+      "oracletracer.traceengine": {
+        "type": "Project",
+        "dependencies": {
+          "OracleTracer.Core": "[1.0.0, )"
+        }
       }
     },
     ".NETFramework,Version=v4.8/win-x64": {}
