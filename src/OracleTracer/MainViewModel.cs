@@ -7,17 +7,21 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Data;
+using OracleTracer.Connection;
 
 namespace OracleTracer;
 
-public sealed class MainViewModel : INotifyPropertyChanged
+public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private const string AllStatusesOption = "All statuses";
     private const string AllEventsOption = "All events";
 
     private readonly ICollectionView _sessionsView;
     private readonly ICollectionView _traceEventsView;
+    private readonly ConnectionCoordinator _connectionCoordinator;
 
     private string _sessionSearchText = string.Empty;
     private string _selectedSessionStatus = AllStatusesOption;
@@ -38,8 +42,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public MainViewModel()
+    public MainViewModel(IOracleConnector? connector = null)
     {
+        _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
+
         SessionStatusFilters = new[] { AllStatusesOption, "Active", "Inactive", "Blocked" };
         EventKindFilters = new[] { AllEventsOption, "SQL", "WAIT", "ERROR" };
 
@@ -62,23 +68,58 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICollectionView SessionsView => _sessionsView;
     public ICollectionView TraceEventsView => _traceEventsView;
 
-    // Live Oracle connectivity, capture, parsing, and export are intentionally not implemented in this UI shell.
-    public bool IsConnected => false;
+    public bool IsConnected => _connectionCoordinator.IsConnected;
+    public bool IsConnectionBusy => _connectionCoordinator.IsConnecting;
+    public bool IsDisconnecting => _connectionCoordinator.IsDisconnecting;
     public bool IsTracing => false;
 
-    public bool CanConnect => false;
-    public bool CanRefresh => IsConnected && !IsTracing;
-    public bool CanStartTrace => IsConnected && !IsTracing && SelectedSession is not null;
+    public bool CanConnect => !IsTracing && !IsDisconnecting;
+    public bool CanRefresh => false;
+    public bool CanStartTrace => false;
     public bool CanStopTrace => IsTracing;
     public bool CanConfigureTraceOptions => !IsTracing;
     public bool CanOpenTraceFile => !IsTracing;
     public bool CanExport => false;
 
-    public bool CanFilterSessions => IsConnected && !IsTracing;
+    public bool CanFilterSessions => false;
     public bool CanFilterEvents => TraceEvents.Count > 0;
 
-    public string ConnectionStatusText => IsConnected ? "Connected" : "Disconnected";
-    public string EnvironmentBadgeText => "UI preview";
+    public string ConnectionStatusText
+    {
+        get
+        {
+            if (IsConnectionBusy)
+            {
+                return "Connecting…";
+            }
+
+            if (IsDisconnecting)
+            {
+                return "Disconnecting…";
+            }
+
+            DatabaseIdentity? identity = _connectionCoordinator.Identity;
+            return IsConnected && identity is not null
+                ? "Connected: " + identity.DisplayText
+                : "Disconnected";
+        }
+    }
+
+    public string ConnectButtonText => IsConnectionBusy
+        ? "Cancel"
+        : (IsDisconnecting
+            ? "Disconnecting…"
+            : (IsConnected ? "Disconnect" : "Connect"));
+
+    public string ConnectButtonToolTip => IsConnectionBusy
+        ? "Cancel the connection attempt."
+        : (IsDisconnecting
+            ? "Disconnecting from the current Oracle database."
+            : (IsConnected
+                ? "Disconnect from the current Oracle database."
+                : "Connect to an Oracle 11g R2 database."));
+
+    public string EnvironmentBadgeText => "Oracle 11g R2";
 
     public string SessionSearchText
     {
@@ -122,15 +163,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public int VisibleSessionCount => _sessionsView.Cast<object>().Count();
     public bool HasVisibleSessions => VisibleSessionCount > 0;
 
-    public string SessionsEmptyTitle => IsConnected
-        ? (Sessions.Count > 0 ? "No matching sessions" : "No sessions loaded")
-        : "Disconnected";
+    public string SessionsEmptyTitle => IsConnectionBusy
+        ? "Connecting…"
+        : (IsDisconnecting
+            ? "Disconnecting…"
+            : (IsConnected ? "Sessions not loaded" : "Disconnected"));
 
-    public string SessionsEmptyDescription => IsConnected
-        ? (Sessions.Count > 0
-            ? "Try adjusting or clearing your session search and status filter."
-            : "No Oracle sessions were returned.")
-        : "Database connection is not yet implemented. You can select a local .trc file offline using Open .trc.";
+    public string SessionsEmptyDescription => IsConnectionBusy
+        ? "Waiting for Oracle to accept the connection or report an error. Use Cancel to stop."
+        : (IsDisconnecting
+            ? "Releasing the Oracle connection before returning to the disconnected state."
+            : (IsConnected
+                ? "The database connection is active. Session listing is not yet implemented."
+                : "Connect to an Oracle 11g R2 database, or select a local .trc file offline using Open .trc."));
 
     public string EventSearchText
     {
@@ -318,6 +363,38 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ? (DetailsTabIndex == 1 ? "Copy raw trace block to clipboard." : "Copy selected SQL or event text to clipboard.")
         : "Select a trace event with text to enable copying.";
 
+    public async Task<ConnectionAttemptResult> ConnectAsync(
+        OracleConnectionSettings settings,
+        TimeSpan timeout)
+    {
+        Task<ConnectionAttemptResult> connectTask =
+            _connectionCoordinator.ConnectAsync(settings, timeout, CancellationToken.None);
+        NotifyConnectionState();
+
+        ConnectionAttemptResult result = await connectTask;
+        NotifyConnectionState();
+        return result;
+    }
+
+    public void CancelConnect()
+    {
+        _connectionCoordinator.Cancel();
+        NotifyConnectionState();
+    }
+
+    public async Task DisconnectAsync()
+    {
+        Task disconnectTask = _connectionCoordinator.DisconnectAsync();
+        NotifyConnectionState();
+        await disconnectTask;
+        NotifyConnectionState();
+    }
+
+    public void Dispose()
+    {
+        _connectionCoordinator.Dispose();
+    }
+
     public void SetSelectedTraceFile(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
@@ -493,6 +570,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         double mb = kb / 1024.0;
         return mb.ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+    }
+
+    private void NotifyConnectionState()
+    {
+        OnPropertyChanged(nameof(IsConnected));
+        OnPropertyChanged(nameof(IsConnectionBusy));
+        OnPropertyChanged(nameof(IsDisconnecting));
+        OnPropertyChanged(nameof(CanConnect));
+        OnPropertyChanged(nameof(CanRefresh));
+        OnPropertyChanged(nameof(CanStartTrace));
+        OnPropertyChanged(nameof(CanConfigureTraceOptions));
+        OnPropertyChanged(nameof(CanOpenTraceFile));
+        OnPropertyChanged(nameof(CanFilterSessions));
+        OnPropertyChanged(nameof(ConnectionStatusText));
+        OnPropertyChanged(nameof(ConnectButtonText));
+        OnPropertyChanged(nameof(ConnectButtonToolTip));
+        OnPropertyChanged(nameof(SessionsEmptyTitle));
+        OnPropertyChanged(nameof(SessionsEmptyDescription));
     }
 
     private void NotifySessionDerivedState()

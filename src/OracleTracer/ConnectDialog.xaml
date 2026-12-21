@@ -1,0 +1,150 @@
+<Window x:Class="OracleTracer.ConnectDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Connect to Oracle"
+        Width="430"
+        MinWidth="390"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="White"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType">
+    <StackPanel Margin="22,18,22,20">
+        <TextBlock Text="Connect to Oracle"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}" />
+        <TextBlock Text="Oracle 11g R2 using the bundled managed driver. Credentials are used for this connection only and are not saved."
+                   Margin="0,5,0,16"
+                   FontSize="12"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   TextWrapping="Wrap" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Host"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,0,0,6" />
+                <TextBox x:Name="HostTextBox"
+                         Style="{StaticResource DialogTextBoxStyle}"
+                         MaxLength="255"
+                         AutomationProperties.Name="Host"
+                         TextChanged="Input_TextChanged" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Port"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,0,0,6" />
+                <TextBox x:Name="PortTextBox"
+                         Style="{StaticResource DialogTextBoxStyle}"
+                         MaxLength="5"
+                         AutomationProperties.Name="Port"
+                         TextChanged="Input_TextChanged" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Identifier type"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,0,0,6" />
+                <ComboBox x:Name="IdentifierKindComboBox"
+                          Style="{StaticResource FilterComboBoxStyle}"
+                          AutomationProperties.Name="Identifier type"
+                          SelectionChanged="IdentifierKindComboBox_SelectionChanged" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock x:Name="DatabaseNameLabel"
+                           Text="Service name"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,0,0,6" />
+                <TextBox x:Name="DatabaseNameTextBox"
+                         Style="{StaticResource DialogTextBoxStyle}"
+                         MaxLength="128"
+                         AutomationProperties.Name="Service name or SID"
+                         TextChanged="Input_TextChanged" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="User name"
+                   FontSize="12.5"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Margin="0,12,0,6" />
+        <TextBox x:Name="UsernameTextBox"
+                 Style="{StaticResource DialogTextBoxStyle}"
+                 MaxLength="128"
+                 AutomationProperties.Name="User name"
+                 TextChanged="Input_TextChanged" />
+
+        <TextBlock Text="Password"
+                   FontSize="12.5"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Margin="0,12,0,6" />
+        <PasswordBox x:Name="PasswordInput"
+                     FontFamily="Segoe UI"
+                     FontSize="13"
+                     Foreground="{StaticResource TextPrimaryBrush}"
+                     Background="White"
+                     BorderBrush="{StaticResource BorderInputBrush}"
+                     BorderThickness="1"
+                     Padding="8,5"
+                     MinHeight="32"
+                     VerticalContentAlignment="Center"
+                     AutomationProperties.Name="Password"
+                     PasswordChanged="PasswordInput_PasswordChanged" />
+
+        <TextBlock x:Name="ValidationErrorTextBlock"
+                   Foreground="{StaticResource ErrorTextBrush}"
+                   FontSize="11.5"
+                   Margin="0,8,0,0"
+                   TextWrapping="Wrap"
+                   Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,18,0,0">
+            <Button Content="Cancel"
+                    IsCancel="True"
+                    Style="{StaticResource LightSecondaryButtonStyle}"
+                    MinWidth="78"
+                    Margin="0,0,8,0" />
+            <Button x:Name="ConnectButton"
+                    Content="Connect"
+                    IsDefault="True"
+                    Style="{StaticResource LightPrimaryButtonStyle}"
+                    MinWidth="86"
+                    Click="ConnectButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>
