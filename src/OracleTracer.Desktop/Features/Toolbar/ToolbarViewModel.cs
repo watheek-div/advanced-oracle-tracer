@@ -1,0 +1,108 @@
+using System;
+using System.Globalization;
+using OracleTracer.Connection;
+using OracleTracer.Features.Shared;
+
+namespace OracleTracer.Features.Toolbar;
+
+public sealed class ToolbarViewModel : ObservableObject
+{
+    private bool _isConnected;
+    private bool _isConnectionBusy;
+    private bool _isDisconnecting;
+    private DatabaseIdentity? _identity;
+    private global::OracleTracer.TraceOptions _traceOptions = new global::OracleTracer.TraceOptions();
+
+    public bool IsConnected => _isConnected;
+    public bool IsConnectionBusy => _isConnectionBusy;
+    public bool IsDisconnecting => _isDisconnecting;
+    public bool IsTracing => false;
+
+    public bool CanConnect => !IsTracing && !IsDisconnecting;
+    public bool CanRefresh => false;
+    public bool CanStartTrace => false;
+    public bool CanStopTrace => IsTracing;
+    public bool CanConfigureTraceOptions => !IsTracing;
+    public bool CanOpenTraceFile => !IsTracing;
+    public bool CanExport => false;
+
+    public string ConnectionStatusText
+    {
+        get
+        {
+            if (IsConnectionBusy)
+            {
+                return "Connecting…";
+            }
+
+            if (IsDisconnecting)
+            {
+                return "Disconnecting…";
+            }
+
+            return IsConnected && _identity is not null
+                ? "Connected: " + _identity.DisplayText
+                : "Disconnected";
+        }
+    }
+
+    public string ConnectButtonText => IsConnectionBusy
+        ? "Cancel"
+        : (IsDisconnecting
+            ? "Disconnecting…"
+            : (IsConnected ? "Disconnect" : "Connect"));
+
+    public string ConnectButtonToolTip => IsConnectionBusy
+        ? "Cancel the connection attempt."
+        : (IsDisconnecting
+            ? "Disconnecting from the current Oracle database."
+            : (IsConnected
+                ? "Disconnect from the current Oracle database."
+                : "Connect to an Oracle 11g R2 database."));
+
+    public string EnvironmentBadgeText => "Oracle 11g R2";
+
+    public string TraceOptionsToolTip =>
+        "Trace options (saved for future live tracing)" + Environment.NewLine +
+        "Capture waits: " + (_traceOptions.CaptureWaits ? "On" : "Off") + Environment.NewLine +
+        "Capture bind values: " + (_traceOptions.CaptureBindValues ? "On" : "Off") + Environment.NewLine +
+        "Auto stop: " + _traceOptions.AutoStopMinutes.ToString(CultureInfo.InvariantCulture) + " min";
+
+    public void UpdateConnectionState(
+        bool isConnected,
+        bool isConnectionBusy,
+        bool isDisconnecting,
+        DatabaseIdentity? identity)
+    {
+        _isConnected = isConnected;
+        _isConnectionBusy = isConnectionBusy;
+        _isDisconnecting = isDisconnecting;
+        _identity = identity;
+
+        OnPropertyChanged(nameof(IsConnected));
+        OnPropertyChanged(nameof(IsConnectionBusy));
+        OnPropertyChanged(nameof(IsDisconnecting));
+        OnPropertyChanged(nameof(CanConnect));
+        OnPropertyChanged(nameof(CanRefresh));
+        OnPropertyChanged(nameof(CanStartTrace));
+        OnPropertyChanged(nameof(CanConfigureTraceOptions));
+        OnPropertyChanged(nameof(CanOpenTraceFile));
+        OnPropertyChanged(nameof(ConnectionStatusText));
+        OnPropertyChanged(nameof(ConnectButtonText));
+        OnPropertyChanged(nameof(ConnectButtonToolTip));
+    }
+
+    public void UpdateTraceOptions(global::OracleTracer.TraceOptions options)
+    {
+        if (options is null)
+        {
+            return;
+        }
+
+        _traceOptions = options.Clone();
+        OnPropertyChanged(nameof(TraceOptionsToolTip));
+    }
+
+    public void NotifySelectedSessionChanged() =>
+        OnPropertyChanged(nameof(CanStartTrace));
+}

@@ -1,35 +1,35 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using OracleTracer.Connection;
+using OracleTracer.Features.Connection;
 
 namespace OracleTracer;
 
 public partial class ConnectDialog : Window
 {
-    private const string ServiceNameOption = "Service name";
-    private const string SidOption = "SID";
+    private readonly ConnectDialogViewModel _viewModel = new();
 
     public ConnectDialog()
     {
         InitializeComponent();
-        IdentifierKindComboBox.ItemsSource = new[] { ServiceNameOption, SidOption };
+        IdentifierKindComboBox.ItemsSource = _viewModel.IdentifierOptions;
         IdentifierKindComboBox.SelectedIndex = 0;
-        PortTextBox.Text = "1521";
+        PortTextBox.Text = ConnectDialogViewModel.DefaultPortText;
 
         Loaded += (_, _) => HostTextBox.Focus();
     }
 
-    public OracleConnectionSettings? Result { get; private set; }
+    public OracleConnectionSettings? Result => _viewModel.Result;
 
     private void IdentifierKindComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        _viewModel.SelectedIdentifierIndex = IdentifierKindComboBox.SelectedIndex;
         if (DatabaseNameLabel is null)
         {
             return;
         }
 
-        DatabaseNameLabel.Text = IdentifierKindComboBox.SelectedIndex == 1 ? "SID" : "Service name";
+        DatabaseNameLabel.Text = _viewModel.DatabaseNameLabel;
     }
 
     private void Input_TextChanged(object sender, TextChangedEventArgs e) => ClearError();
@@ -38,60 +38,33 @@ public partial class ConnectDialog : Window
 
     private void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
-        string host = HostTextBox.Text.Trim();
-        string? error = OracleInputValidator.ValidateHost(host);
-        if (error is not null)
+        if (!_viewModel.TryCreateSettings(
+                HostTextBox.Text,
+                PortTextBox.Text,
+                DatabaseNameTextBox.Text,
+                UsernameTextBox.Text,
+                PasswordInput.Password,
+                out ConnectField focusField))
         {
-            ShowError(error, HostTextBox);
+            ShowError(_viewModel.ValidationError ?? string.Empty, ResolveFocusTarget(focusField));
             return;
         }
 
-        string portText = PortTextBox.Text.Trim();
-        if (!int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int port) ||
-            OracleInputValidator.ValidatePort(port) is string portError)
-        {
-            ShowError("Enter a port number between 1 and 65535.", PortTextBox);
-            return;
-        }
-
-        OracleIdentifierKind identifierKind = IdentifierKindComboBox.SelectedIndex == 1
-            ? OracleIdentifierKind.Sid
-            : OracleIdentifierKind.ServiceName;
-
-        string databaseName = DatabaseNameTextBox.Text.Trim();
-        error = OracleInputValidator.ValidateDatabaseName(databaseName);
-        if (error is not null)
-        {
-            ShowError(error, DatabaseNameTextBox);
-            return;
-        }
-
-        string username = UsernameTextBox.Text.Trim();
-        error = OracleInputValidator.ValidateUsername(username);
-        if (error is not null)
-        {
-            ShowError(error, UsernameTextBox);
-            return;
-        }
-
-        if (PasswordInput.Password.Length == 0)
-        {
-            ShowError("Enter the password.", PasswordInput);
-            return;
-        }
-
-        Result = new OracleConnectionSettings(
-            host,
-            port,
-            identifierKind,
-            databaseName,
-            username,
-            PasswordInput.Password);
         DialogResult = true;
     }
 
+    private Control ResolveFocusTarget(ConnectField field) => field switch
+    {
+        ConnectField.Port => PortTextBox,
+        ConnectField.DatabaseName => DatabaseNameTextBox,
+        ConnectField.Username => UsernameTextBox,
+        ConnectField.Password => PasswordInput,
+        _ => HostTextBox
+    };
+
     private void ClearError()
     {
+        _viewModel.ClearValidationError();
         if (ValidationErrorTextBlock.Visibility == Visibility.Visible)
         {
             ValidationErrorTextBlock.Text = string.Empty;

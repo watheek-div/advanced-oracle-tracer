@@ -1,0 +1,16 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Font Families -->
+    <FontFamily x:Key="UiFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFontFamily">Consolas</FontFamily>
+
+    <!-- Font Sizes -->
+    <sys:Double x:Key="FontSizeBrand">17</sys:Double>
+    <sys:Double x:Key="FontSizeCardTitle">14.5</sys:Double>
+    <sys:Double x:Key="FontSizeSectionHeading">13.5</sys:Double>
+    <sys:Double x:Key="FontSizeBody">13</sys:Double>
+    <sys:Double x:Key="FontSizeControl">12.5</sys:Double>
+    <sys:Double x:Key="FontSizeMeta">12</sys:Double>
+    <sys:Double x:Key="FontSizeCaption">11.5</sys:Double>
+</ResourceDictionary>

@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -86,10 +85,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenTraceFileButton_Click(object sender, RoutedEventArgs e) =>
+    private void OpenTraceFileRequested_Handler(object? sender, EventArgs e) =>
         OpenTraceFileDialog();
 
-    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    private async void ConnectRequested_Handler(object? sender, EventArgs e)
     {
         if (_viewModel.IsDisconnecting)
         {
@@ -150,13 +149,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ClearTraceFileButton_Click(object sender, RoutedEventArgs e)
+    private void ClearTraceFileRequested_Handler(object? sender, EventArgs e)
     {
         _viewModel.ClearSelectedTraceFile();
         ShowNotice("Selected trace file cleared.");
     }
 
-    private void TraceOptionsButton_Click(object sender, RoutedEventArgs e)
+    private void TraceOptionsRequested_Handler(object? sender, EventArgs e)
     {
         if (!_viewModel.CanConfigureTraceOptions)
         {
@@ -175,7 +174,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CopyEventButton_Click(object sender, RoutedEventArgs e)
+    private void CopyEventRequested_Handler(object? sender, EventArgs e)
     {
         string text = _viewModel.GetCopyText();
         if (string.IsNullOrEmpty(text))
@@ -196,33 +195,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ClearSessionSearchButton_Click(object sender, RoutedEventArgs e)
-    {
-        _viewModel.SessionSearchText = string.Empty;
-        if (SessionsSearchTextBox.IsEnabled)
-        {
-            SessionsSearchTextBox.Focus();
-        }
-    }
-
-    private void ClearEventSearchButton_Click(object sender, RoutedEventArgs e)
-    {
-        _viewModel.EventSearchText = string.Empty;
-        if (EventsSearchTextBox.IsEnabled)
-        {
-            EventsSearchTextBox.Focus();
-        }
-    }
-
-    private void SearchTextBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape && sender is TextBox textBox && textBox.Text.Length > 0)
-        {
-            textBox.Clear();
-            e.Handled = true;
-        }
-    }
-
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.O)
@@ -237,14 +209,12 @@ public partial class MainWindow : Window
         {
             if (_viewModel.CanFilterEvents)
             {
-                EventsSearchTextBox.Focus();
-                EventsSearchTextBox.SelectAll();
+                TraceEventsHeaderView.FocusSearch();
                 e.Handled = true;
             }
             else if (_viewModel.CanFilterSessions)
             {
-                SessionsSearchTextBox.Focus();
-                SessionsSearchTextBox.SelectAll();
+                SessionsView.FocusSearch();
                 e.Handled = true;
             }
         }
