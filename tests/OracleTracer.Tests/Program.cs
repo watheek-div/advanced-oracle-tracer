@@ -13,6 +13,20 @@ internal static class Program
     {
         var runner = new TestRunner();
 
+        runner.Add("Trace parser keeps multiline SQL keywords until END OF STMT", OracleTracer.Tests.Suites.TraceEngine.TraceParserSyntaxRegressionSuite.TestMultilineSqlKeywordsStaySqlUntilEndOfStmt);
+        runner.Add("Trace parser requires valid record syntax and keeps real XCTEND", OracleTracer.Tests.Suites.TraceEngine.TraceParserSyntaxRegressionSuite.TestRequiresValidTraceRecordSyntaxAndKeepsRealXctend);
+        runner.Add("Trace parser ignores fake fields inside quoted values", OracleTracer.Tests.Suites.TraceEngine.TraceParserSyntaxRegressionSuite.TestQuotedFieldsDoNotLeakFakeWaitMetricsOrSqlId);
+        runner.Add("Trace parser releases cursor state after CLOSE without affecting other cursors", OracleTracer.Tests.Suites.TraceEngine.TraceParserStateAndStreamingRegressionSuite.TestCloseReleasesCursorStateWithoutAffectingOtherCursors);
+        runner.Add("Trace parser releases cursor state when CLOSE interrupts truncated parse", OracleTracer.Tests.Suites.TraceEngine.TraceParserStateAndStreamingRegressionSuite.TestCloseAfterTruncatedParseReleasesCursorState);
+        runner.Add("Trace parser does not retain streaming event history by default and supports opt-in", OracleTracer.Tests.Suites.TraceEngine.TraceParserStateAndStreamingRegressionSuite.TestStreamingDoesNotRetainEventHistoryByDefaultAndSupportsOptIn);
+        runner.Add("Trace parser recognizes records and retains raw text, SQL ID and order", OracleTracer.Tests.Suites.TraceEngine.TraceParserRecordsSuite.TestRecognizesRecordsAndRetainsRawTextSqlIdAndOrder);
+        runner.Add("Trace parser parses metrics and distinguishes unavailable from zero", OracleTracer.Tests.Suites.TraceEngine.TraceParserRecordsSuite.TestParsesMetricsAndDistinguishesUnavailableFromZero);
+        runner.Add("Trace parser associates interleaved cursors", OracleTracer.Tests.Suites.TraceEngine.TraceParserCursorSuite.TestAssociatesInterleavedCursors);
+        runner.Add("Trace parser clears stale SQL on cursor reuse", OracleTracer.Tests.Suites.TraceEngine.TraceParserCursorSuite.TestClearsStaleSqlOnCursorReuse);
+        runner.Add("Trace parser keeps repeated executions distinct", OracleTracer.Tests.Suites.TraceEngine.TraceParserCursorSuite.TestKeepsRepeatedExecutionsDistinct);
+        runner.Add("Trace parser handles arbitrary chunks including split CRLF", OracleTracer.Tests.Suites.TraceEngine.TraceParserStreamingSuite.TestArbitraryChunksMatchWholeInputIncludingSplitCrlf);
+        runner.Add("Trace parser flushes truncated records at EOF", OracleTracer.Tests.Suites.TraceEngine.TraceParserStreamingSuite.TestExplicitEofFlushEmitsTruncatedRecords);
+        runner.Add("Trace parser handles unknown lines", OracleTracer.Tests.Suites.TraceEngine.TraceParserStreamingSuite.TestUnknownLinesAreIgnoredAndOptionallyRetained);
         runner.Add("Service name descriptor", DataSourceDescriptorSuite.TestServiceNameDescriptor);
         runner.Add("SID descriptor", DataSourceDescriptorSuite.TestSidDescriptor);
         runner.Add("Injection inputs are rejected", InputValidationSuite.TestInjectionInputsRejected);
