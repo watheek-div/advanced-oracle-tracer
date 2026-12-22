@@ -80,6 +80,16 @@ internal static class Program
         runner.Add("Manual Open .trc stays preserved during session trace path resolution", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestManualOpenTrcPreservedWithSessionTraceResolution);
         runner.Add("Trace path mapping dialog view model validates mappings and pending entries", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestMappingDialogViewModelValidation);
         runner.Add("Sessions trace path strip and mapping dialog bind and validate on STA", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestSessionsTracePathStripAndMappingDialogOnSta);
+        runner.AddAsync("Incremental trace reader records baseline offset, reads only appended data and releases handles", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFileSuite.TestBaselineOffsetReadsOnlyAppendedDataAndReleasesHandles);
+        runner.AddAsync("Incremental trace reader handles initially absent file, delayed split writes and UTF-8 BOM", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFileSuite.TestInitiallyAbsentFileHandlesDelayedSplitWritesAndUtf8Bom);
+        runner.AddAsync("Incremental trace reader matches whole parse with concurrent FileShare.Read writer", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFileSuite.TestConcurrentWriterWithStrictReadSharingMatchesWholeParse);
+        runner.AddAsync("Incremental trace reader detects truncation and in-place overwrite without mixing files", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFileSuite.TestRealFileTruncationAndInPlaceOverwriteAreDetected);
+        runner.AddAsync("Incremental trace reader detects replacement, deletion and never-created drain cleanly", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFileSuite.TestRealFileReplacementDeletionAndNeverCreatedDrain);
+        runner.AddAsync("Incremental trace reader decodes split multibyte UTF-8 and flushes incomplete EOF sequence", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestSplitMultibyteUtf8AndIncompleteSequenceAtEof);
+        runner.AddAsync("Incremental trace reader recovers from transient network and sharing errors without duplication", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestTransientNetworkAndSharingErrorsRecoverWithoutDuplicationOrLoss);
+        runner.AddAsync("Incremental trace reader preserves committed data on mid-read errors and validates paths safely", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestMidReadErrorsSafeMessagesAndInvalidPaths);
+        runner.AddAsync("Incremental trace reader cancels slow operations responsively and releases handles deterministically", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestResponsiveCancellationAndDeterministicHandleReleaseOnSlowFake);
+        runner.AddAsync("Incremental trace reader detects identity mismatch, directory replacement and invalid options", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestIdentityMismatchDirectoryReplacementAndOptionsValidation);
 
         return runner.RunAll();
     }
