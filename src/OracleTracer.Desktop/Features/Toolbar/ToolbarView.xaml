@@ -165,9 +165,9 @@
                                 Style="{StaticResource ToolbarButtonStyle}"
                                 IsEnabled="{Binding CanOpenTraceFile}"
                                 Margin="0,0,7,0"
-                                ToolTip="Open .trc — select a local trace file offline (Ctrl+O). Parsing is pending."
+                                ToolTip="Open .trc — open and parse a local trace file offline (Ctrl+O)."
                                 AutomationProperties.Name="Open .trc file"
-                                AutomationProperties.HelpText="Select a local .trc or .txt trace file offline without connecting."
+                                AutomationProperties.HelpText="Open and parse a local .trc or .txt trace file offline without connecting."
                                 Click="OpenTraceFileButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center">
@@ -228,7 +228,7 @@
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
-                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Live tracing, trace parsing, and export are pending." />
+                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing is available; live tracing and export are pending." />
                 <TextBlock Text="·"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"

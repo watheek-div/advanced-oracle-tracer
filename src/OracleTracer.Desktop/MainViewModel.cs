@@ -10,6 +10,7 @@ using OracleTracer.Features.Shared;
 using OracleTracer.Features.Toolbar;
 using OracleTracer.Features.TraceEvents;
 using OracleTracer.Paths;
+using OracleTracer.Reading;
 using OracleTracer.Sessions;
 
 namespace OracleTracer;
@@ -28,7 +29,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public event EventHandler<SessionQueryResult>? SessionRefreshCompleted;
 
-    public MainViewModel(IOracleConnector? connector = null, ITraceFileProbe? traceFileProbe = null)
+    public MainViewModel(
+        IOracleConnector? connector = null,
+        ITraceFileProbe? traceFileProbe = null,
+        ITraceFileSource? traceFileSource = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
@@ -36,7 +40,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         Toolbar = new ToolbarViewModel();
         SessionsPanel = new SessionsViewModel(traceFileProbe);
-        TraceEventsPanel = new TraceEventsViewModel();
+        TraceEventsPanel = new TraceEventsViewModel(traceFileSource);
         EventDetailsPanel = new EventDetailsViewModel();
 
         SessionsPanel.SelectedSessionChanged += (_, _) =>
@@ -60,10 +64,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             EventDetailsPanel.UpdateTraceFileState(
                 TraceEventsPanel.SelectedTraceFileName,
-                TraceEventsPanel.SelectedTraceFileSizeBytes);
+                TraceEventsPanel.SelectedTraceFileSizeBytes,
+                TraceEventsPanel.TraceFileStatusText);
             OnPropertyChanged(nameof(SelectedTraceFileName));
             OnPropertyChanged(nameof(SelectedTraceFileTooltip));
             OnPropertyChanged(nameof(FooterSourceText));
+            OnPropertyChanged(nameof(FooterMetricsText));
         };
 
         EventDetailsPanel.RawTraceTextChanged += (_, _) =>
@@ -116,22 +122,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         : "No session selected";
 
     public string FooterSourceText => TraceEventsPanel.HasSelectedTraceFile
-        ? TraceEventsPanel.SelectedTraceFileName + " · Parser pending"
+        ? TraceEventsPanel.SelectedTraceFileName + " · " + TraceEventsPanel.FooterStatusLabel
         : "No trace loaded";
 
     public string FooterMetricsText
     {
         get
         {
-            if (TraceEventsPanel.HasSelectedTraceFile && TraceEvents.Count == 0)
-            {
-                return TraceEventsPanel.SelectedTraceFileSizeBytes.HasValue
-                    ? "Not parsed · " + ByteSizeFormatter.Format(TraceEventsPanel.SelectedTraceFileSizeBytes.Value)
-                    : "Not parsed";
-            }
+            int visibleCount = TraceEventsPanel.VisibleEventCount;
+            int totalCount = TraceEvents.Count;
+            string countText = visibleCount == totalCount
+                ? totalCount.ToString(CultureInfo.InvariantCulture) + " events"
+                : visibleCount.ToString(CultureInfo.InvariantCulture) + " / " +
+                  totalCount.ToString(CultureInfo.InvariantCulture) + " events";
 
-            return TraceEventsPanel.VisibleEventCount.ToString(CultureInfo.InvariantCulture) + " events · " +
-                   ByteSizeFormatter.Format(EventDetailsPanel.RawTraceText.Length);
+            long? sizeBytes = TraceEventsPanel.SelectedTraceFileSizeBytes
+                ?? (EventDetailsPanel.RawTraceText.Length > 0 ? EventDetailsPanel.RawTraceText.Length : (long?)null);
+            return sizeBytes.HasValue
+                ? countText + " · " + ByteSizeFormatter.Format(sizeBytes.Value)
+                : countText;
         }
     }
 
@@ -234,6 +243,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _connectionCoordinator.RefreshStateChanged -= OnCoordinatorRefreshStateChanged;
+        TraceEventsPanel.Dispose();
         SessionsPanel.TracePathPanel.Dispose();
         _connectionCoordinator.Dispose();
     }
@@ -255,15 +265,41 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void SetSelectedTraceFile(string filePath)
     {
-        if (!TraceEventsPanel.SetSelectedTraceFile(filePath))
+        if (string.IsNullOrWhiteSpace(filePath))
         {
             return;
         }
 
+        _ = OpenTraceFileAsync(filePath);
+    }
+
+    public Task<OfflineTraceLoadResult> OpenTraceFileAsync(
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return Task.FromResult(OfflineTraceLoadResult.Create(
+                OfflineTraceLoadStatus.InvalidPath,
+                "The selected trace file path is not valid.",
+                0,
+                null,
+                0,
+                0));
+        }
+
+        Task<OfflineTraceLoadResult> loadTask = TraceEventsPanel.OpenTraceFileAsync(filePath, cancellationToken);
         EventDetailsPanel.ResetForTraceFileSelection(
             TraceEventsPanel.SelectedTraceFileName,
             TraceEventsPanel.SelectedTraceFileSizeBytes);
+        EventDetailsPanel.UpdateTraceFileState(
+            TraceEventsPanel.SelectedTraceFileName,
+            TraceEventsPanel.SelectedTraceFileSizeBytes,
+            TraceEventsPanel.TraceFileStatusText);
+        return loadTask;
     }
+
+    public bool CancelTraceFileLoad() => TraceEventsPanel.CancelLoad();
 
     public void ClearSelectedTraceFile()
     {

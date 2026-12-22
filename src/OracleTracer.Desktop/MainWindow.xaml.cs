@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OracleTracer.Connection;
+using OracleTracer.Reading;
 using OracleTracer.Sessions;
 
 namespace OracleTracer;
@@ -15,6 +16,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private DispatcherTimer? _noticeTimer;
     private bool _suppressNextRefreshNotice;
+    private long _traceLoadNoticeVersion;
 
     public MainWindow()
     {
@@ -32,9 +34,11 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        _traceLoadNoticeVersion++;
         _viewModel.CancelConnect();
         _viewModel.CancelSessionRefresh();
         _viewModel.CancelTracePathResolution();
+        _viewModel.CancelTraceFileLoad();
         base.OnClosing(e);
     }
 
@@ -203,8 +207,18 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CancelTraceFileRequested_Handler(object? sender, EventArgs e)
+    {
+        _traceLoadNoticeVersion++;
+        if (_viewModel.CancelTraceFileLoad())
+        {
+            ShowNotice("Canceled loading " + _viewModel.SelectedTraceFileName + ".");
+        }
+    }
+
     private void ClearTraceFileRequested_Handler(object? sender, EventArgs e)
     {
+        _traceLoadNoticeVersion++;
         _viewModel.ClearSelectedTraceFile();
         ShowNotice("Selected trace file cleared.");
     }
@@ -230,7 +244,9 @@ public partial class MainWindow : Window
 
     private void CopyEventRequested_Handler(object? sender, EventArgs e)
     {
-        string text = _viewModel.GetCopyText();
+        string selectedText = EventDetailsView.GetSelectedText();
+        bool copiedSelection = !string.IsNullOrEmpty(selectedText);
+        string text = copiedSelection ? selectedText : _viewModel.GetCopyText();
         if (string.IsNullOrEmpty(text))
         {
             return;
@@ -239,9 +255,11 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(text);
-            ShowNotice(_viewModel.DetailsTabIndex == 1
-                ? "Raw trace text copied to clipboard."
-                : "Event text copied to clipboard.");
+            ShowNotice(copiedSelection
+                ? "Selected text copied to clipboard."
+                : (_viewModel.DetailsTabIndex == 1
+                    ? "Raw trace text copied to clipboard."
+                    : "Event text copied to clipboard."));
         }
         catch (ExternalException)
         {
@@ -341,7 +359,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenTraceFileDialog()
+    private async void OpenTraceFileDialog()
     {
         if (!_viewModel.CanOpenTraceFile)
         {
@@ -350,16 +368,63 @@ public partial class MainWindow : Window
 
         var dialog = new OpenFileDialog
         {
-            Title = "Select Oracle trace file (offline)",
+            Title = "Open Oracle trace file (offline)",
             Filter = "Trace files (*.trc;*.txt)|*.trc;*.txt|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false
         };
 
-        if (dialog.ShowDialog(this) == true)
+        if (dialog.ShowDialog(this) != true)
         {
-            _viewModel.SetSelectedTraceFile(dialog.FileName);
-            ShowNotice("Selected " + _viewModel.SelectedTraceFileName + " (parser pending — file not parsed yet).");
+            return;
+        }
+
+        await OpenTraceFileInteractiveAsync(dialog.FileName);
+    }
+
+    private async Task OpenTraceFileInteractiveAsync(string filePath)
+    {
+        long noticeVersion = ++_traceLoadNoticeVersion;
+        OfflineTraceLoadResult result;
+        try
+        {
+            result = await _viewModel.OpenTraceFileAsync(filePath);
+        }
+        catch (Exception)
+        {
+            if (noticeVersion == _traceLoadNoticeVersion)
+            {
+                ShowNotice("Could not read the trace file due to an unexpected error.");
+            }
+
+            return;
+        }
+
+        if (noticeVersion != _traceLoadNoticeVersion)
+        {
+            return;
+        }
+
+        string fileName = _viewModel.SelectedTraceFileName;
+        if (result.Status == OfflineTraceLoadStatus.Canceled)
+        {
+            ShowNotice("Canceled loading " + fileName + ".");
+        }
+        else if (result.IsEmptyFile)
+        {
+            ShowNotice(fileName + " is empty.");
+        }
+        else if (result.HasNoRecognizedRecords)
+        {
+            ShowNotice("No recognized Oracle trace records found in " + fileName + ".");
+        }
+        else if (result.Status == OfflineTraceLoadStatus.Completed)
+        {
+            ShowNotice(result.Message);
+        }
+        else
+        {
+            ShowNotice(result.Message);
         }
     }
 

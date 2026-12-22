@@ -96,6 +96,16 @@ internal static class Program
         runner.AddAsync("Incremental trace reader preserves committed data on mid-read errors and validates paths safely", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestMidReadErrorsSafeMessagesAndInvalidPaths);
         runner.AddAsync("Incremental trace reader cancels slow operations responsively and releases handles deterministically", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestResponsiveCancellationAndDeterministicHandleReleaseOnSlowFake);
         runner.AddAsync("Incremental trace reader detects identity mismatch, directory replacement and invalid options", OracleTracer.Tests.Suites.TraceEngine.IncrementalTraceReaderFailureSuite.TestIdentityMismatchDirectoryReplacementAndOptionsValidation);
+        runner.AddAsync("Offline trace loader reads from start incrementally with BOM and split UTF-8", OfflineTraceFileSuite.TestLoaderReadsFromStartIncrementallyWithBomAndSplitUtf8);
+        runner.AddAsync("Offline trace loader reads concurrently with shared writer", OfflineTraceFileSuite.TestLoaderReadsConcurrentlyWithSharedWriter);
+        runner.AddAsync("Offline trace loader cancels slow fake and disposes handles deterministically", OfflineTraceFileSuite.TestLoaderCancelsSlowFakeAndDisposesHandlesDeterministically);
+        runner.Add("Offline trace view model preserves order, missing vs zero and bind details", OfflineTraceFileSuite.TestViewModelOrderMissingVsZeroAndBindDetails);
+        runner.Add("Offline trace view model filters, searches and clears filtered selection", OfflineTraceFileSuite.TestViewModelFilteringSearchAndSelectionClearing);
+        runner.Add("Offline trace view model switching files during load ignores stale results", OfflineTraceFileSuite.TestViewModelSwitchFilesDuringLoadIgnoresStaleResults);
+        runner.Add("Offline trace view model cancel and dispose prevent stale callbacks", OfflineTraceFileSuite.TestViewModelCancelAndDisposePreventStaleCallbacks);
+        runner.Add("Offline trace view model handles empty, invalid and inaccessible states safely", OfflineTraceFileSuite.TestViewModelEmptyInvalidAndInaccessibleStatesSafely);
+        runner.Add("Offline trace open works without login and preserves sessions and paths", OfflineTraceFileSuite.TestOfflineOpenWorksWithoutLoginAndPreservesSessionsAndPaths);
+        runner.Add("Offline trace views bind and copy selected text on STA", OfflineTraceFileSuite.TestOfflineTraceViewsBindAndSelectTextOnSta);
 
         return runner.RunAll();
     }

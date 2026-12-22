@@ -2,7 +2,7 @@
 
 A Windows desktop tool in development for tracing selected Oracle sessions and inspecting SQL trace files.
 
-[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database, listing/searching/filtering/refreshing user sessions, and selecting a local `.trc` file offline. Live tracing, trace control, path mapping, trace parsing, and export are not yet implemented.
+[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database, listing/searching/filtering/refreshing user sessions, session trace-path resolution/mapping, and opening/parsing local `.trc` files offline without logging in. Live tracing, trace control, and export are not yet implemented.
 
 ![Single-screen prototype with simulated sessions and SQL events](docs/prototype/preview.png)
 
@@ -11,7 +11,7 @@ A Windows desktop tool in development for tracing selected Oracle sessions and i
 - `src/OracleTracer.Desktop` - WPF entry point, composition, views, and presentation models; builds the x64 .NET Framework 4.8 `OracleTracer.exe`.
 - `src/OracleTracer.Core` - shared contracts and domain models; builds without WPF or Oracle driver dependencies.
 - `src/OracleTracer.Oracle` - the pinned `Oracle.ManagedDataAccess` 19.33.0 managed driver and Oracle connection implementation; references Core only.
-- `src/OracleTracer.TraceEngine` - independent trace engine library boundary with no parser features yet; references Core only.
+- `src/OracleTracer.TraceEngine` - independent trace engine library with streaming `TraceParser` (`Feed`/`Flush`), trace-path resolution/validation, incremental tail reader, and offline read-only `.trc` loader; references Core only.
 - `tests/OracleTracer.Tests` - dependency-free offline test executable with Core, Oracle, and Desktop suites and reusable synthetic test doubles.
 - `docs/architecture.md` - actual project dependencies, responsibilities, extension points, and offline versus live Oracle limits.
 - `docs/design-guidelines.md` - single-screen, plain-text status/counts, keyboard access, and resizing rules.
@@ -35,14 +35,14 @@ The test harness uses synthetic settings and test doubles only. It does not open
 .\tests\OracleTracer.Tests\bin\Release\net48\OracleTracer.Tests.exe
 ```
 
-The runner runs all 39 checks (the original 21 plus 18 session query and view-model checks), including the separate WPF STA checks and the non-UI Core/Oracle checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`. No empty test project is created for the unimplemented trace engine.
+The runner runs all 93 checks (the existing 83 checks plus 10 offline trace loading, view-model, stale-result, and STA binding checks), including the separate WPF STA checks and the non-UI Core/Oracle/TraceEngine checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, `Suites/TraceEngine`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`.
 
 The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping (connection and session queries including `ORA-00942`/`ORA-01031`), connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, blocking open/close/session-query behavior, deferred disposal race safety, missing process data, search and status filters, counts, empty results, SID reuse, instance mismatch, selection changes during refresh, stale refresh after disconnect/reconnect, offline `.trc` selection preservation, and STA control bindings.
 
 ## Offline versus live Oracle limitations
 
-- **Offline:** automated tests, the `--check` startup smoke check, the browser prototype, and `.trc` selection never contact a database or network. Tests use synthetic values; `--check` instantiates driver objects and lays out the main window without opening a connection; selecting a trace file records only its name and size metadata, not its contents.
-- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target, run the `USERENV` identity query (requires `CREATE SESSION`), and then query local-instance user sessions from `V$SESSION` with `LEFT JOIN V$PROCESS` (requires read privileges on `SYS.V_$SESSION` and `SYS.V_$PROCESS`, or `SELECT_CATALOG_ROLE`). Live connectivity, identity/session query results, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Live tracing, trace control, path mapping, parsing, and export remain unimplemented.
+- **Offline:** automated tests, the `--check` startup smoke check, and the browser prototype never contact a database or network. Tests use synthetic values; `--check` instantiates driver objects and lays out the main window without opening a connection. **Open .trc** (`Ctrl+O`) requires no Oracle login or database connection and reads the selected trace file strictly read-only from byte 0 off the UI thread, parses it incrementally in memory without logging or persisting contents, supports cancellation, search/filtering, bind/wait/error/raw inspection, and copyable text; selecting a file on a mapped drive or UNC path may still access its backing network share.
+- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target, run the `USERENV` identity query (requires `CREATE SESSION`), and then query local-instance user sessions from `V$SESSION` with `LEFT JOIN V$PROCESS` (requires read privileges on `SYS.V_$SESSION` and `SYS.V_$PROCESS`, or `SELECT_CATALOG_ROLE`). Live connectivity, identity/session query results, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Live tracing, trace control, and export remain unimplemented.
 
 See [docs/architecture.md](docs/architecture.md) for the full dependency and limitation details.
 
@@ -80,7 +80,7 @@ GRANT SELECT ON SYS.V_$SESSION TO <user>;
 GRANT SELECT ON SYS.V_$PROCESS TO <user>;
 ```
 
-Without these grants Oracle typically reports `ORA-00942` (or `ORA-01031`), which the UI displays as a safe plain-text error message. Live tracing, trace control, path mapping, trace parsing, and export remain unavailable until later issues. Offline `.trc` selection and `--check` continue to work without a database.
+Without these grants Oracle typically reports `ORA-00942` (or `ORA-01031`), which the UI displays as a safe plain-text error message. Live tracing, trace control, and export remain unavailable until later issues. Offline `.trc` opening/parsing and `--check` continue to work without a database.
 
 ### Verification status
 
@@ -93,7 +93,7 @@ Without these grants Oracle typically reports `ORA-00942` (or `ORA-01031`), whic
 Use only an authorized test environment and a least-privilege test account. Do not record real hosts, credentials, or trace data in the repository.
 
 1. Build with `.\build.ps1` and launch with `.\build.ps1 -Run`.
-2. Before connecting, select a local `.trc` file with **Open .trc** and confirm the file name appears with the parser-pending note; no database is needed.
+2. Before connecting, open a local synthetic `.trc` file with **Open .trc** (`Ctrl+O`) and confirm ordered events, elapsed with units, rows (missing vs zero), bind metadata/values, wait/error details, raw records, search/filtering, and cancellation work with no database connection.
 3. Click **Connect** and confirm the dialog shows masked password input and no saved profile fields.
 4. Try an empty or malformed host, port, identifier, and user name; confirm the dialog shows plain validation text and stays open.
 5. Connect with an authorized account that has `CREATE SESSION` **without** `SELECT` on `SYS.V_$SESSION`/`SYS.V_$PROCESS`; confirm the connection succeeds (`DB_NAME (INSTANCE_NAME)`), the sessions pane shows a safe privilege error (`ORA-00942` or `ORA-01031`) without raw exception text or credentials, and offline `.trc` selection remains intact.
