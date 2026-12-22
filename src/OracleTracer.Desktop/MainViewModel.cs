@@ -9,6 +9,7 @@ using OracleTracer.Features.Sessions;
 using OracleTracer.Features.Shared;
 using OracleTracer.Features.Toolbar;
 using OracleTracer.Features.TraceEvents;
+using OracleTracer.Paths;
 using OracleTracer.Sessions;
 
 namespace OracleTracer;
@@ -27,14 +28,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public event EventHandler<SessionQueryResult>? SessionRefreshCompleted;
 
-    public MainViewModel(IOracleConnector? connector = null)
+    public MainViewModel(IOracleConnector? connector = null, ITraceFileProbe? traceFileProbe = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
         _connectionCoordinator.RefreshStateChanged += OnCoordinatorRefreshStateChanged;
 
         Toolbar = new ToolbarViewModel();
-        SessionsPanel = new SessionsViewModel();
+        SessionsPanel = new SessionsViewModel(traceFileProbe);
         TraceEventsPanel = new TraceEventsViewModel();
         EventDetailsPanel = new EventDetailsViewModel();
 
@@ -104,6 +105,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string SelectedTraceFileTooltip => TraceEventsPanel.SelectedTraceFileTooltip;
     public int DetailsTabIndex => EventDetailsPanel.DetailsTabIndex;
     public TraceOptions TraceOptions => _traceOptions;
+    public TracePathAccessPolicy TracePathPolicy => SessionsPanel.TracePathPanel.Policy;
     public Task<SessionQueryResult> LastRefreshTask => Volatile.Read(ref _lastRefreshTask);
 
     public string FooterSessionText => SessionsPanel.SelectedSession is not null
@@ -232,8 +234,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _connectionCoordinator.RefreshStateChanged -= OnCoordinatorRefreshStateChanged;
+        SessionsPanel.TracePathPanel.Dispose();
         _connectionCoordinator.Dispose();
     }
+
+    public string GetSelectedOriginalTracePath() =>
+        SessionsPanel.TracePathPanel.OriginalPath;
+
+    public void CancelTracePathResolution() =>
+        SessionsPanel.TracePathPanel.CancelActive();
+
+    public Task<TracePathResolutionResult> RetrySessionTracePathAsync(
+        CancellationToken cancellationToken = default) =>
+        SessionsPanel.TracePathPanel.RetryAsync(cancellationToken);
+
+    public Task<TracePathResolutionResult> ApplyTracePathPolicyAsync(
+        TracePathAccessPolicy policy,
+        CancellationToken cancellationToken = default) =>
+        SessionsPanel.TracePathPanel.ApplyPolicyAsync(policy, cancellationToken);
 
     public void SetSelectedTraceFile(string filePath)
     {

@@ -55,6 +55,17 @@ internal static class Program
         runner.Add("Sessions view model ignores stale refresh after disconnect and reconnect", SessionsViewModelSuite.TestStaleRefreshAfterDisconnectAndReconnectIsIgnored);
         runner.Add("Offline trace file selection stays preserved during session refresh flow", SessionsViewModelSuite.TestOfflineTraceFileSelectionPreservedDuringSessionsFlow);
         runner.Add("Sessions grid columns and toolbar refresh bind on STA", SessionsViewModelSuite.TestSessionGridColumnsAndToolbarRefreshOnSta);
+        runner.Add("Trace path resolver verifies server mode and missing process data", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestServerModeVerificationAndMissingProcessData);
+        runner.Add("Trace path resolver enforces explicit direct access and rejects untrusted UNC", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestDirectLocalAccessAndUntrustedUncRejection);
+        runner.Add("Trace path resolver maps Linux, Windows, and explicit UNC paths with case rules", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestLinuxWindowsAndUncMappingsAndCaseSensitivity);
+        runner.Add("Trace path resolver validates boundaries, traversal, similar folders, and invalid inputs", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestBoundariesTraversalSimilarFoldersAndInvalidInputs);
+        runner.Add("Trace path resolver rejects ambiguous mappings and uses unique longest prefix", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestAmbiguousMappingsAndLongestPrefixNoFallback);
+        runner.Add("Trace path resolver maps permission, missing, and not-yet-created probe states safely", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestProbePermissionMissingAndNotYetCreatedOutcomes);
+        runner.AddAsync("Trace path resolver cancels slow probe without blocking", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestResolveAsyncCancelsWithoutBlockingOnSlowProbe);
+        runner.Add("Session trace path view model ignores stale selections and supports retry", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestStaleSelectionDisconnectAndRetryWithoutBlocking);
+        runner.Add("Manual Open .trc stays preserved during session trace path resolution", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestManualOpenTrcPreservedWithSessionTraceResolution);
+        runner.Add("Trace path mapping dialog view model validates mappings and pending entries", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestMappingDialogViewModelValidation);
+        runner.Add("Sessions trace path strip and mapping dialog bind and validate on STA", OracleTracer.Tests.Suites.Desktop.SessionTracePathViewModelSuite.TestSessionsTracePathStripAndMappingDialogOnSta);
 
         return runner.RunAll();
     }

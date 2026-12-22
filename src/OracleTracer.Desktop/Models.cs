@@ -19,6 +19,7 @@ public sealed class SessionRow
     public string SqlId { get; set; } = string.Empty;
     public string SqlTrace { get; set; } = string.Empty;
     public string TraceFile { get; set; } = string.Empty;
+    public string Server { get; set; } = OracleSessionInfo.UnknownValue;
 
     public SessionSelectionKey SelectionKey =>
         new(DatabaseName, InstanceName, Sid, SerialNumber);
@@ -54,7 +55,8 @@ public sealed class SessionRow
             Status = session.Status,
             SqlId = session.SqlId,
             SqlTrace = session.SqlTrace,
-            TraceFile = session.TraceFile
+            TraceFile = session.TraceFile,
+            Server = session.Server
         };
     }
 }

@@ -1,0 +1,170 @@
+<Window x:Class="OracleTracer.TracePathMappingDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Trace path access"
+        Width="560"
+        MinWidth="460"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="White"
+        FontFamily="{StaticResource UiFontFamily}"
+        FontSize="{StaticResource FontSizeBody}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType">
+    <StackPanel Margin="22,18,22,20">
+        <TextBlock Text="Trace path access"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}" />
+        <TextBlock Text="Configure read-only access for dedicated Oracle 11g V$PROCESS.TRACEFILE paths. Direct local access is disabled by default, and untrusted UNC paths are never probed automatically. Settings apply to this session only."
+                   Margin="0,5,0,14"
+                   FontSize="{StaticResource FontSizeMeta}"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   TextWrapping="Wrap" />
+
+        <CheckBox x:Name="AllowDirectLocalAccessCheckBox"
+                  Style="{StaticResource ModernCheckBoxStyle}"
+                  Content="Allow direct read-only access to local Windows trace paths (non-UNC)"
+                  AutomationProperties.Name="Allow direct read-only access to local Windows trace paths" />
+        <TextBlock Text="Used only when no directory mapping matches. Linux paths and UNC paths require an explicit mapping."
+                   Margin="25,3,0,14"
+                   FontSize="{StaticResource FontSizeCaption}"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   TextWrapping="Wrap" />
+
+        <DockPanel Margin="0,0,0,6">
+            <Button x:Name="RemoveMappingButton"
+                    DockPanel.Dock="Right"
+                    Content="Remove"
+                    Style="{StaticResource LightSecondaryButtonStyle}"
+                    MinHeight="27"
+                    Padding="10,3"
+                    FontSize="{StaticResource FontSizeCaption}"
+                    IsEnabled="{Binding CanRemoveSelectedMapping}"
+                    AutomationProperties.Name="Remove selected mapping"
+                    Click="RemoveMappingButton_Click" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Directory mappings"
+                           FontSize="{StaticResource FontSizeControl}"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding MappingCount, StringFormat='({0})'}"
+                           Margin="5,0,0,0"
+                           FontSize="{StaticResource FontSizeMeta}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border BorderBrush="{StaticResource BorderInputBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="1"
+                SnapsToDevicePixels="True"
+                Margin="0,0,0,14">
+            <Grid MinHeight="88" MaxHeight="160">
+                <DataGrid x:Name="MappingsDataGrid"
+                          Style="{StaticResource WorkspaceDataGridStyle}"
+                          ItemsSource="{Binding Mappings}"
+                          SelectedItem="{Binding SelectedMapping, Mode=TwoWay}"
+                          AutomationProperties.Name="Trace path mappings">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Server directory" Width="*" MinWidth="160" Binding="{Binding NormalizedServerDirectory}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
+                                    <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding NormalizedServerDirectory}" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Local or UNC target" Width="*" MinWidth="160" Binding="{Binding NormalizedTargetDirectory}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
+                                    <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding NormalizedTargetDirectory}" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="No directory mappings configured."
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="12,34,12,12"
+                           FontSize="{StaticResource FontSizeMeta}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           IsHitTestVisible="False"
+                           Visibility="{Binding HasMappings, Converter={StaticResource InverseBoolToVisConverter}}" />
+            </Grid>
+        </Border>
+
+        <TextBlock Text="Server directory (Linux /..., Windows C:\..., or explicit UNC \\server\share\...)"
+                   FontSize="{StaticResource FontSizeControl}"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Margin="0,0,0,5" />
+        <TextBox x:Name="ServerDirectoryTextBox"
+                 Style="{StaticResource DialogTextBoxStyle}"
+                 FontFamily="{StaticResource MonoFontFamily}"
+                 FontSize="{StaticResource FontSizeMeta}"
+                 AutomationProperties.Name="Server directory"
+                 TextChanged="MappingInput_TextChanged" />
+
+        <TextBlock Text="Local or UNC target directory (Windows C:\... or \\server\share\...)"
+                   FontSize="{StaticResource FontSizeControl}"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Margin="0,10,0,5" />
+        <TextBox x:Name="TargetDirectoryTextBox"
+                 Style="{StaticResource DialogTextBoxStyle}"
+                 FontFamily="{StaticResource MonoFontFamily}"
+                 FontSize="{StaticResource FontSizeMeta}"
+                 AutomationProperties.Name="Local or UNC target directory"
+                 TextChanged="MappingInput_TextChanged" />
+
+        <DockPanel Margin="0,10,0,0">
+            <Button x:Name="AddMappingButton"
+                    DockPanel.Dock="Right"
+                    Content="Add mapping"
+                    Style="{StaticResource LightSecondaryButtonStyle}"
+                    MinWidth="104"
+                    AutomationProperties.Name="Add mapping"
+                    Click="AddMappingButton_Click" />
+            <TextBlock x:Name="ValidationErrorTextBlock"
+                       Foreground="{StaticResource ErrorTextBrush}"
+                       FontSize="{StaticResource FontSizeCaption}"
+                       Margin="0,0,12,0"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed" />
+        </DockPanel>
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,18,0,0">
+            <Button Content="Cancel"
+                    IsCancel="True"
+                    Style="{StaticResource LightSecondaryButtonStyle}"
+                    MinWidth="78"
+                    Margin="0,0,8,0" />
+            <Button x:Name="SaveButton"
+                    Content="Save"
+                    IsDefault="True"
+                    Style="{StaticResource LightPrimaryButtonStyle}"
+                    MinWidth="78"
+                    Click="SaveButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>
