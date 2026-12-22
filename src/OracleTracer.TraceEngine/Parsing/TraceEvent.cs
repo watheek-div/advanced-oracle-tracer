@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace OracleTracer.Parsing;
 
 public sealed class TraceEvent
@@ -13,7 +15,8 @@ public sealed class TraceEvent
         long? elapsedMicroseconds,
         long? cpuMicroseconds,
         long? rows,
-        string? waitName)
+        string? waitName,
+        IReadOnlyList<TraceBind>? binds = null)
     {
         Sequence = sequence;
         Kind = kind;
@@ -26,6 +29,7 @@ public sealed class TraceEvent
         CpuMicroseconds = cpuMicroseconds;
         Rows = rows;
         WaitName = waitName;
+        Binds = binds ?? System.Array.Empty<TraceBind>();
     }
 
     public long Sequence { get; }
@@ -49,4 +53,6 @@ public sealed class TraceEvent
     public long? Rows { get; }
 
     public string? WaitName { get; }
+
+    public IReadOnlyList<TraceBind> Binds { get; }
 }

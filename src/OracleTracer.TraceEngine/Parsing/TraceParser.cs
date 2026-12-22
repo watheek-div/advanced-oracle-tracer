@@ -10,6 +10,8 @@ public sealed class TraceParser
     private readonly StringBuilder _line = new StringBuilder();
     private readonly Dictionary<string, CursorState> _cursors =
         new Dictionary<string, CursorState>(StringComparer.Ordinal);
+    private readonly Dictionary<string, PendingBindBlock> _pendingBinds =
+        new Dictionary<string, PendingBindBlock>(StringComparer.Ordinal);
     private readonly List<TraceEvent>? _allEvents;
     private readonly IReadOnlyList<TraceEvent> _readOnlyEvents;
 
@@ -17,6 +19,7 @@ public sealed class TraceParser
     private bool _flushed;
     private long _nextSequence;
     private PendingParse? _pendingParse;
+    private PendingBindBlock? _activeBindBlock;
 
     public TraceParser(bool includeUnknownEvents = false, bool retainEvents = false)
     {
@@ -106,6 +109,7 @@ public sealed class TraceParser
             _line.Clear();
         }
 
+        EndActiveBindBlock();
         FinalizePendingParse(true, emitted);
         return Wrap(emitted);
     }
@@ -136,9 +140,22 @@ public sealed class TraceParser
 
     private void CompleteLine(string line, string terminator, bool truncated, List<TraceEvent> emitted)
     {
+        string bindCursorId;
+        if (TraceBindSyntax.TryReadBlockHeader(line, out bindCursorId))
+        {
+            if (_pendingParse != null)
+            {
+                FinalizePendingParse(true, emitted);
+            }
+
+            StartBindBlock(bindCursorId);
+            return;
+        }
+
         TraceEventKind? kind = TraceLineClassifier.Classify(line);
         if (kind.HasValue && kind.Value == TraceEventKind.EndOfStmt)
         {
+            EndActiveBindBlock();
             PendingParse? finished = _pendingParse;
             if (finished != null)
             {
@@ -152,6 +169,7 @@ public sealed class TraceParser
 
         if (kind.HasValue)
         {
+            EndActiveBindBlock();
             if (_pendingParse != null)
             {
                 FinalizePendingParse(true, emitted);
@@ -174,6 +192,17 @@ public sealed class TraceParser
         {
             _pendingParse.SqlLines.Add(new RawLine(line, terminator));
             return;
+        }
+
+        if (_activeBindBlock != null)
+        {
+            if (TraceBindSyntax.IsBindBlockLine(line))
+            {
+                AppendBindLine(line, terminator, truncated);
+                return;
+            }
+
+            EndActiveBindBlock();
         }
 
         if (_includeUnknownEvents)
@@ -200,6 +229,7 @@ public sealed class TraceParser
         if (cursorId != null)
         {
             _cursors[cursorId] = new CursorState { SqlId = sqlId, SqlText = null };
+            _pendingBinds.Remove(cursorId);
         }
 
         _pendingParse = new PendingParse(cursorId, line, terminator, sqlId, truncated);
@@ -281,6 +311,20 @@ public sealed class TraceParser
             elapsed = TraceFields.ReadLong(line, "ela");
         }
 
+        IReadOnlyList<TraceBind> binds = Array.Empty<TraceBind>();
+        if (kind == TraceEventKind.Exec && cursorId != null)
+        {
+            PendingBindBlock? block;
+            if (_pendingBinds.TryGetValue(cursorId, out block))
+            {
+                _pendingBinds.Remove(cursorId);
+                if (block.Binds.Count > 0)
+                {
+                    binds = block.Binds.ToArray();
+                }
+            }
+        }
+
         EmitEvent(
             kind,
             line,
@@ -292,11 +336,13 @@ public sealed class TraceParser
             cpu,
             rows,
             waitName,
-            emitted);
+            emitted,
+            binds);
 
         if (kind == TraceEventKind.Close && cursorId != null)
         {
             _cursors.Remove(cursorId);
+            _pendingBinds.Remove(cursorId);
         }
     }
 
@@ -311,7 +357,8 @@ public sealed class TraceParser
         long? cpuMicroseconds,
         long? rows,
         string? waitName,
-        List<TraceEvent> emitted)
+        List<TraceEvent> emitted,
+        IReadOnlyList<TraceBind>? binds = null)
     {
         var traceEvent = new TraceEvent(
             _nextSequence++,
@@ -324,7 +371,8 @@ public sealed class TraceParser
             elapsedMicroseconds,
             cpuMicroseconds,
             rows,
-            waitName);
+            waitName,
+            binds);
 
         if (_allEvents != null)
         {
@@ -371,6 +419,75 @@ public sealed class TraceParser
         return builder.ToString();
     }
 
+    private void StartBindBlock(string cursorId)
+    {
+        EndActiveBindBlock();
+        _pendingBinds.Remove(cursorId);
+        var block = new PendingBindBlock();
+        _pendingBinds[cursorId] = block;
+        _activeBindBlock = block;
+    }
+
+    private void EndActiveBindBlock()
+    {
+        PendingBindBlock? block = _activeBindBlock;
+        if (block == null)
+        {
+            return;
+        }
+
+        CompleteCurrentBind(block);
+        _activeBindBlock = null;
+    }
+
+    private void AppendBindLine(string line, string terminator, bool truncated)
+    {
+        PendingBindBlock? block = _activeBindBlock;
+        if (block == null)
+        {
+            return;
+        }
+
+        int position;
+        string? name;
+        int? typeCode;
+        if (TraceBindSyntax.TryReadBindHeader(line, out position, out name, out typeCode))
+        {
+            CompleteCurrentBind(block);
+            block.Current = new BindRecordDraft(position, name, typeCode, line, terminator, truncated);
+            return;
+        }
+
+        BindRecordDraft? current = block.Current;
+        if (current == null)
+        {
+            return;
+        }
+
+        current.AddLine(line, terminator, truncated);
+        string remainder;
+        if (TraceBindSyntax.TryReadValueLine(line, out remainder))
+        {
+            current.ApplyValueLine(remainder);
+        }
+        else
+        {
+            current.ApplyMetadata(line);
+        }
+    }
+
+    private static void CompleteCurrentBind(PendingBindBlock block)
+    {
+        BindRecordDraft? current = block.Current;
+        if (current == null)
+        {
+            return;
+        }
+
+        block.Binds.Add(current.Build());
+        block.Current = null;
+    }
+
     private sealed class CursorState
     {
         public string? SqlId { get; set; }
@@ -406,6 +523,227 @@ public sealed class TraceParser
         public bool HeaderTruncated { get; }
 
         public List<RawLine> SqlLines { get; }
+    }
+
+    private sealed class PendingBindBlock
+    {
+        public List<TraceBind> Binds { get; } = new List<TraceBind>();
+
+        public BindRecordDraft? Current { get; set; }
+    }
+
+    private sealed class BindRecordDraft
+    {
+        private readonly StringBuilder _raw = new StringBuilder();
+        private string _lastTerminator;
+
+        public BindRecordDraft(
+            int position,
+            string? name,
+            int? typeCode,
+            string line,
+            string terminator,
+            bool truncated)
+        {
+            Position = position;
+            Name = name;
+            TypeCode = typeCode;
+            _raw.Append(line);
+            _lastTerminator = terminator;
+            IsTruncated = truncated;
+            ApplyMetadata(line);
+            if (Name == null && name != null)
+            {
+                Name = name;
+            }
+
+            if (!TypeCode.HasValue && typeCode.HasValue)
+            {
+                TypeCode = typeCode;
+            }
+        }
+
+        public int Position { get; }
+
+        public string? Name { get; private set; }
+
+        public int? TypeCode { get; private set; }
+
+        public bool IsTruncated { get; private set; }
+
+        private int? Flag { get; set; }
+
+        private int? AvailableLength { get; set; }
+
+        private bool HasValueLine { get; set; }
+
+        private bool ValueQuoted { get; set; }
+
+        private bool ValueQuoteClosed { get; set; }
+
+        private bool ValueEmptyUnquoted { get; set; }
+
+        private bool ValueNullToken { get; set; }
+
+        private string? ValueText { get; set; }
+
+        private bool HasNullMetadata =>
+            (Flag.HasValue && (Flag.Value & 1) != 0)
+            || (AvailableLength.HasValue && AvailableLength.Value == 0);
+
+        public void AddLine(string line, string terminator, bool truncated)
+        {
+            _raw.Append(_lastTerminator);
+            _raw.Append(line);
+            _lastTerminator = terminator;
+            if (truncated)
+            {
+                IsTruncated = true;
+            }
+        }
+
+        public void ApplyMetadata(string line)
+        {
+            if (!TypeCode.HasValue)
+            {
+                TypeCode = TraceBindSyntax.ReadTypeCode(line);
+            }
+
+            if (Name == null)
+            {
+                Name = TraceBindSyntax.ReadOptionalName(line);
+            }
+
+            int? flag = TraceBindSyntax.ReadFlag(line);
+            if (flag.HasValue)
+            {
+                Flag = flag;
+            }
+
+            int? availableLength = TraceBindSyntax.ReadAvailableLength(line);
+            if (availableLength.HasValue)
+            {
+                AvailableLength = availableLength;
+            }
+        }
+
+        public void ApplyValueLine(string remainder)
+        {
+            HasValueLine = true;
+            string candidate = remainder.TrimStart(' ', '\t');
+            if (candidate.Length > 0 && candidate[0] == '"')
+            {
+                ValueQuoted = true;
+                var value = new StringBuilder();
+                bool closed = false;
+                for (int i = 1; i < candidate.Length; i++)
+                {
+                    char ch = candidate[i];
+                    if (ch == '"')
+                    {
+                        if (i + 1 < candidate.Length && candidate[i + 1] == '"')
+                        {
+                            value.Append('"');
+                            i++;
+                            continue;
+                        }
+
+                        closed = true;
+                        break;
+                    }
+
+                    value.Append(ch);
+                }
+
+                ValueText = value.ToString();
+                ValueQuoteClosed = closed;
+                if (!closed)
+                {
+                    IsTruncated = true;
+                }
+
+                return;
+            }
+
+            candidate = candidate.TrimEnd(' ', '\t');
+            if (candidate.Length == 0)
+            {
+                ValueEmptyUnquoted = true;
+            }
+            else if (string.Equals(candidate, "NULL", StringComparison.OrdinalIgnoreCase))
+            {
+                ValueNullToken = true;
+            }
+            else
+            {
+                ValueText = candidate;
+            }
+        }
+
+        public TraceBind Build()
+        {
+            bool isNull = false;
+            bool isMissing = false;
+            bool isEmpty = false;
+            string? value = null;
+            TraceBindValueState state;
+
+            if (HasValueLine)
+            {
+                if (ValueQuoted)
+                {
+                    if (!ValueQuoteClosed)
+                    {
+                        value = ValueText ?? string.Empty;
+                        state = TraceBindValueState.Value;
+                    }
+                    else if ((ValueText ?? string.Empty).Length == 0)
+                    {
+                        value = string.Empty;
+                        isEmpty = true;
+                        state = TraceBindValueState.Empty;
+                    }
+                    else
+                    {
+                        value = ValueText;
+                        state = TraceBindValueState.Value;
+                    }
+                }
+                else if (ValueNullToken || ValueEmptyUnquoted)
+                {
+                    isNull = true;
+                    state = TraceBindValueState.Null;
+                }
+                else
+                {
+                    value = ValueText;
+                    state = TraceBindValueState.Value;
+                }
+            }
+            else if (HasNullMetadata)
+            {
+                isNull = true;
+                state = TraceBindValueState.Null;
+            }
+            else
+            {
+                isMissing = true;
+                state = TraceBindValueState.Missing;
+            }
+
+            return new TraceBind(
+                Position,
+                Name,
+                TraceBindSyntax.FormatOracleType(TypeCode),
+                TypeCode,
+                value,
+                _raw.ToString(),
+                isNull,
+                isMissing,
+                isEmpty,
+                IsTruncated,
+                state);
+        }
     }
 
     private readonly struct RawLine
