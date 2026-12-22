@@ -13,6 +13,12 @@ internal static class Program
     {
         var runner = new TestRunner();
 
+        runner.Add("Trace parser binds attach values with type and raw records to individual EXEC", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestAssociatesBindValuesWithIndividualExecsAndPreservesSqlAndRaw);
+        runner.Add("Trace parser binds distinguish null, missing, empty and truncated values", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestDistinguishesNullMissingEmptyAndTruncatedBinds);
+        runner.Add("Trace parser binds clear after execution and reset on reparse and close", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestConsumesAndClearsBindsOnRepeatedExecutionsAndReuse);
+        runner.Add("Trace parser binds associate interleaved cursors without mixing values", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestAssociatesInterleavedCursorBinds);
+        runner.Add("Trace parser binds support names, alternate syntax, chunks and EOF", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestBindsSupportNamesAlternateSyntaxAndStreamingChunksAndEof);
+        runner.Add("Trace parser binds handle 11g separate metadata, quoted NULL and reuse without leakage", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestOracle11gSeparateMetadataLinesAndQuotedNullAndNoReuseLeakage);
         runner.Add("Trace parser keeps multiline SQL keywords until END OF STMT", OracleTracer.Tests.Suites.TraceEngine.TraceParserSyntaxRegressionSuite.TestMultilineSqlKeywordsStaySqlUntilEndOfStmt);
         runner.Add("Trace parser requires valid record syntax and keeps real XCTEND", OracleTracer.Tests.Suites.TraceEngine.TraceParserSyntaxRegressionSuite.TestRequiresValidTraceRecordSyntaxAndKeepsRealXctend);
         runner.Add("Trace parser ignores fake fields inside quoted values", OracleTracer.Tests.Suites.TraceEngine.TraceParserSyntaxRegressionSuite.TestQuotedFieldsDoNotLeakFakeWaitMetricsOrSqlId);
