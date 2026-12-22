@@ -14,6 +14,21 @@ public sealed class OracleSessionInfo
         string? sqlId,
         string? sqlTrace,
         string? traceFile)
+        : this(sid, serialNumber, username, machine, program, status, sqlId, sqlTrace, traceFile, null)
+    {
+    }
+
+    public OracleSessionInfo(
+        int sid,
+        int serialNumber,
+        string? username,
+        string? machine,
+        string? program,
+        string? status,
+        string? sqlId,
+        string? sqlTrace,
+        string? traceFile,
+        string? server)
     {
         Sid = sid;
         SerialNumber = serialNumber;
@@ -24,6 +39,7 @@ public sealed class OracleSessionInfo
         SqlId = NormalizeOptional(sqlId);
         SqlTrace = NormalizeTraceState(sqlTrace);
         TraceFile = NormalizeOptional(traceFile);
+        Server = NormalizeServerMode(server);
     }
 
     public int Sid { get; }
@@ -35,6 +51,7 @@ public sealed class OracleSessionInfo
     public string SqlId { get; }
     public string SqlTrace { get; }
     public string TraceFile { get; }
+    public string Server { get; }
 
     private static string NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? string.Empty : value!.Trim();
@@ -70,6 +87,25 @@ public sealed class OracleSessionInfo
         {
             "ENABLED" => "Enabled",
             "DISABLED" => "Disabled",
+            _ => trimmed
+        };
+    }
+
+    private static string NormalizeServerMode(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return UnknownValue;
+        }
+
+        string trimmed = value!.Trim();
+        return trimmed.ToUpperInvariant() switch
+        {
+            "DEDICATED" => "Dedicated",
+            "SHARED" => "Shared",
+            "POOLED" => "Pooled",
+            "PSEUDO" => "Pseudo",
+            "NONE" => "None",
             _ => trimmed
         };
     }

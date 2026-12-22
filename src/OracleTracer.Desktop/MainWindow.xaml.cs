@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     {
         _viewModel.CancelConnect();
         _viewModel.CancelSessionRefresh();
+        _viewModel.CancelTracePathResolution();
         base.OnClosing(e);
     }
 
@@ -245,6 +246,65 @@ public partial class MainWindow : Window
         catch (ExternalException)
         {
             ShowNotice("Could not access clipboard. Select text and press Ctrl+C.");
+        }
+    }
+
+    private void CopyTracePathRequested_Handler(object? sender, EventArgs e)
+    {
+        string originalPath = _viewModel.GetSelectedOriginalTracePath();
+        if (string.IsNullOrEmpty(originalPath))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(originalPath);
+            ShowNotice("Original trace path copied to clipboard.");
+        }
+        catch (ExternalException)
+        {
+            ShowNotice("Could not access clipboard. Select the path and press Ctrl+C.");
+        }
+    }
+
+    private async void RetryTracePathRequested_Handler(object? sender, EventArgs e)
+    {
+        if (!_viewModel.SessionsPanel.TracePathPanel.CanRetry)
+        {
+            return;
+        }
+
+        try
+        {
+            OracleTracer.Paths.TracePathResolutionResult result =
+                await _viewModel.RetrySessionTracePathAsync();
+            ShowNotice(result.Message);
+        }
+        catch (Exception)
+        {
+            ShowNotice("Could not re-check the trace file path. Try Retry again.");
+        }
+    }
+
+    private async void ConfigureTracePathMappingsRequested_Handler(object? sender, EventArgs e)
+    {
+        var dialog = new TracePathMappingDialog(_viewModel.TracePathPolicy)
+        {
+            Owner = this
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            try
+            {
+                await _viewModel.ApplyTracePathPolicyAsync(dialog.ResultPolicy);
+                ShowNotice("Trace path access settings updated.");
+            }
+            catch (Exception)
+            {
+                ShowNotice("Could not apply trace path access settings.");
+            }
         }
     }
 

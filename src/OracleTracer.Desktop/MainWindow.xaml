@@ -47,7 +47,10 @@
             <!-- Sessions Card -->
             <sessions:SessionsView x:Name="SessionsView"
                                    Grid.Row="0"
-                                   DataContext="{Binding SessionsPanel}" />
+                                   DataContext="{Binding SessionsPanel}"
+                                   CopyTracePathRequested="CopyTracePathRequested_Handler"
+                                   RetryTracePathRequested="RetryTracePathRequested_Handler"
+                                   ConfigureTracePathMappingsRequested="ConfigureTracePathMappingsRequested_Handler" />
 
             <!-- Horizontal Resizable Splitter -->
             <GridSplitter Grid.Row="1"

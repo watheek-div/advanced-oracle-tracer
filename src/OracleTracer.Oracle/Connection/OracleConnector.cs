@@ -17,7 +17,7 @@ public sealed class OracleConnector : IOracleConnector
     // Oracle 11g R2 compatible read-only local-instance query for user sessions only.
     // LEFT JOIN keeps sessions whose V$PROCESS row or TRACEFILE is missing.
     private const string SessionsQuery =
-        "SELECT s.SID, s.SERIAL#, s.USERNAME, s.MACHINE, s.PROGRAM, s.STATUS, s.SQL_ID, s.SQL_TRACE, p.TRACEFILE " +
+        "SELECT s.SID, s.SERIAL#, s.USERNAME, s.MACHINE, s.PROGRAM, s.STATUS, s.SQL_ID, s.SQL_TRACE, p.TRACEFILE, s.SERVER " +
         "FROM V$SESSION s " +
         "LEFT JOIN V$PROCESS p ON s.PADDR = p.ADDR " +
         "WHERE s.TYPE = 'USER' " +
@@ -220,7 +220,8 @@ public sealed class OracleConnector : IOracleConnector
                 ReadNullableString(reader, 5),
                 ReadNullableString(reader, 6),
                 ReadNullableString(reader, 7),
-                ReadNullableString(reader, 8));
+                ReadNullableString(reader, 8),
+                ReadNullableString(reader, 9));
 
         private static int ReadInt32(DbDataReader reader, int ordinal)
         {

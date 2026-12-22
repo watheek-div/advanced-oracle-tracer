@@ -7,6 +7,8 @@ using System.Linq;
 using System.Windows.Data;
 using OracleTracer.Connection;
 using OracleTracer.Features.Shared;
+using OracleTracer.Features.TracePaths;
+using OracleTracer.Paths;
 using OracleTracer.Sessions;
 
 namespace OracleTracer.Features.Sessions;
@@ -33,7 +35,13 @@ public sealed class SessionsViewModel : ObservableObject
     public event EventHandler? SelectedSessionChanged;
 
     public SessionsViewModel()
+        : this(null)
     {
+    }
+
+    public SessionsViewModel(ITraceFileProbe? traceFileProbe)
+    {
+        TracePathPanel = new SessionTracePathViewModel(traceFileProbe);
         SessionStatusFilters = new[] { AllStatusesOption, "Active", "Inactive", "Killed", "Cached", "Sniped" };
         Sessions = new ObservableCollection<SessionRow>();
 
@@ -41,6 +49,7 @@ public sealed class SessionsViewModel : ObservableObject
         _sessionsView.Filter = FilterSession;
     }
 
+    public SessionTracePathViewModel TracePathPanel { get; }
     public IReadOnlyList<string> SessionStatusFilters { get; }
     public ObservableCollection<SessionRow> Sessions { get; }
     public ICollectionView SessionsView => _sessionsView;
@@ -318,6 +327,7 @@ public sealed class SessionsViewModel : ObservableObject
         }
 
         SetSelectedSessionCore(null, notifyChanged: hadSelection);
+        TracePathPanel.Clear();
         OnPropertyChanged(nameof(IsRefreshing));
         OnPropertyChanged(nameof(ErrorMessage));
         OnPropertyChanged(nameof(HasError));
@@ -337,6 +347,15 @@ public sealed class SessionsViewModel : ObservableObject
         _selectedSession = value;
         if (changed)
         {
+            if (value is null)
+            {
+                TracePathPanel.Clear();
+            }
+            else
+            {
+                _ = TracePathPanel.UpdateSelectedSessionAsync(value);
+            }
+
             OnPropertyChanged(nameof(SelectedSession));
             if (notifyChanged)
             {

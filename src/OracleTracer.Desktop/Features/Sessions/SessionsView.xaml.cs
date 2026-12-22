@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -6,6 +7,10 @@ namespace OracleTracer.Features.Sessions;
 
 public partial class SessionsView : UserControl
 {
+    public event EventHandler? CopyTracePathRequested;
+    public event EventHandler? RetryTracePathRequested;
+    public event EventHandler? ConfigureTracePathMappingsRequested;
+
     public SessionsView()
     {
         InitializeComponent();
@@ -41,4 +46,13 @@ public partial class SessionsView : UserControl
             e.Handled = true;
         }
     }
+
+    private void CopyTracePathButton_Click(object sender, RoutedEventArgs e) =>
+        CopyTracePathRequested?.Invoke(this, EventArgs.Empty);
+
+    private void RetryTracePathButton_Click(object sender, RoutedEventArgs e) =>
+        RetryTracePathRequested?.Invoke(this, EventArgs.Empty);
+
+    private void PathMappingButton_Click(object sender, RoutedEventArgs e) =>
+        ConfigureTracePathMappingsRequested?.Invoke(this, EventArgs.Empty);
 }
