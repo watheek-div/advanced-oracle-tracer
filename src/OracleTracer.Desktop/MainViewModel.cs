@@ -3,6 +3,8 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
 using OracleTracer.Connection;
 using OracleTracer.Features.EventDetails;
 using OracleTracer.Features.Sessions;
@@ -27,6 +29,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private TraceOptions _traceOptions = new TraceOptions();
     private Task<SessionQueryResult> _lastRefreshTask = Task.FromResult(SessionQueryResult.NotConnected());
     private TraceControlOperationResult? _lastDisconnectTraceResult;
+    private DispatcherTimer? _liveElapsedTimer;
     private long _sessionRequestVersion;
     private bool _isRefreshingSessions;
     private bool _disposed;
@@ -39,7 +42,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ITraceFileSource? traceFileSource = null,
         Func<TimeSpan, CancellationToken, Task>? traceDelayAsync = null,
         TimeSpan? traceOperationTimeout = null,
-        TimeSpan? traceCloseCleanupTimeout = null)
+        TimeSpan? traceCloseCleanupTimeout = null,
+        Func<TimeSpan, CancellationToken, Task>? livePollDelayAsync = null,
+        TimeSpan? livePollInterval = null,
+        TimeSpan? finalDrainTimeout = null,
+        Func<DateTimeOffset>? traceUtcNow = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
@@ -48,7 +55,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
         SessionsPanel = new SessionsViewModel(traceFileProbe, TraceControlPanel);
-        TraceEventsPanel = new TraceEventsViewModel(traceFileSource);
+        TraceEventsPanel = new TraceEventsViewModel(traceFileSource, OfflineTraceFileLoader.DefaultReadBufferSize, traceUtcNow);
         EventDetailsPanel = new EventDetailsViewModel();
 
         _traceController = new LiveTraceController(
@@ -58,8 +65,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             traceFileSource,
             traceDelayAsync,
             traceOperationTimeout,
-            traceCloseCleanupTimeout);
+            traceCloseCleanupTimeout,
+            livePollDelayAsync,
+            livePollInterval,
+            finalDrainTimeout,
+            traceUtcNow);
         _traceController.StateChanged += OnTraceControlStateChanged;
+        _traceController.LiveStreamStateChanged += OnLiveStreamStateChanged;
+        _traceController.LiveEventsReceived += OnLiveEventsReceived;
 
         SessionsPanel.SelectedSessionChanged += (_, _) =>
         {
@@ -81,14 +94,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         TraceEventsPanel.TraceFileStateChanged += (_, _) =>
         {
+            Toolbar.UpdateOfflineFileLoading(TraceEventsPanel.IsLoadingTraceFile);
             EventDetailsPanel.UpdateTraceFileState(
                 TraceEventsPanel.SelectedTraceFileName,
                 TraceEventsPanel.SelectedTraceFileSizeBytes,
                 TraceEventsPanel.TraceFileStatusText);
+            OnPropertyChanged(nameof(CanStartTrace));
             OnPropertyChanged(nameof(SelectedTraceFileName));
             OnPropertyChanged(nameof(SelectedTraceFileTooltip));
             OnPropertyChanged(nameof(FooterSourceText));
             OnPropertyChanged(nameof(FooterMetricsText));
+        };
+
+        TraceEventsPanel.LiveCaptureStateChanged += (_, snapshot) =>
+        {
+            EventDetailsPanel.UpdateLiveCaptureState(snapshot);
+            OnPropertyChanged(nameof(CanOpenTraceFile));
+            OnPropertyChanged(nameof(CanStartTrace));
+            OnPropertyChanged(nameof(FooterSourceText));
+            OnPropertyChanged(nameof(FooterMetricsText));
+        };
+
+        TraceEventsPanel.LiveCaptureSwitched += (_, snapshot) =>
+        {
+            EventDetailsPanel.ResetForLiveCaptureSwitch(snapshot);
         };
 
         EventDetailsPanel.RawTraceTextChanged += (_, _) =>
@@ -130,6 +159,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool CanFilterEvents => TraceEventsPanel.CanFilterEvents;
     public bool NeedsCloseCleanup => _traceController.NeedsCloseCleanup;
     public LiveTraceBaseline? RetainedTraceBaseline => _traceController.RetainedBaseline;
+    public LiveTraceStreamSnapshot? LiveStreamSnapshot => _traceController.LiveStreamSnapshot;
     public TraceControlOperationResult? LastDisconnectTraceResult => _lastDisconnectTraceResult;
 
     public string ConnectionStatusText => Toolbar.ConnectionStatusText;
@@ -147,9 +177,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
           SessionsPanel.SelectedSession.SerialNumber.ToString(CultureInfo.InvariantCulture)
         : "No session selected";
 
-    public string FooterSourceText => TraceEventsPanel.HasSelectedTraceFile
-        ? TraceEventsPanel.SelectedTraceFileName + " · " + TraceEventsPanel.FooterStatusLabel
-        : "No trace loaded";
+    public string FooterSourceText => TraceEventsPanel.IsDisplayingLiveCapture
+        ? TraceEventsPanel.LiveFooterSourceText
+        : (TraceEventsPanel.HasSelectedTraceFile
+            ? TraceEventsPanel.SelectedTraceFileName + " · " + TraceEventsPanel.FooterStatusLabel
+            : "No trace loaded");
 
     public string FooterMetricsText
     {
@@ -162,8 +194,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 : visibleCount.ToString(CultureInfo.InvariantCulture) + " / " +
                   totalCount.ToString(CultureInfo.InvariantCulture) + " events";
 
-            long? sizeBytes = TraceEventsPanel.SelectedTraceFileSizeBytes
-                ?? (EventDetailsPanel.RawTraceText.Length > 0 ? EventDetailsPanel.RawTraceText.Length : (long?)null);
+            long? sizeBytes = TraceEventsPanel.IsDisplayingLiveCapture
+                ? TraceEventsPanel.LiveBytesRead
+                : (TraceEventsPanel.SelectedTraceFileSizeBytes
+                    ?? (EventDetailsPanel.RawTraceText.Length > 0 ? EventDetailsPanel.RawTraceText.Length : (long?)null));
             return sizeBytes.HasValue
                 ? countText + " · " + ByteSizeFormatter.Format(sizeBytes.Value)
                 : countText;
@@ -241,6 +275,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 "The application is closing."));
         }
 
+        if (TraceEventsPanel.IsLoadingTraceFile)
+        {
+            return Task.FromResult(new TraceControlOperationResult(
+                TraceControlOperationStatus.Rejected,
+                _traceController.Phase,
+                "Wait for the offline trace file load to finish or cancel it before starting a live trace."));
+        }
+
         SessionRow? selected = SessionsPanel.SelectedSession;
         DatabaseIdentity? identity = _connectionCoordinator.Identity;
         long generation = _connectionCoordinator.ConnectionGeneration;
@@ -279,24 +321,55 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             selected.TraceFile,
             selected.Server);
         TraceStartOptions startOptions = optionsOverride ?? _traceOptions.ToTraceStartOptions();
-        return _traceController.StartTraceAsync(target, sessionSnapshot, startOptions, cancellationToken);
+        return StartTraceAndSyncAsync(target, sessionSnapshot, startOptions, cancellationToken);
     }
 
-    public Task<TraceControlOperationResult> StopTraceAsync(
-        TraceStopReason reason = TraceStopReason.Manual,
-        TimeSpan? timeoutOverride = null) =>
-        _traceController.StopTraceAsync(reason, timeoutOverride);
+    private async Task<TraceControlOperationResult> StartTraceAndSyncAsync(
+        TraceTargetPin target,
+        OracleSessionInfo sessionSnapshot,
+        TraceStartOptions startOptions,
+        CancellationToken cancellationToken)
+    {
+        TraceControlOperationResult result = await _traceController.StartTraceAsync(
+            target,
+            sessionSnapshot,
+            startOptions,
+            cancellationToken);
+        SyncLiveStreamNowIfOnUi();
+        return result;
+    }
 
-    public Task<TraceControlOperationResult> StopTraceForCloseAsync(TimeSpan? timeoutOverride = null) =>
-        _traceController.StopForConnectionReleaseAsync(
+    public async Task<TraceControlOperationResult> StopTraceAsync(
+        TraceStopReason reason = TraceStopReason.Manual,
+        TimeSpan? timeoutOverride = null)
+    {
+        TraceControlOperationResult result = await _traceController.StopTraceAsync(reason, timeoutOverride);
+        SyncLiveStreamNowIfOnUi();
+        return result;
+    }
+
+    public async Task<TraceControlOperationResult> StopTraceForCloseAsync(TimeSpan? timeoutOverride = null)
+    {
+        TraceControlOperationResult result = await _traceController.StopForConnectionReleaseAsync(
             TraceStopReason.ApplicationClose,
             timeoutOverride ?? _traceController.CloseCleanupTimeout);
+        SyncLiveStreamNowIfOnUi();
+        return result;
+    }
 
-    public Task<TraceControlOperationResult> CheckTraceStatusAsync(CancellationToken cancellationToken = default) =>
-        _traceController.CheckStatusAsync(cancellationToken);
+    public async Task<TraceControlOperationResult> CheckTraceStatusAsync(CancellationToken cancellationToken = default)
+    {
+        TraceControlOperationResult result = await _traceController.CheckStatusAsync(cancellationToken);
+        SyncLiveStreamNowIfOnUi();
+        return result;
+    }
 
-    public TraceControlOperationResult ClearTraceWarning() =>
-        _traceController.ClearWarning();
+    public TraceControlOperationResult ClearTraceWarning()
+    {
+        TraceControlOperationResult result = _traceController.ClearWarning();
+        SyncLiveStreamNowIfOnUi();
+        return result;
+    }
 
     public void CancelSessionRefresh()
     {
@@ -331,6 +404,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         NotifyConnectionState();
         await disconnectTask;
         _traceController.NotifyDisconnected(previousGeneration);
+        SyncLiveStreamNowIfOnUi();
         NotifyConnectionState();
     }
 
@@ -348,8 +422,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _isRefreshingSessions = false;
         }
 
+        StopLiveElapsedTimer();
         _connectionCoordinator.RefreshStateChanged -= OnCoordinatorRefreshStateChanged;
         _traceController.StateChanged -= OnTraceControlStateChanged;
+        _traceController.LiveStreamStateChanged -= OnLiveStreamStateChanged;
+        _traceController.LiveEventsReceived -= OnLiveEventsReceived;
         _traceController.Dispose();
         TraceEventsPanel.Dispose();
         SessionsPanel.TracePathPanel.Dispose();
@@ -396,6 +473,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 0));
         }
 
+        if (_traceController.IsLiveStreamActiveOrDraining || TraceEventsPanel.IsLiveCaptureActiveOrDraining)
+        {
+            return Task.FromResult(OfflineTraceLoadResult.Create(
+                OfflineTraceLoadStatus.Unavailable,
+                "Cannot open an offline trace file while a live trace capture is active or draining.",
+                0,
+                null,
+                0,
+                0));
+        }
+
+        _traceController.ClearRetainedBaseline();
         Task<OfflineTraceLoadResult> loadTask = TraceEventsPanel.OpenTraceFileAsync(filePath, cancellationToken);
         EventDetailsPanel.ResetForTraceFileSelection(
             TraceEventsPanel.SelectedTraceFileName,
@@ -416,6 +505,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _traceController.ClearRetainedBaseline();
         EventDetailsPanel.ResetForTraceFileCleared();
     }
 
@@ -619,11 +709,140 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         TraceControlPanel.ApplySnapshot(snapshot, marshalToUi: false);
         Toolbar.UpdateTraceControlState(snapshot);
+        Toolbar.UpdateLiveStreamActive(_traceController.IsLiveStreamActiveOrDraining);
         OnPropertyChanged(nameof(CanRefreshSessions));
         OnPropertyChanged(nameof(CanStartTrace));
         OnPropertyChanged(nameof(CanStopTrace));
         OnPropertyChanged(nameof(CanConfigureTraceOptions));
+        OnPropertyChanged(nameof(CanOpenTraceFile));
         OnPropertyChanged(nameof(NeedsCloseCleanup));
+    }
+
+    private void OnLiveStreamStateChanged(object? sender, LiveTraceStreamSnapshot snapshot)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        TraceEventsPanel.ApplyLiveStreamState(snapshot);
+
+        if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+        {
+            _uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<MainViewModel, LiveTraceStreamSnapshot>)state!;
+                    tuple.Item1.ApplyLiveStreamUiState(tuple.Item2);
+                },
+                Tuple.Create(this, snapshot));
+            return;
+        }
+
+        ApplyLiveStreamUiState(snapshot);
+    }
+
+    private void OnLiveEventsReceived(object? sender, LiveTraceBatch batch)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        TraceEventsPanel.EnqueueLiveBatch(batch);
+    }
+
+    private void ApplyLiveStreamUiState(LiveTraceStreamSnapshot snapshot)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        bool isActive = _traceController.IsLiveStreamActiveOrDraining;
+        Toolbar.UpdateLiveStreamActive(isActive);
+        if (snapshot.IsActive)
+        {
+            EnsureLiveElapsedTimerStarted();
+        }
+        else
+        {
+            StopLiveElapsedTimer();
+        }
+
+        OnPropertyChanged(nameof(CanStartTrace));
+        OnPropertyChanged(nameof(CanConfigureTraceOptions));
+        OnPropertyChanged(nameof(CanOpenTraceFile));
+        OnPropertyChanged(nameof(LiveStreamSnapshot));
+        OnPropertyChanged(nameof(FooterSourceText));
+        OnPropertyChanged(nameof(FooterMetricsText));
+    }
+
+    private void SyncLiveStreamNowIfOnUi()
+    {
+        if (IsDisposed || (_uiContext is not null && SynchronizationContext.Current != _uiContext))
+        {
+            return;
+        }
+
+        TraceEventsPanel.FlushPendingLiveNowIfOnUi();
+        LiveTraceStreamSnapshot? latest = _traceController.LiveStreamSnapshot;
+        if (latest is not null)
+        {
+            TraceEventsPanel.ApplyLiveStreamState(latest);
+            ApplyLiveStreamUiState(latest);
+        }
+    }
+
+    private void EnsureLiveElapsedTimerStarted()
+    {
+        Dispatcher? dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || !dispatcher.CheckAccess() ||
+            dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+        {
+            return;
+        }
+
+        if (_liveElapsedTimer is null)
+        {
+            _liveElapsedTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            _liveElapsedTimer.Tick += (_, _) =>
+            {
+                if (IsDisposed || !TraceEventsPanel.IsLiveCaptureActiveOrDraining)
+                {
+                    StopLiveElapsedTimer();
+                    return;
+                }
+
+                TraceEventsPanel.RefreshLiveElapsed();
+            };
+        }
+
+        if (!_liveElapsedTimer.IsEnabled)
+        {
+            _liveElapsedTimer.Start();
+        }
+    }
+
+    private void StopLiveElapsedTimer()
+    {
+        DispatcherTimer? timer = _liveElapsedTimer;
+        _liveElapsedTimer = null;
+        if (timer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            timer.Stop();
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 
     private void UpdateToolbarSelectedSessionEligibility()
@@ -713,6 +932,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             identity);
         Toolbar.UpdateRefreshState(isRefreshing);
         Toolbar.UpdateTraceControlState(_traceController.Snapshot);
+        Toolbar.UpdateLiveStreamActive(_traceController.IsLiveStreamActiveOrDraining);
+        Toolbar.UpdateOfflineFileLoading(TraceEventsPanel.IsLoadingTraceFile);
         SessionsPanel.UpdateConnectionState(isConnected, isConnecting, isDisconnecting, identity);
         SessionsPanel.SetRefreshing(isRefreshing);
         UpdateToolbarSelectedSessionEligibility();

@@ -405,9 +405,15 @@ public partial class MainWindow : Window
 
     private void ClearTraceFileRequested_Handler(object? sender, EventArgs e)
     {
+        if (!_viewModel.TraceEventsPanel.CanClearTrace)
+        {
+            return;
+        }
+
+        bool wasLive = _viewModel.TraceEventsPanel.IsDisplayingLiveCapture;
         _traceLoadNoticeVersion++;
         _viewModel.ClearSelectedTraceFile();
-        ShowNotice("Selected trace file cleared.");
+        ShowNotice(wasLive ? "Retained live trace cleared." : "Selected trace file cleared.");
     }
 
     private void TraceOptionsRequested_Handler(object? sender, EventArgs e)

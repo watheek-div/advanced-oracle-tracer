@@ -16,6 +16,8 @@ public sealed class ToolbarViewModel : ObservableObject
     private global::OracleTracer.TraceOptions _traceOptions = new global::OracleTracer.TraceOptions();
     private TraceControlPhase _tracePhase = TraceControlPhase.Idle;
     private bool _traceCanAttemptStop;
+    private bool _isLiveStreamActiveOrDraining;
+    private bool _isOfflineFileLoading;
     private bool _selectedSessionEligibleForTrace;
     private string _selectedSessionTraceReason = "Select a dedicated user session to start tracing.";
 
@@ -26,6 +28,11 @@ public sealed class ToolbarViewModel : ObservableObject
     public bool IsTracing => _tracePhase == TraceControlPhase.Tracing;
     public bool IsTraceTransitioning =>
         _tracePhase == TraceControlPhase.Starting || _tracePhase == TraceControlPhase.Stopping;
+    public bool IsLiveCaptureBusy =>
+        _tracePhase == TraceControlPhase.Starting ||
+        _tracePhase == TraceControlPhase.Tracing ||
+        _tracePhase == TraceControlPhase.Stopping ||
+        _isLiveStreamActiveOrDraining;
 
     public bool CanConnect => !_isDisconnecting && !IsTraceTransitioning;
     public bool CanRefresh => _isConnected && !_isConnectionBusy && !_isDisconnecting && !_isRefreshingSessions && !IsTraceTransitioning;
@@ -34,15 +41,21 @@ public sealed class ToolbarViewModel : ObservableObject
         !_isConnectionBusy &&
         !_isDisconnecting &&
         !_isRefreshingSessions &&
+        !_isOfflineFileLoading &&
+        !_isLiveStreamActiveOrDraining &&
         _tracePhase == TraceControlPhase.Idle &&
         _selectedSessionEligibleForTrace;
     public bool CanStopTrace =>
         _tracePhase == TraceControlPhase.Tracing ||
         _tracePhase == TraceControlPhase.Starting ||
         (_tracePhase == TraceControlPhase.Unconfirmed && _traceCanAttemptStop);
-    public bool CanConfigureTraceOptions => _tracePhase == TraceControlPhase.Idle;
-    public bool CanOpenTraceFile => true;
+    public bool CanConfigureTraceOptions => _tracePhase == TraceControlPhase.Idle && !_isLiveStreamActiveOrDraining;
+    public bool CanOpenTraceFile => !IsLiveCaptureBusy;
     public bool CanExport => false;
+
+    public string OpenTraceFileToolTip => IsLiveCaptureBusy
+        ? "Stop the active live trace before opening an offline .trc file."
+        : "Open .trc — open and parse a local trace file offline (Ctrl+O).";
 
     public string RefreshButtonToolTip => IsTraceTransitioning
         ? "Wait for the trace control operation to finish."
@@ -69,6 +82,16 @@ public sealed class ToolbarViewModel : ObservableObject
             if (_isRefreshingSessions)
             {
                 return "Wait for session refresh to finish before starting a trace.";
+            }
+
+            if (_isOfflineFileLoading)
+            {
+                return "Wait for the offline trace file load to finish or cancel it before starting a live trace.";
+            }
+
+            if (_isLiveStreamActiveOrDraining)
+            {
+                return "Wait for the previous live trace stream to finish draining before starting a new trace.";
             }
 
             if (_tracePhase == TraceControlPhase.Unconfirmed)
@@ -199,7 +222,25 @@ public sealed class ToolbarViewModel : ObservableObject
         NotifyAllActionStates();
         OnPropertyChanged(nameof(IsTracing));
         OnPropertyChanged(nameof(IsTraceTransitioning));
+        OnPropertyChanged(nameof(IsLiveCaptureBusy));
         OnPropertyChanged(nameof(ConnectButtonToolTip));
+    }
+
+    public void UpdateLiveStreamActive(bool isActiveOrDraining)
+    {
+        if (SetProperty(ref _isLiveStreamActiveOrDraining, isActiveOrDraining, nameof(IsLiveCaptureBusy)))
+        {
+            NotifyAllActionStates();
+        }
+    }
+
+    public void UpdateOfflineFileLoading(bool isLoading)
+    {
+        if (SetProperty(ref _isOfflineFileLoading, isLoading))
+        {
+            OnPropertyChanged(nameof(CanStartTrace));
+            OnPropertyChanged(nameof(StartTraceToolTip));
+        }
     }
 
     public void UpdateTraceOptions(global::OracleTracer.TraceOptions options)
@@ -244,5 +285,7 @@ public sealed class ToolbarViewModel : ObservableObject
         OnPropertyChanged(nameof(StopTraceToolTip));
         OnPropertyChanged(nameof(CanConfigureTraceOptions));
         OnPropertyChanged(nameof(CanOpenTraceFile));
+        OnPropertyChanged(nameof(OpenTraceFileToolTip));
+        OnPropertyChanged(nameof(IsLiveCaptureBusy));
     }
 }

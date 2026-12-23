@@ -12,6 +12,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0" Margin="14,8" MinHeight="48">
@@ -46,18 +47,27 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- Selected Offline File -->
+                <!-- Selected Offline File or Live Capture Source -->
                 <Grid Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                     <TextBlock Text="No trace selected"
                                Foreground="{StaticResource TextMutedBrush}"
                                FontSize="{StaticResource FontSizeMeta}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding HasSelectedTraceFile, Converter={StaticResource InverseBoolToVisConverter}}" />
+                               Visibility="{Binding HasHeaderSource, Converter={StaticResource InverseBoolToVisConverter}}" />
 
                     <DockPanel HorizontalAlignment="Left"
-                               LastChildFill="True"
-                               Visibility="{Binding SelectedTraceFileName, Converter={StaticResource NullOrEmptyToVisConverter}}">
+                               LastChildFill="True">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasHeaderSource}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
                         <StackPanel DockPanel.Dock="Right"
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center"
@@ -88,19 +98,20 @@
                                     Padding="7,2"
                                     FontSize="{StaticResource FontSizeCaption}"
                                     VerticalAlignment="Center"
-                                    ToolTip="Clear loaded trace file and events"
+                                    IsEnabled="{Binding CanClearTrace}"
+                                    ToolTip="{Binding ClearTraceToolTip}"
                                     AutomationProperties.Name="Clear trace file"
                                     Click="ClearTraceFileButton_Click" />
                         </StackPanel>
 
                         <TextBlock x:Name="TraceFileNameTextBlock"
-                                   Text="{Binding SelectedTraceFileName}"
+                                   Text="{Binding HeaderSourceDisplayName}"
                                    FontFamily="{StaticResource MonoFontFamily}"
                                    FontSize="{StaticResource FontSizeMeta}"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"
-                                   ToolTip="{Binding SelectedTraceFileTooltip}" />
+                                   ToolTip="{Binding HeaderSourceToolTip}" />
                     </DockPanel>
                 </Grid>
 
@@ -209,6 +220,93 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+            </Border>
+            <!-- Plain-Text Live Capture Pinned Target / Waiting / Elapsed / Status Strip -->
+            <Border Grid.Row="2"
+                    Background="{StaticResource SurfaceSubtleBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="14,4">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasLiveCapture}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0"
+                                   Text="Live capture"
+                                   FontSize="{StaticResource FontSizeCaption}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <TextBox x:Name="LiveCaptureSummaryTextBox"
+                                 Grid.Column="1"
+                                 Text="{Binding LiveCaptureSummaryText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 Padding="0"
+                                 MaxHeight="30"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Disabled"
+                                 FontFamily="{StaticResource MonoFontFamily}"
+                                 FontSize="{StaticResource FontSizeCaption}"
+                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 TextWrapping="Wrap"
+                                 FocusVisualStyle="{StaticResource FocusRingTightStyle}"
+                                 ToolTip="{Binding LiveCaptureToolTip}"
+                                 AutomationProperties.Name="Live trace capture summary" />
+                    </Grid>
+
+                    <TextBox x:Name="LiveCaptureStatusTextBox"
+                             Grid.Row="1"
+                             Text="{Binding LiveCaptureStatusText, Mode=OneWay}"
+                             IsReadOnly="True"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             Padding="0"
+                             Margin="0,2,0,0"
+                             MaxHeight="32"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Disabled"
+                             FontSize="{StaticResource FontSizeCaption}"
+                             TextWrapping="Wrap"
+                             FocusVisualStyle="{StaticResource FocusRingTightStyle}"
+                             ToolTip="{Binding LiveCaptureToolTip}"
+                             AutomationProperties.Name="Live trace capture status">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox">
+                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLiveCapturePending}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsLiveCaptureError}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+                </Grid>
             </Border>
         </Grid>
     </Border>

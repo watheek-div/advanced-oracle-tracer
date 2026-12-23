@@ -26,14 +26,20 @@ public sealed class LiveTraceController : IDisposable
     private readonly TracePathResolver _pathResolver;
     private readonly ITraceFileSource? _traceFileSource;
     private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
+    private readonly Func<TimeSpan, CancellationToken, Task>? _livePollDelayAsync;
     private readonly TimeSpan _operationTimeout;
     private readonly TimeSpan _closeCleanupTimeout;
+    private readonly TimeSpan _livePollInterval;
+    private readonly TimeSpan _finalDrainTimeout;
+    private readonly Func<DateTimeOffset> _utcNow;
     private readonly object _gate = new();
 
     private TraceControlPhase _phase = TraceControlPhase.Idle;
     private TraceTargetPin? _activeTarget;
     private TraceStartOptions? _activeOptions;
     private LiveTraceBaseline? _retainedBaseline;
+    private LiveTraceEventStream? _activeStream;
+    private LiveTraceStreamSnapshot? _lastStreamSnapshot;
     private TraceControlStateSnapshot _snapshot = TraceControlStateSnapshot.Idle();
 
     private long _traceInstanceId;
@@ -50,6 +56,8 @@ public sealed class LiveTraceController : IDisposable
     private Task<TraceControlOperationResult>? _inFlightStopTask;
 
     public event EventHandler<TraceControlStateSnapshot>? StateChanged;
+    public event EventHandler<LiveTraceStreamSnapshot>? LiveStreamStateChanged;
+    public event EventHandler<LiveTraceBatch>? LiveEventsReceived;
 
     public LiveTraceController(
         ConnectionCoordinator coordinator,
@@ -58,19 +66,31 @@ public sealed class LiveTraceController : IDisposable
         ITraceFileSource? traceFileSource = null,
         Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
         TimeSpan? operationTimeout = null,
-        TimeSpan? closeCleanupTimeout = null)
+        TimeSpan? closeCleanupTimeout = null,
+        Func<TimeSpan, CancellationToken, Task>? livePollDelayAsync = null,
+        TimeSpan? livePollInterval = null,
+        TimeSpan? finalDrainTimeout = null,
+        Func<DateTimeOffset>? utcNow = null)
     {
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         _getPathPolicy = getPathPolicy ?? throw new ArgumentNullException(nameof(getPathPolicy));
         _pathResolver = new TracePathResolver(traceFileProbe);
         _traceFileSource = traceFileSource;
         _delayAsync = delayAsync ?? Task.Delay;
+        _livePollDelayAsync = livePollDelayAsync;
         _operationTimeout = operationTimeout.HasValue && operationTimeout.Value > TimeSpan.Zero
             ? operationTimeout.Value
             : DefaultOperationTimeout;
         _closeCleanupTimeout = closeCleanupTimeout.HasValue && closeCleanupTimeout.Value > TimeSpan.Zero
             ? closeCleanupTimeout.Value
             : DefaultCloseCleanupTimeout;
+        _livePollInterval = livePollInterval.HasValue && livePollInterval.Value >= TimeSpan.Zero
+            ? livePollInterval.Value
+            : LiveTraceEventStream.DefaultPollInterval;
+        _finalDrainTimeout = finalDrainTimeout.HasValue && finalDrainTimeout.Value > TimeSpan.Zero
+            ? finalDrainTimeout.Value
+            : LiveTraceEventStream.DefaultFinalDrainTimeout;
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
     }
 
     public TraceControlStateSnapshot Snapshot
@@ -107,6 +127,33 @@ public sealed class LiveTraceController : IDisposable
     }
 
     public TimeSpan CloseCleanupTimeout => _closeCleanupTimeout;
+
+    public TimeSpan FinalDrainTimeout => _finalDrainTimeout;
+
+    public LiveTraceStreamSnapshot? LiveStreamSnapshot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _lastStreamSnapshot;
+            }
+        }
+    }
+
+    public bool IsLiveStreamActiveOrDraining
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _phase == TraceControlPhase.Starting ||
+                       _phase == TraceControlPhase.Tracing ||
+                       _phase == TraceControlPhase.Stopping ||
+                       (_activeStream is not null && !_activeStream.IsFinished);
+            }
+        }
+    }
 
     public long TraceInstanceId
     {
@@ -152,6 +199,7 @@ public sealed class LiveTraceController : IDisposable
         CancellationToken externalCancellation = default)
     {
         TraceStartOptions effectiveOptions = options ?? new TraceStartOptions();
+        LiveTraceEventStream? previousStreamToAbort = null;
         LiveTraceBaseline? previousBaselineToDispose = null;
         CancellationTokenSource startCts;
         long instanceId;
@@ -236,6 +284,16 @@ public sealed class LiveTraceController : IDisposable
                 }
             }
 
+            if (_activeStream is not null && !_activeStream.IsFinished)
+            {
+                return Task.FromResult(new TraceControlOperationResult(
+                    TraceControlOperationStatus.Rejected,
+                    _phase,
+                    "Wait for the previous live trace stream to finish draining before starting a new trace.",
+                    _activeTarget,
+                    _retainedBaseline?.Info));
+            }
+
             if (externalCancellation.IsCancellationRequested)
             {
                 return Task.FromResult(new TraceControlOperationResult(
@@ -245,6 +303,8 @@ public sealed class LiveTraceController : IDisposable
                     target));
             }
 
+            previousStreamToAbort = _activeStream;
+            _activeStream = null;
             previousBaselineToDispose = _retainedBaseline;
             _retainedBaseline = null;
 
@@ -277,6 +337,7 @@ public sealed class LiveTraceController : IDisposable
             _snapshot = startingSnapshot;
         }
 
+        previousStreamToAbort?.AbortForDispose();
         previousBaselineToDispose?.Dispose();
         RaiseStateChanged(startingSnapshot);
 
@@ -394,7 +455,7 @@ public sealed class LiveTraceController : IDisposable
                 _operationTimeout,
                 externalCancellation).ConfigureAwait(false);
 
-        return ApplyStatusCheckOutcome(instanceId, target, allowDisable, queryResult);
+        return await ApplyStatusCheckOutcomeAsync(instanceId, target, allowDisable, queryResult).ConfigureAwait(false);
     }
 
     public TraceControlOperationResult ClearWarning()
@@ -402,6 +463,7 @@ public sealed class LiveTraceController : IDisposable
         TraceControlStateSnapshot snapshot;
         TraceTargetPin? previousTarget;
         TraceBaselineInfo? retainedInfo;
+        LiveTraceEventStream? streamToAbort;
 
         lock (_gate)
         {
@@ -423,6 +485,7 @@ public sealed class LiveTraceController : IDisposable
 
             previousTarget = _activeTarget;
             retainedInfo = _retainedBaseline?.Info;
+            streamToAbort = _activeStream;
             CancelTimerLocked();
             _phase = TraceControlPhase.Idle;
             _activeTarget = null;
@@ -438,6 +501,7 @@ public sealed class LiveTraceController : IDisposable
             _snapshot = snapshot;
         }
 
+        streamToAbort?.AbortAndFlushBuffered("Warning cleared by user; live reading stopped.");
         RaiseStateChanged(snapshot);
         return new TraceControlOperationResult(
             TraceControlOperationStatus.Cleared,
@@ -449,16 +513,20 @@ public sealed class LiveTraceController : IDisposable
 
     public void ClearRetainedBaseline()
     {
+        LiveTraceEventStream? streamToAbort = null;
         LiveTraceBaseline? toDispose = null;
         TraceControlStateSnapshot? snapshot = null;
 
         lock (_gate)
         {
-            if (_phase != TraceControlPhase.Idle)
+            if (_phase != TraceControlPhase.Idle || (_activeStream is not null && !_activeStream.IsFinished))
             {
                 return;
             }
 
+            streamToAbort = _activeStream;
+            _activeStream = null;
+            _lastStreamSnapshot = null;
             toDispose = _retainedBaseline;
             _retainedBaseline = null;
             if (toDispose is not null)
@@ -468,6 +536,7 @@ public sealed class LiveTraceController : IDisposable
             }
         }
 
+        streamToAbort?.AbortForDispose();
         toDispose?.Dispose();
         if (snapshot is not null)
         {
@@ -479,6 +548,8 @@ public sealed class LiveTraceController : IDisposable
     {
         TraceControlStateSnapshot? unconfirmedSnapshot = null;
         CancellationTokenSource? startCtsToCancel = null;
+        long streamInstanceId = 0;
+        bool drainStream = false;
 
         lock (_gate)
         {
@@ -508,6 +579,12 @@ public sealed class LiveTraceController : IDisposable
             {
                 CancelTimerLocked();
                 _phase = TraceControlPhase.Unconfirmed;
+                if (_activeStream is not null && !_activeStream.IsFinished)
+                {
+                    streamInstanceId = _activeStream.CaptureId;
+                    drainStream = true;
+                }
+
                 string detail = string.IsNullOrWhiteSpace(safeReason)
                     ? "Connection lost while trace state was active."
                     : safeReason!.Trim();
@@ -538,11 +615,17 @@ public sealed class LiveTraceController : IDisposable
         {
             RaiseStateChanged(unconfirmedSnapshot);
         }
+
+        if (drainStream)
+        {
+            _ = StopAndDrainStreamBackgroundAsync(streamInstanceId, _finalDrainTimeout, "Connection lost");
+        }
     }
 
     public void NotifyDisconnected(long connectionGeneration)
     {
         TraceControlStateSnapshot? updatedSnapshot = null;
+        LiveTraceEventStream? streamToAbort = null;
         lock (_gate)
         {
             if (_disposed || _activeTarget is null)
@@ -558,6 +641,11 @@ public sealed class LiveTraceController : IDisposable
             if (_phase != TraceControlPhase.Unconfirmed)
             {
                 return;
+            }
+
+            if (_activeStream is not null && !_activeStream.IsFinished)
+            {
+                streamToAbort = _activeStream;
             }
 
             _enableConfirmed = false;
@@ -582,6 +670,8 @@ public sealed class LiveTraceController : IDisposable
         {
             RaiseStateChanged(updatedSnapshot);
         }
+
+        streamToAbort?.AbortAndFlushBuffered("Disconnected before trace stop could be confirmed; live reading stopped.");
     }
 
     public async Task NotifySessionsRefreshedAsync(
@@ -635,6 +725,7 @@ public sealed class LiveTraceController : IDisposable
     {
         CancellationTokenSource? startCts;
         CancellationTokenSource? timerCts;
+        LiveTraceEventStream? stream;
         LiveTraceBaseline? baseline;
 
         lock (_gate)
@@ -653,10 +744,13 @@ public sealed class LiveTraceController : IDisposable
             _startCts = null;
             timerCts = _timerCts;
             _timerCts = null;
+            stream = _activeStream;
+            _activeStream = null;
             baseline = _retainedBaseline;
             _retainedBaseline = null;
         }
 
+        stream?.AbortForDispose();
         SafeCancel(startCts);
         SafeCancel(timerCts);
         baseline?.Dispose();
@@ -1721,20 +1815,30 @@ public sealed class LiveTraceController : IDisposable
 
         if (sequence.SessionAlreadyGone)
         {
+            LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                instanceId,
+                ComputeDrainBudget(remainingTimeout, stopwatch),
+                FormatStopReason(reason)).ConfigureAwait(false);
             return FinishStopClean(
                 instanceId,
                 TraceControlOperationStatus.SessionAlreadyGone,
                 target,
-                sequence.DetailMessage ?? ("Target session " + target.DisplayLabel + " is no longer present."));
+                sequence.DetailMessage ?? ("Target session " + target.DisplayLabel + " is no longer present."),
+                drainedStream: drained);
         }
 
         if (sequence.AlreadyDisabled)
         {
+            LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                instanceId,
+                ComputeDrainBudget(remainingTimeout, stopwatch),
+                FormatStopReason(reason)).ConfigureAwait(false);
             return FinishStopClean(
                 instanceId,
                 TraceControlOperationStatus.Stopped,
                 target,
-                sequence.DetailMessage ?? ("SQL trace is already Disabled for " + target.DisplayLabel + "."));
+                sequence.DetailMessage ?? ("SQL trace is already Disabled for " + target.DisplayLabel + "."),
+                drainedStream: drained);
         }
 
         if (!string.IsNullOrEmpty(sequence.AbortMessage))
@@ -1756,20 +1860,30 @@ public sealed class LiveTraceController : IDisposable
                 PostStateClassification postClass = ClassifyPostSnapshot(target, sequence.PostSnapshot, out _);
                 if (postClass == PostStateClassification.SessionGone)
                 {
+                    LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                        instanceId,
+                        ComputeDrainBudget(remainingTimeout, stopwatch),
+                        FormatStopReason(reason)).ConfigureAwait(false);
                     return FinishStopClean(
                         instanceId,
                         TraceControlOperationStatus.SessionAlreadyGone,
                         target,
-                        "Target session " + target.DisplayLabel + " exited or its SID was reused during stop.");
+                        "Target session " + target.DisplayLabel + " exited or its SID was reused during stop.",
+                        drainedStream: drained);
                 }
 
                 if (postClass == PostStateClassification.Disabled)
                 {
+                    LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                        instanceId,
+                        ComputeDrainBudget(remainingTimeout, stopwatch),
+                        FormatStopReason(reason)).ConfigureAwait(false);
                     return FinishStopClean(
                         instanceId,
                         TraceControlOperationStatus.Stopped,
                         target,
-                        "Server confirmed SQL trace is Disabled for " + target.DisplayLabel + ".");
+                        "Server confirmed SQL trace is Disabled for " + target.DisplayLabel + ".",
+                        drainedStream: drained);
                 }
             }
 
@@ -1804,18 +1918,32 @@ public sealed class LiveTraceController : IDisposable
         switch (finalClass)
         {
             case PostStateClassification.Disabled:
+            {
+                LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                    instanceId,
+                    ComputeDrainBudget(remainingTimeout, stopwatch),
+                    FormatStopReason(reason)).ConfigureAwait(false);
                 return FinishStopClean(
                     instanceId,
                     TraceControlOperationStatus.Stopped,
                     target,
-                    "Trace stopped (" + FormatStopReason(reason) + ") and confirmed Disabled on " + target.DisplayLabel + ".");
+                    "Trace stopped (" + FormatStopReason(reason) + ") and confirmed Disabled on " + target.DisplayLabel + ".",
+                    drainedStream: drained);
+            }
 
             case PostStateClassification.SessionGone:
+            {
+                LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                    instanceId,
+                    ComputeDrainBudget(remainingTimeout, stopwatch),
+                    FormatStopReason(reason)).ConfigureAwait(false);
                 return FinishStopClean(
                     instanceId,
                     TraceControlOperationStatus.SessionAlreadyGone,
                     target,
-                    "Target session " + target.DisplayLabel + " exited or its SID was reused after disable.");
+                    "Target session " + target.DisplayLabel + " exited or its SID was reused after disable.",
+                    drainedStream: drained);
+            }
 
             case PostStateClassification.Enabled:
                 return FinishStopUnconfirmed(
@@ -1847,7 +1975,7 @@ public sealed class LiveTraceController : IDisposable
         }
     }
 
-    private TraceControlOperationResult ApplyStatusCheckOutcome(
+    private async Task<TraceControlOperationResult> ApplyStatusCheckOutcomeAsync(
         long instanceId,
         TraceTargetPin target,
         bool allowDisable,
@@ -1893,19 +2021,33 @@ public sealed class LiveTraceController : IDisposable
         switch (classification)
         {
             case PostStateClassification.SessionGone:
+            {
+                LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                    instanceId,
+                    _finalDrainTimeout,
+                    "session exited").ConfigureAwait(false);
                 return FinishStopClean(
                     instanceId,
                     TraceControlOperationStatus.SessionAlreadyGone,
                     target,
-                    "Target session " + target.DisplayLabel + " exited or its SID was reused. No active trace remains for that target.");
+                    "Target session " + target.DisplayLabel + " exited or its SID was reused. No active trace remains for that target.",
+                    drainedStream: drained);
+            }
 
             case PostStateClassification.Disabled:
+            {
+                LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
+                    instanceId,
+                    _finalDrainTimeout,
+                    "trace confirmed disabled").ConfigureAwait(false);
                 return FinishStopClean(
                     instanceId,
                     TraceControlOperationStatus.StatusConfirmed,
                     target,
                     "Server confirmed SQL_TRACE is Disabled for " + target.DisplayLabel + ".",
-                    observedTraceEnabled: false);
+                    observedTraceEnabled: false,
+                    drainedStream: drained);
+            }
 
             case PostStateClassification.Enabled:
                 bool confirmedOwnedOnEnabled;
@@ -2083,6 +2225,7 @@ public sealed class LiveTraceController : IDisposable
         TraceControlStateSnapshot snapshot;
         bool shouldStartTimer = false;
 
+        LiveTraceEventStream stream;
         lock (_gate)
         {
             if (_disposed || _traceInstanceId != instanceId || _phase != TraceControlPhase.Starting)
@@ -2106,11 +2249,24 @@ public sealed class LiveTraceController : IDisposable
             _enableConfirmed = true;
             _allowDisable = true;
 
+            stream = new LiveTraceEventStream(
+                instanceId,
+                baseline,
+                _utcNow(),
+                batch => OnStreamBatch(instanceId, batch),
+                streamSnapshot => OnStreamStateChanged(instanceId, streamSnapshot),
+                _livePollDelayAsync,
+                _livePollInterval,
+                null,
+                _utcNow);
+            _activeStream = stream;
+            _lastStreamSnapshot = stream.Snapshot;
+
             if (options.TimeLimit.HasValue && !_stopRequested)
             {
                 timerCts = new CancellationTokenSource();
                 _timerCts = timerCts;
-                deadlineUtc = DateTimeOffset.UtcNow + options.TimeLimit.Value;
+                deadlineUtc = _utcNow() + options.TimeLimit.Value;
                 shouldStartTimer = true;
             }
 
@@ -2139,6 +2295,8 @@ public sealed class LiveTraceController : IDisposable
         }
 
         RaiseStateChanged(snapshot);
+        RaiseLiveStreamStateChangedSafely(stream.Snapshot);
+        stream.Start();
 
         if (shouldStartTimer && timerCts is not null && options.TimeLimit.HasValue)
         {
@@ -2295,7 +2453,8 @@ public sealed class LiveTraceController : IDisposable
         TraceControlOperationStatus status,
         TraceTargetPin target,
         string message,
-        bool? observedTraceEnabled = false)
+        bool? observedTraceEnabled = false,
+        LiveTraceStreamSnapshot? drainedStream = null)
     {
         TraceControlStateSnapshot snapshot;
         TraceBaselineInfo? retainedInfo;
@@ -2320,6 +2479,11 @@ public sealed class LiveTraceController : IDisposable
             string displayText = retainedInfo is not null
                 ? message + " Retained " + retainedInfo.DisplaySummary + "."
                 : message;
+            if (drainedStream is { IsIncomplete: true })
+            {
+                displayText = displayText + " Live capture is incomplete; retained events are available for inspection.";
+            }
+
             snapshot = TraceControlStateSnapshot.Idle(displayText, retainedInfo);
             _snapshot = snapshot;
         }
@@ -2531,6 +2695,100 @@ public sealed class LiveTraceController : IDisposable
 
     private void RaiseStateChanged(TraceControlStateSnapshot snapshot) =>
         StateChanged?.Invoke(this, snapshot);
+
+    private TimeSpan ComputeDrainBudget(TimeSpan remainingTimeout, Stopwatch stopwatch)
+    {
+        TimeSpan remaining = remainingTimeout - stopwatch.Elapsed;
+        if (remaining <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        return remaining < _finalDrainTimeout ? remaining : _finalDrainTimeout;
+    }
+
+    private async Task<LiveTraceStreamSnapshot?> StopAndDrainActiveStreamAsync(
+        long instanceId,
+        TimeSpan timeout,
+        string stopContext)
+    {
+        LiveTraceEventStream? stream;
+        lock (_gate)
+        {
+            if (_disposed || _activeStream is null || _activeStream.CaptureId != instanceId)
+            {
+                return null;
+            }
+
+            stream = _activeStream;
+        }
+
+        try
+        {
+            return await stream.StopAndDrainAsync(timeout, stopContext).ConfigureAwait(false);
+        }
+        catch
+        {
+            return stream.Snapshot;
+        }
+    }
+
+    private async Task StopAndDrainStreamBackgroundAsync(
+        long instanceId,
+        TimeSpan timeout,
+        string stopContext)
+    {
+        _ = await StopAndDrainActiveStreamAsync(instanceId, timeout, stopContext).ConfigureAwait(false);
+    }
+
+    private void OnStreamBatch(long instanceId, LiveTraceBatch batch)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _activeStream is null || _activeStream.CaptureId != instanceId || batch.CaptureId != instanceId)
+            {
+                return;
+            }
+
+            _lastStreamSnapshot = batch.Snapshot;
+        }
+
+        try
+        {
+            LiveEventsReceived?.Invoke(this, batch);
+        }
+        catch
+        {
+            // Keep live reader and server trace control isolated from UI subscriber errors.
+        }
+    }
+
+    private void OnStreamStateChanged(long instanceId, LiveTraceStreamSnapshot streamSnapshot)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _activeStream is null || _activeStream.CaptureId != instanceId || streamSnapshot.CaptureId != instanceId)
+            {
+                return;
+            }
+
+            _lastStreamSnapshot = streamSnapshot;
+        }
+
+        RaiseLiveStreamStateChangedSafely(streamSnapshot);
+    }
+
+    private void RaiseLiveStreamStateChangedSafely(LiveTraceStreamSnapshot snapshot)
+    {
+        try
+        {
+            LiveStreamStateChanged?.Invoke(this, snapshot);
+        }
+        catch
+        {
+            // Keep live reader and server trace control isolated from UI subscriber errors.
+        }
+    }
 
     private static string? ValidateClientSessionSnapshot(OracleSessionInfo session)
     {

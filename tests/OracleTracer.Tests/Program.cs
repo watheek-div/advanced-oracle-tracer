@@ -128,6 +128,14 @@ internal static class Program
         runner.Add("Live trace control blocks late enable ownership after stuck timeout or drop while preserving confirmed stop retry", LiveTraceControlSuite.TestStuckEnableLateCompletionNeverDisablesAndConfirmedStopRetryWorksUntilRevoked);
         runner.Add("Trace options enforce safe defaults, positive time limit validation, and preserve offline loading", LiveTraceControlSuite.TestTraceOptionsDefaultsValidationAndOfflinePreservation);
         runner.Add("Trace control toolbar, sessions strip, recovery row, and options dialog bind on STA", LiveTraceControlSuite.TestTraceControlToolbarSessionsStripAndOptionsDialogOnSta);
+        runner.Add("Live trace events start only after confirmed enable from exact baseline without earlier bytes", LiveTraceEventsSuite.TestConfirmedEnableOnlyAndExactPreEnableBaselineNoEarlierBytes);
+        runner.Add("Live trace events handle absent file waiting, delayed split writes, BOM, and multibyte UTF-8", LiveTraceEventsSuite.TestInitiallyMissingFileWaitingStateDelayedSplitWritesAndUtf8);
+        runner.Add("Live trace events recover from transient and partial access failures without orphaning trace", LiveTraceEventsSuite.TestTransientAndPartialAccessFailuresRecoverAndNeverOrphanServerTracing);
+        runner.Add("Live trace events stop on truncation and replacement without mixing or orphaning trace", LiveTraceEventsSuite.TestTruncationAndReplacementStopWithoutMixingOrDuplicationAndDoNotOrphanTrace);
+        runner.Add("Live trace events isolate repeated captures, stale callbacks, and conflicting actions", LiveTraceEventsSuite.TestRepeatedCapturesResetParserAndIsolateStaleCallbacksAndConflicts);
+        runner.Add("Live trace events coordinate stop/read races, bounded final drain, exit, disconnect, close, and recovery", LiveTraceEventsSuite.TestStopReadRacesFinalDrainOnceOnAutoStopSessionExitDisconnectAndClose);
+        runner.Add("Live trace events preserve offline opening and switch cleanly without mixing", LiveTraceEventsSuite.TestOfflineSwitchAndNoMixingAfterLiveCapture);
+        runner.Add("Live trace events preserve selection, details, filters, and scroll position on STA", LiveTraceEventsSuite.TestDispatcherBatchingPreservesSelectionDetailsFiltersAndScrollPositionOnSta);
 
         return runner.RunAll();
     }
