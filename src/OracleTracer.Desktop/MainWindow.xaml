@@ -74,6 +74,7 @@
                     <traceEvents:TraceEventsHeaderView x:Name="TraceEventsHeaderView"
                                                        Grid.Row="0"
                                                        DataContext="{Binding TraceEventsPanel}"
+                                                       CancelTraceFileRequested="CancelTraceFileRequested_Handler"
                                                        ClearTraceFileRequested="ClearTraceFileRequested_Handler" />
 
                     <!-- Split Events & Details Workspace -->
@@ -94,7 +95,8 @@
                                       AutomationProperties.Name="Resize trace events and details panes" />
 
                         <!-- Details Pane -->
-                        <eventDetails:EventDetailsView Grid.Column="2"
+                        <eventDetails:EventDetailsView x:Name="EventDetailsView"
+                                                       Grid.Column="2"
                                                        DataContext="{Binding EventDetailsPanel}"
                                                        CopyRequested="CopyEventRequested_Handler" />
                     </Grid>

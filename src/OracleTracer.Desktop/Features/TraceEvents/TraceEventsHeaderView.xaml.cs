@@ -7,6 +7,7 @@ namespace OracleTracer.Features.TraceEvents;
 
 public partial class TraceEventsHeaderView : UserControl
 {
+    public event EventHandler? CancelTraceFileRequested;
     public event EventHandler? ClearTraceFileRequested;
 
     public TraceEventsHeaderView()
@@ -22,6 +23,9 @@ public partial class TraceEventsHeaderView : UserControl
             EventsSearchTextBox.SelectAll();
         }
     }
+
+    private void CancelTraceFileButton_Click(object sender, RoutedEventArgs e) =>
+        CancelTraceFileRequested?.Invoke(this, EventArgs.Empty);
 
     private void ClearTraceFileButton_Click(object sender, RoutedEventArgs e) =>
         ClearTraceFileRequested?.Invoke(this, EventArgs.Empty);
