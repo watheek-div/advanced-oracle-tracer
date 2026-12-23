@@ -47,4 +47,46 @@ internal static class ConnectDialogStaSuite
             dialog.Close();
         }
     }
+
+    public static void TestConnectDialogInputLayoutAndTemplatesInBothModes()
+    {
+        WpfStaHost.EnsureApplication();
+        var dialog = new ConnectDialog();
+        PasswordBox? passwordInput = null;
+        try
+        {
+            var content = (FrameworkElement)dialog.Content;
+            TextBox hostBox = WpfStaHost.RequireControl<TextBox>(dialog, "HostTextBox");
+            ComboBox identifierKind = WpfStaHost.RequireControl<ComboBox>(dialog, "IdentifierKindComboBox");
+            TextBox databaseNameBox = WpfStaHost.RequireControl<TextBox>(dialog, "DatabaseNameTextBox");
+            passwordInput = WpfStaHost.RequireControl<PasswordBox>(dialog, "PasswordInput");
+            Control[] inputs = { hostBox, WpfStaHost.RequireControl<TextBox>(dialog, "PortTextBox"), identifierKind, databaseNameBox, WpfStaHost.RequireControl<TextBox>(dialog, "UsernameTextBox"), passwordInput };
+            void Layout() { content.Measure(new Size(dialog.Width, double.PositiveInfinity)); content.Arrange(new Rect(0, 0, dialog.Width, content.DesiredSize.Height)); content.UpdateLayout(); }
+
+            foreach (int mode in new[] { 0, 1 })
+            {
+                identifierKind.SelectedIndex = mode;
+                if (mode == 1) { databaseNameBox.Text = "SAMPLE_gpy"; passwordInput.Password = "SyntheticOnly!1"; }
+                Layout();
+                WpfStaHost.PumpDispatcher();
+                Layout();
+
+                double expected = hostBox.ActualHeight;
+                TestAssert.True(expected > 0, "Expected positive input height in mode " + mode + ".");
+                foreach (Control input in inputs)
+                    TestAssert.True(input.ActualHeight > 0 && Math.Abs(input.ActualHeight - expected) <= 1.0,
+                        "Mode " + mode + ": " + input.Name + " height " + input.ActualHeight + " != " + expected + ".");
+            }
+
+            TestAssert.True(passwordInput.PasswordChar != '\0', "Native PasswordBox masking must remain enabled.");
+            var passwordBorder = passwordInput.Template?.FindName("Bd", passwordInput) as Border;
+            TestAssert.True(passwordBorder is not null && passwordBorder.CornerRadius == new CornerRadius(6),
+                "PasswordBox border must use rounded corners.");
+        }
+        finally
+        {
+            if (passwordInput is not null) passwordInput.Password = string.Empty;
+            dialog.Close();
+        }
+    }
 }

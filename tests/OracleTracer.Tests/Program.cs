@@ -57,6 +57,7 @@ internal static class Program
         runner.Add("Oracle error numbers map to safe text", ErrorMappingSuite.TestOracleErrorMapping);
         runner.Add("Unexpected errors do not echo their message", ErrorMappingSuite.TestUnexpectedErrorIsSafe);
         runner.Add("Connect dialog creates and validates on STA", ConnectDialogStaSuite.TestConnectDialogCreationAndValidation);
+        runner.Add("Connect dialog matches input heights and templates in both modes on STA", ConnectDialogStaSuite.TestConnectDialogInputLayoutAndTemplatesInBothModes);
         runner.AddAsync("Connect success exposes identity and disconnect disposes", ConnectionLifecycleSuite.TestConnectSuccess);
         runner.AddAsync("Connection failure stays safe", ConnectionLifecycleSuite.TestConnectionFailure);
         runner.AddAsync("Cancel during pending open disposes late connection", ConnectionLifecycleSuite.TestCancelDuringPendingOpen);
