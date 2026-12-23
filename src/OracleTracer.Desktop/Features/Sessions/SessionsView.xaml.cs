@@ -10,6 +10,8 @@ public partial class SessionsView : UserControl
     public event EventHandler? CopyTracePathRequested;
     public event EventHandler? RetryTracePathRequested;
     public event EventHandler? ConfigureTracePathMappingsRequested;
+    public event EventHandler? CheckTraceStatusRequested;
+    public event EventHandler? ClearTraceWarningRequested;
 
     public SessionsView()
     {
@@ -55,4 +57,10 @@ public partial class SessionsView : UserControl
 
     private void PathMappingButton_Click(object sender, RoutedEventArgs e) =>
         ConfigureTracePathMappingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void CheckTraceStatusButton_Click(object sender, RoutedEventArgs e) =>
+        CheckTraceStatusRequested?.Invoke(this, EventArgs.Empty);
+
+    private void ClearTraceWarningButton_Click(object sender, RoutedEventArgs e) =>
+        ClearTraceWarningRequested?.Invoke(this, EventArgs.Empty);
 }

@@ -95,34 +95,15 @@ public sealed class OracleConnector : IOracleConnector
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            OracleCommand command;
-            WorkerCancellationBridge cancellationBridge;
-            CancellationTokenRegistration commandRegistration;
-            lock (_operationGate)
-            {
-                if (_disposed || _connection.State != System.Data.ConnectionState.Open)
-                {
-                    throw new InvalidOperationException("The Oracle connection is not open.");
-                }
-
-                command = _connection.CreateCommand();
-                WorkerCancellationBridge? createdBridge = null;
-                try
+            BeginCommand(
+                command =>
                 {
                     command.CommandText = SessionsQuery;
-                    command.CommandTimeout = OracleConnectionSettings.DefaultConnectionTimeoutSeconds;
-                    createdBridge = new WorkerCancellationBridge();
-                    commandRegistration = createdBridge.DriverToken.Register(CancelCommand, command);
-                    cancellationBridge = createdBridge;
-                    _activeCancellation = cancellationBridge;
-                }
-                catch
-                {
-                    createdBridge?.Dispose();
-                    command.Dispose();
-                    throw;
-                }
-            }
+                    command.BindByName = true;
+                },
+                out OracleCommand command,
+                out WorkerCancellationBridge cancellationBridge,
+                out CancellationTokenRegistration commandRegistration);
 
             DbDataReader? reader = null;
             try
@@ -143,25 +124,155 @@ public sealed class OracleConnector : IOracleConnector
             }
             finally
             {
+                await EndCommandAsync(command, reader, cancellationBridge, commandRegistration).ConfigureAwait(false);
+            }
+        }
+
+        public async Task<SessionServerSnapshot> QuerySessionStateAsync(int sid, CancellationToken cancellationToken)
+        {
+            TraceCommandSpec spec = OracleTraceCommands.CreateSessionStateSpec(sid);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            BeginCommand(
+                command => OracleTraceCommands.ApplyToCommand(command, spec),
+                out OracleCommand command,
+                out WorkerCancellationBridge cancellationBridge,
+                out CancellationTokenRegistration commandRegistration);
+
+            DbDataReader? reader = null;
+            try
+            {
+                cancellationBridge.Start(cancellationToken);
+                CancellationToken driverToken = cancellationBridge.DriverToken;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                reader = await command.ExecuteReaderAsync(driverToken).ConfigureAwait(false);
+                var rows = new List<OracleSessionStateRow>();
+                DatabaseIdentity snapshotIdentity = Identity;
+                while (await reader.ReadAsync(driverToken).ConfigureAwait(false))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    rows.Add(ReadSessionStateRow(reader));
+
+                    string? dbName = ReadNullableString(reader, 11);
+                    string? instanceName = ReadNullableString(reader, 12);
+                    snapshotIdentity = new DatabaseIdentity(dbName, instanceName);
+                }
+
+                return new SessionServerSnapshot(snapshotIdentity, rows);
+            }
+            finally
+            {
+                await EndCommandAsync(command, reader, cancellationBridge, commandRegistration).ConfigureAwait(false);
+            }
+        }
+
+        public Task EnableSessionTraceAsync(
+            int sid,
+            int serialNumber,
+            bool waits,
+            bool binds,
+            CancellationToken cancellationToken)
+        {
+            TraceCommandSpec spec = OracleTraceCommands.CreateEnableSpec(sid, serialNumber, waits, binds);
+            return ExecuteNonQueryCommandAsync(spec, cancellationToken);
+        }
+
+        public Task DisableSessionTraceAsync(
+            int sid,
+            int serialNumber,
+            CancellationToken cancellationToken)
+        {
+            TraceCommandSpec spec = OracleTraceCommands.CreateDisableSpec(sid, serialNumber);
+            return ExecuteNonQueryCommandAsync(spec, cancellationToken);
+        }
+
+        private async Task ExecuteNonQueryCommandAsync(TraceCommandSpec spec, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            BeginCommand(
+                command => OracleTraceCommands.ApplyToCommand(command, spec),
+                out OracleCommand command,
+                out WorkerCancellationBridge cancellationBridge,
+                out CancellationTokenRegistration commandRegistration);
+
+            try
+            {
+                cancellationBridge.Start(cancellationToken);
+                CancellationToken driverToken = cancellationBridge.DriverToken;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                await command.ExecuteNonQueryAsync(driverToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await EndCommandAsync(command, null, cancellationBridge, commandRegistration).ConfigureAwait(false);
+            }
+        }
+
+        private void BeginCommand(
+            Action<OracleCommand> configure,
+            out OracleCommand command,
+            out WorkerCancellationBridge cancellationBridge,
+            out CancellationTokenRegistration commandRegistration)
+        {
+            lock (_operationGate)
+            {
+                if (_disposed || _connection.State != System.Data.ConnectionState.Open)
+                {
+                    throw new InvalidOperationException("The Oracle connection is not open.");
+                }
+
+                if (_activeCancellation is not null)
+                {
+                    throw new InvalidOperationException("Another Oracle command is already active on this connection.");
+                }
+
+                command = _connection.CreateCommand();
+                WorkerCancellationBridge? createdBridge = null;
                 try
                 {
-                    await cancellationBridge.CompleteAndWaitAsync().ConfigureAwait(false);
-                    reader?.Dispose();
+                    command.CommandTimeout = OracleConnectionSettings.DefaultConnectionTimeoutSeconds;
+                    configure(command);
+                    createdBridge = new WorkerCancellationBridge();
+                    commandRegistration = createdBridge.DriverToken.Register(CancelCommand, command);
+                    cancellationBridge = createdBridge;
+                    _activeCancellation = cancellationBridge;
                 }
-                finally
+                catch
                 {
-                    lock (_operationGate)
-                    {
-                        if (ReferenceEquals(_activeCancellation, cancellationBridge))
-                        {
-                            _activeCancellation = null;
-                        }
-                    }
-
-                    commandRegistration.Dispose();
-                    cancellationBridge.Dispose();
+                    createdBridge?.Dispose();
                     command.Dispose();
+                    throw;
                 }
+            }
+        }
+
+        private async Task EndCommandAsync(
+            OracleCommand command,
+            DbDataReader? reader,
+            WorkerCancellationBridge cancellationBridge,
+            CancellationTokenRegistration commandRegistration)
+        {
+            try
+            {
+                await cancellationBridge.CompleteAndWaitAsync().ConfigureAwait(false);
+                reader?.Dispose();
+            }
+            finally
+            {
+                lock (_operationGate)
+                {
+                    if (ReferenceEquals(_activeCancellation, cancellationBridge))
+                    {
+                        _activeCancellation = null;
+                    }
+                }
+
+                commandRegistration.Dispose();
+                cancellationBridge.Dispose();
+                command.Dispose();
             }
         }
 
@@ -222,6 +333,20 @@ public sealed class OracleConnector : IOracleConnector
                 ReadNullableString(reader, 7),
                 ReadNullableString(reader, 8),
                 ReadNullableString(reader, 9));
+
+        private static OracleSessionStateRow ReadSessionStateRow(DbDataReader reader) =>
+            new(
+                ReadInt32(reader, 0),
+                ReadInt32(reader, 1),
+                ReadNullableString(reader, 2),
+                ReadNullableString(reader, 3),
+                ReadNullableString(reader, 4),
+                ReadNullableString(reader, 5),
+                ReadNullableString(reader, 6),
+                ReadNullableString(reader, 7),
+                ReadNullableString(reader, 8),
+                ReadNullableString(reader, 9),
+                ReadNullableString(reader, 10));
 
         private static int ReadInt32(DbDataReader reader, int ordinal)
         {

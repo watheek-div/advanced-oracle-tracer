@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Data;
 using OracleTracer.Connection;
 using OracleTracer.Features.Shared;
+using OracleTracer.Features.TraceControl;
 using OracleTracer.Features.TracePaths;
 using OracleTracer.Paths;
 using OracleTracer.Sessions;
@@ -35,13 +36,19 @@ public sealed class SessionsViewModel : ObservableObject
     public event EventHandler? SelectedSessionChanged;
 
     public SessionsViewModel()
-        : this(null)
+        : this(null, null)
     {
     }
 
     public SessionsViewModel(ITraceFileProbe? traceFileProbe)
+        : this(traceFileProbe, null)
+    {
+    }
+
+    public SessionsViewModel(ITraceFileProbe? traceFileProbe, TraceControlViewModel? traceControlPanel)
     {
         TracePathPanel = new SessionTracePathViewModel(traceFileProbe);
+        TraceControlPanel = traceControlPanel ?? new TraceControlViewModel();
         SessionStatusFilters = new[] { AllStatusesOption, "Active", "Inactive", "Killed", "Cached", "Sniped" };
         Sessions = new ObservableCollection<SessionRow>();
 
@@ -50,6 +57,7 @@ public sealed class SessionsViewModel : ObservableObject
     }
 
     public SessionTracePathViewModel TracePathPanel { get; }
+    public TraceControlViewModel TraceControlPanel { get; }
     public IReadOnlyList<string> SessionStatusFilters { get; }
     public ObservableCollection<SessionRow> Sessions { get; }
     public ICollectionView SessionsView => _sessionsView;

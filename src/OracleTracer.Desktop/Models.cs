@@ -5,6 +5,7 @@ using System.Text;
 using OracleTracer.Connection;
 using OracleTracer.Parsing;
 using OracleTracer.Sessions;
+using OracleTracer.Tracing;
 
 namespace OracleTracer;
 
@@ -529,13 +530,23 @@ public sealed class TraceOptions
     public const int MaxAutoStopMinutes = 60;
 
     public bool CaptureWaits { get; set; } = true;
-    public bool CaptureBindValues { get; set; } = true;
+    public bool CaptureBindValues { get; set; } = false;
+    public bool EnableTimeLimit { get; set; } = false;
     public int AutoStopMinutes { get; set; } = 5;
+
+    public TimeSpan? EffectiveTimeLimit =>
+        EnableTimeLimit && AutoStopMinutes >= MinAutoStopMinutes
+            ? TimeSpan.FromMinutes(AutoStopMinutes)
+            : null;
+
+    public TraceStartOptions ToTraceStartOptions() =>
+        new(CaptureWaits, CaptureBindValues, EffectiveTimeLimit);
 
     public TraceOptions Clone() => new TraceOptions
     {
         CaptureWaits = CaptureWaits,
         CaptureBindValues = CaptureBindValues,
+        EnableTimeLimit = EnableTimeLimit,
         AutoStopMinutes = AutoStopMinutes
     };
 }

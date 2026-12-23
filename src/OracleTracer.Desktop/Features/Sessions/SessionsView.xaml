@@ -313,9 +313,8 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Selected Session Trace Path Strip (Plain Text, Read-Only) -->
+            <!-- Selected Session Trace Path & Live Trace Control Strip (Plain Text, Read-Only) -->
             <Border Grid.Row="2"
-                    DataContext="{Binding TracePathPanel}"
                     Background="{StaticResource SurfaceSubtleBrush}"
                     BorderBrush="{StaticResource BorderSubtleBrush}"
                     BorderThickness="0,1,0,0"
@@ -327,106 +326,224 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <Grid Grid.Row="0" DataContext="{Binding TracePathPanel}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Column="0"
-                                   Text="Trace path"
-                                   FontSize="{StaticResource FontSizeMeta}"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,8,0" />
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                        <TextBox x:Name="OriginalTracePathTextBox"
-                                 Grid.Column="1"
-                                 Text="{Binding OriginalPathDisplay, Mode=OneWay}"
+                            <TextBlock Grid.Column="0"
+                                       Text="Trace path"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+
+                            <TextBox x:Name="OriginalTracePathTextBox"
+                                     Grid.Column="1"
+                                     Text="{Binding OriginalPathDisplay, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     Padding="0,1"
+                                     MinWidth="60"
+                                     FontFamily="{StaticResource MonoFontFamily}"
+                                     FontSize="{StaticResource FontSizeMeta}"
+                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     VerticalContentAlignment="Center"
+                                     TextWrapping="NoWrap"
+                                     FocusVisualStyle="{StaticResource FocusRingTightStyle}"
+                                     ToolTip="{Binding OriginalPathToolTip}"
+                                     AutomationProperties.Name="Original trace file path" />
+
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        Margin="8,0,0,0">
+                                <Button x:Name="CopyTracePathButton"
+                                        Style="{StaticResource InlineGhostButtonStyle}"
+                                        Content="Copy path"
+                                        Padding="7,2"
+                                        FontSize="{StaticResource FontSizeCaption}"
+                                        IsEnabled="{Binding CanCopyOriginalPath}"
+                                        ToolTip="{Binding CopyPathToolTip}"
+                                        AutomationProperties.Name="Copy original trace path"
+                                        Click="CopyTracePathButton_Click" />
+                                <Button x:Name="RetryTracePathButton"
+                                        Style="{StaticResource InlineGhostButtonStyle}"
+                                        Content="Retry"
+                                        Padding="7,2"
+                                        Margin="4,0,0,0"
+                                        FontSize="{StaticResource FontSizeCaption}"
+                                        IsEnabled="{Binding CanRetry}"
+                                        ToolTip="{Binding RetryToolTip}"
+                                        AutomationProperties.Name="Retry trace file resolution"
+                                        Click="RetryTracePathButton_Click" />
+                                <Button x:Name="PathMappingButton"
+                                        Style="{StaticResource InlineGhostButtonStyle}"
+                                        Content="Path mapping"
+                                        Padding="7,2"
+                                        Margin="4,0,0,0"
+                                        FontSize="{StaticResource FontSizeCaption}"
+                                        ToolTip="Configure explicit direct local access and server-to-local/UNC directory mappings."
+                                        AutomationProperties.Name="Configure trace path mapping"
+                                        Click="PathMappingButton_Click" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBox x:Name="TracePathStatusTextBox"
+                                 Grid.Row="1"
+                                 Text="{Binding StatusText, Mode=OneWay}"
                                  IsReadOnly="True"
                                  BorderThickness="0"
                                  Background="Transparent"
-                                 Padding="0,1"
-                                 MinWidth="60"
-                                 FontFamily="{StaticResource MonoFontFamily}"
-                                 FontSize="{StaticResource FontSizeMeta}"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
-                                 VerticalContentAlignment="Center"
-                                 TextWrapping="NoWrap"
+                                 Padding="0"
+                                 Margin="0,2,0,0"
+                                 MaxHeight="32"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Disabled"
+                                 FontSize="{StaticResource FontSizeCaption}"
+                                 TextWrapping="Wrap"
                                  FocusVisualStyle="{StaticResource FocusRingTightStyle}"
-                                 ToolTip="{Binding OriginalPathToolTip}"
-                                 AutomationProperties.Name="Original trace file path" />
-
-                        <StackPanel Grid.Column="2"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    Margin="8,0,0,0">
-                            <Button x:Name="CopyTracePathButton"
-                                    Style="{StaticResource InlineGhostButtonStyle}"
-                                    Content="Copy path"
-                                    Padding="7,2"
-                                    FontSize="{StaticResource FontSizeCaption}"
-                                    IsEnabled="{Binding CanCopyOriginalPath}"
-                                    ToolTip="{Binding CopyPathToolTip}"
-                                    AutomationProperties.Name="Copy original trace path"
-                                    Click="CopyTracePathButton_Click" />
-                            <Button x:Name="RetryTracePathButton"
-                                    Style="{StaticResource InlineGhostButtonStyle}"
-                                    Content="Retry"
-                                    Padding="7,2"
-                                    Margin="4,0,0,0"
-                                    FontSize="{StaticResource FontSizeCaption}"
-                                    IsEnabled="{Binding CanRetry}"
-                                    ToolTip="{Binding RetryToolTip}"
-                                    AutomationProperties.Name="Retry trace file resolution"
-                                    Click="RetryTracePathButton_Click" />
-                            <Button x:Name="PathMappingButton"
-                                    Style="{StaticResource InlineGhostButtonStyle}"
-                                    Content="Path mapping"
-                                    Padding="7,2"
-                                    Margin="4,0,0,0"
-                                    FontSize="{StaticResource FontSizeCaption}"
-                                    ToolTip="Configure explicit direct local access and server-to-local/UNC directory mappings."
-                                    AutomationProperties.Name="Configure trace path mapping"
-                                    Click="PathMappingButton_Click" />
-                        </StackPanel>
+                                 ToolTip="{Binding StatusToolTip}"
+                                 AutomationProperties.Name="Trace path resolution status">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStatusResolved}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsStatusPending}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
                     </Grid>
 
-                    <TextBox x:Name="TracePathStatusTextBox"
-                             Grid.Row="1"
-                             Text="{Binding StatusText, Mode=OneWay}"
-                             IsReadOnly="True"
-                             BorderThickness="0"
-                             Background="Transparent"
-                             Padding="0"
-                             Margin="0,2,0,0"
-                             MaxHeight="32"
-                             VerticalScrollBarVisibility="Auto"
-                             HorizontalScrollBarVisibility="Disabled"
-                             FontSize="{StaticResource FontSizeCaption}"
-                             TextWrapping="Wrap"
-                             FocusVisualStyle="{StaticResource FocusRingTightStyle}"
-                             ToolTip="{Binding StatusToolTip}"
-                             AutomationProperties.Name="Trace path resolution status">
-                        <TextBox.Style>
-                            <Style TargetType="TextBox">
-                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsStatusResolved}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsStatusPending}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsStatusError}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBox.Style>
-                    </TextBox>
+                    <!-- Plain-Text Trace Control Status & Recovery Row -->
+                    <Border Grid.Row="1"
+                            DataContext="{Binding TraceControlPanel}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="0,1,0,0"
+                            Margin="0,4,0,0"
+                            Padding="0,4,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="Trace control"
+                                           FontSize="{StaticResource FontSizeMeta}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+
+                                <TextBox x:Name="TraceControlStatusTextBox"
+                                         Grid.Column="1"
+                                         Text="{Binding StatusText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         Padding="0"
+                                         MinWidth="60"
+                                         MaxHeight="34"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         FontSize="{StaticResource FontSizeCaption}"
+                                         TextWrapping="Wrap"
+                                         FocusVisualStyle="{StaticResource FocusRingTightStyle}"
+                                         ToolTip="{Binding StatusToolTip}"
+                                         AutomationProperties.Name="Trace control status">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox">
+                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsStatusActive}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsStatusPending}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+
+                                <StackPanel Grid.Column="2"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            Margin="8,0,0,0"
+                                            Visibility="{Binding RecoveryGuidance, Converter={StaticResource NullOrEmptyToVisConverter}}">
+                                    <Button x:Name="CheckTraceStatusButton"
+                                            Style="{StaticResource InlineGhostButtonStyle}"
+                                            Content="Check status"
+                                            Padding="7,2"
+                                            FontSize="{StaticResource FontSizeCaption}"
+                                            IsEnabled="{Binding CanCheckStatus}"
+                                            ToolTip="{Binding CheckStatusToolTip}"
+                                            AutomationProperties.Name="Check session trace status"
+                                            Click="CheckTraceStatusButton_Click" />
+                                    <Button x:Name="ClearTraceWarningButton"
+                                            Style="{StaticResource InlineGhostButtonStyle}"
+                                            Content="Clear warning"
+                                            Padding="7,2"
+                                            Margin="4,0,0,0"
+                                            FontSize="{StaticResource FontSizeCaption}"
+                                            IsEnabled="{Binding CanClearWarning}"
+                                            ToolTip="{Binding ClearWarningToolTip}"
+                                            AutomationProperties.Name="Clear unconfirmed trace warning"
+                                            Click="ClearTraceWarningButton_Click" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBox x:Name="TraceControlRecoveryTextBox"
+                                     Grid.Row="1"
+                                     Text="{Binding RecoveryGuidance, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     Padding="0"
+                                     Margin="0,2,0,0"
+                                     MaxHeight="42"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     FontFamily="{StaticResource MonoFontFamily}"
+                                     FontSize="{StaticResource FontSizeCaption}"
+                                     Foreground="{StaticResource ErrorTextBrush}"
+                                     TextWrapping="Wrap"
+                                     FocusVisualStyle="{StaticResource FocusRingTightStyle}"
+                                     ToolTip="{Binding RecoveryGuidance}"
+                                     AutomationProperties.Name="Manual trace recovery guidance"
+                                     Visibility="{Binding RecoveryGuidance, Converter={StaticResource NullOrEmptyToVisConverter}}" />
+                        </Grid>
+                    </Border>
                 </Grid>
             </Border>
         </Grid>

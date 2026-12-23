@@ -11,6 +11,9 @@ public interface IOracleDatabaseConnection : IDisposable
     DatabaseIdentity Identity { get; }
     bool IsOpen { get; }
     Task<IReadOnlyList<OracleSessionInfo>> ListSessionsAsync(CancellationToken cancellationToken);
+    Task<SessionServerSnapshot> QuerySessionStateAsync(int sid, CancellationToken cancellationToken);
+    Task EnableSessionTraceAsync(int sid, int serialNumber, bool waits, bool binds, CancellationToken cancellationToken);
+    Task DisableSessionTraceAsync(int sid, int serialNumber, CancellationToken cancellationToken);
     void Close();
 }
 

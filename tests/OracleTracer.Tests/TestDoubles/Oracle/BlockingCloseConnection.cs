@@ -33,6 +33,15 @@ internal sealed class BlockingCloseConnection : IOracleDatabaseConnection
     public Task<IReadOnlyList<OracleSessionInfo>> ListSessionsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<OracleSessionInfo>>(Array.Empty<OracleSessionInfo>());
 
+    public Task<SessionServerSnapshot> QuerySessionStateAsync(int sid, CancellationToken cancellationToken) =>
+        Task.FromResult(new SessionServerSnapshot(Identity, Array.Empty<OracleSessionStateRow>()));
+
+    public Task EnableSessionTraceAsync(int sid, int serialNumber, bool waits, bool binds, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    public Task DisableSessionTraceAsync(int sid, int serialNumber, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     public void Close()
     {
         Interlocked.Increment(ref _closeCount);
