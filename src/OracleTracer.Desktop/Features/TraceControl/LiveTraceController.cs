@@ -47,6 +47,7 @@ public sealed class LiveTraceController : IDisposable
     private bool _enableConfirmed;
     private bool _allowDisable;
     private bool _stopRequested;
+    private bool _pathFailureActive;
     private bool _isCleanupRunning;
     private bool _disposed;
 
@@ -316,6 +317,7 @@ public sealed class LiveTraceController : IDisposable
             _enableConfirmed = false;
             _allowDisable = false;
             _stopRequested = false;
+            _pathFailureActive = false;
             startCts = externalCancellation.CanBeCanceled
                 ? CancellationTokenSource.CreateLinkedTokenSource(externalCancellation)
                 : new CancellationTokenSource();
@@ -456,6 +458,27 @@ public sealed class LiveTraceController : IDisposable
                 externalCancellation).ConfigureAwait(false);
 
         return await ApplyStatusCheckOutcomeAsync(instanceId, target, allowDisable, queryResult).ConfigureAwait(false);
+    }
+
+    public void ClearStalePathFailure()
+    {
+        TraceControlStateSnapshot? snapshot = null;
+        lock (_gate)
+        {
+            if (_disposed || !_pathFailureActive || _phase != TraceControlPhase.Idle)
+            {
+                return;
+            }
+
+            _pathFailureActive = false;
+            snapshot = TraceControlStateSnapshot.Idle();
+            _snapshot = snapshot;
+        }
+
+        if (snapshot is not null)
+        {
+            RaiseStateChanged(snapshot);
+        }
     }
 
     public TraceControlOperationResult ClearWarning()
@@ -833,10 +856,13 @@ public sealed class LiveTraceController : IDisposable
                 TraceControlOperationStatus status = pathResult.Status == TracePathResolutionStatus.Canceled
                     ? TraceControlOperationStatus.Canceled
                     : TraceControlOperationStatus.Rejected;
-                return FinishStartFailureBeforeEnable(
+                string pathFailureMessage = pathResult.Status == TracePathResolutionStatus.NotConfigured
+                    ? string.Empty
+                    : pathResult.Message;
+                return FinishStartPathFailureBeforeEnable(
                     instanceId,
                     status,
-                    pathResult.Message,
+                    pathFailureMessage,
                     resolvedTarget);
             }
 
@@ -2131,14 +2157,31 @@ public sealed class LiveTraceController : IDisposable
         long instanceId,
         TraceControlOperationStatus status,
         string safeMessage,
-        TraceTargetPin target)
+        TraceTargetPin target) =>
+        FinishStartFailureBeforeEnable(instanceId, status, safeMessage, target, isPathFailure: false);
+
+    private TraceControlOperationResult FinishStartPathFailureBeforeEnable(
+        long instanceId,
+        TraceControlOperationStatus status,
+        string safeMessage,
+        TraceTargetPin target) =>
+        FinishStartFailureBeforeEnable(instanceId, status, safeMessage, target, isPathFailure: true);
+
+    private TraceControlOperationResult FinishStartFailureBeforeEnable(
+        long instanceId,
+        TraceControlOperationStatus status,
+        string safeMessage,
+        TraceTargetPin target,
+        bool isPathFailure)
     {
         TraceControlStateSnapshot snapshot;
+        string message = safeMessage ?? string.Empty;
+        bool suppressStatusText = isPathFailure && string.IsNullOrWhiteSpace(message);
         lock (_gate)
         {
             if (_traceInstanceId != instanceId)
             {
-                return new TraceControlOperationResult(status, _phase, safeMessage, target);
+                return new TraceControlOperationResult(status, _phase, message, target);
             }
 
             CancelTimerLocked();
@@ -2149,19 +2192,22 @@ public sealed class LiveTraceController : IDisposable
             _enableConfirmed = false;
             _allowDisable = false;
             _stopRequested = false;
-            snapshot = new TraceControlStateSnapshot(
-                TraceControlPhase.Idle,
-                safeMessage,
-                null,
-                null,
-                null,
-                null,
-                canAttemptStop: false,
-                canCheckStatus: false,
-                canClearWarning: false,
-                isError: status == TraceControlOperationStatus.Failed || status == TraceControlOperationStatus.Rejected,
-                isPending: false,
-                autoStopDeadlineUtc: null);
+            _pathFailureActive = isPathFailure;
+            snapshot = suppressStatusText
+                ? TraceControlStateSnapshot.Idle()
+                : new TraceControlStateSnapshot(
+                    TraceControlPhase.Idle,
+                    message,
+                    null,
+                    null,
+                    null,
+                    null,
+                    canAttemptStop: false,
+                    canCheckStatus: false,
+                    canClearWarning: false,
+                    isError: status == TraceControlOperationStatus.Failed || status == TraceControlOperationStatus.Rejected,
+                    isPending: false,
+                    autoStopDeadlineUtc: null);
             _snapshot = snapshot;
         }
 
@@ -2169,7 +2215,7 @@ public sealed class LiveTraceController : IDisposable
         return new TraceControlOperationResult(
             status,
             TraceControlPhase.Idle,
-            safeMessage,
+            message,
             target,
             wasEnableInvoked: false,
             observedTraceEnabled: null);

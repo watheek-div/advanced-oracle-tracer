@@ -45,9 +45,12 @@ public sealed class SessionsViewModel : ObservableObject
     {
     }
 
-    public SessionsViewModel(ITraceFileProbe? traceFileProbe, TraceControlViewModel? traceControlPanel)
+    public SessionsViewModel(
+        ITraceFileProbe? traceFileProbe,
+        TraceControlViewModel? traceControlPanel,
+        ITracePathLocalAccessStore? tracePathLocalAccessStore = null)
     {
-        TracePathPanel = new SessionTracePathViewModel(traceFileProbe);
+        TracePathPanel = new SessionTracePathViewModel(traceFileProbe, tracePathLocalAccessStore);
         TraceControlPanel = traceControlPanel ?? new TraceControlViewModel();
         SessionStatusFilters = new[] { AllStatusesOption, "Active", "Inactive", "Killed", "Cached", "Sniped" };
         Sessions = new ObservableCollection<SessionRow>();

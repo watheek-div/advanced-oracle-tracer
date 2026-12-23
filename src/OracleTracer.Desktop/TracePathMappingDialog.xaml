@@ -21,7 +21,7 @@
                    FontSize="16"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource TextPrimaryBrush}" />
-        <TextBlock Text="Configure read-only access for dedicated Oracle 11g V$PROCESS.TRACEFILE paths. Direct local access is disabled by default, and untrusted UNC paths are never probed automatically. Settings apply to this session only."
+        <TextBlock Text="Configure read-only access for dedicated Oracle 11g V$PROCESS.TRACEFILE paths. Direct local access is disabled by default, and untrusted UNC paths are never probed automatically. Directory mappings apply to this session only; the direct local access option is saved for this Windows user and restored on restart."
                    Margin="0,5,0,14"
                    FontSize="{StaticResource FontSizeMeta}"
                    Foreground="{StaticResource TextMutedBrush}"
