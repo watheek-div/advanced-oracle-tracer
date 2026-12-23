@@ -9,20 +9,25 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Data;
 using OracleTracer.Features.Shared;
+using OracleTracer.Features.TraceControl;
 using OracleTracer.Parsing;
 using OracleTracer.Reading;
+using OracleTracer.Tracing;
 
 namespace OracleTracer.Features.TraceEvents;
 
 public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 {
+    public const int MaxLiveRowsPerUiFlush = 200;
     private const string AllEventsOption = "All events";
 
     private readonly OfflineTraceFileLoader _loader;
     private readonly SynchronizationContext? _uiContext;
+    private readonly Func<DateTimeOffset> _utcNow;
     private readonly ICollectionView _traceEventsView;
     private readonly object _gate = new();
     private readonly List<TraceEventRow> _pendingRows = new();
+    private readonly Queue<TraceEventRow> _pendingLiveRows = new();
 
     private CancellationTokenSource? _activeCancellation;
     private OfflineTraceProgress? _pendingProgress;
@@ -36,6 +41,13 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
             0));
     private long _loadVersion;
     private bool _uiFlushScheduled;
+    private long _activeLiveCaptureId;
+    private long _appliedLiveCaptureId;
+    private bool _liveCaptureCleared;
+    private bool _isDisplayingLiveCapture;
+    private bool _liveUiFlushScheduled;
+    private LiveTraceStreamSnapshot? _liveSnapshot;
+    private LiveTraceStreamSnapshot? _pendingLiveSnapshot;
     private bool _disposed;
 
     private string _eventSearchText = string.Empty;
@@ -62,16 +74,22 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
     public event EventHandler? DerivedStateChanged;
     public event EventHandler? TraceFileStateChanged;
     public event EventHandler<OfflineTraceLoadResult>? TraceFileLoadCompleted;
+    public event EventHandler<LiveTraceStreamSnapshot?>? LiveCaptureStateChanged;
+    public event EventHandler<LiveTraceStreamSnapshot>? LiveCaptureSwitched;
 
     public TraceEventsViewModel()
-        : this(null)
+        : this(null, OfflineTraceFileLoader.DefaultReadBufferSize, null)
     {
     }
 
-    public TraceEventsViewModel(ITraceFileSource? traceFileSource, int readBufferSize = OfflineTraceFileLoader.DefaultReadBufferSize)
+    public TraceEventsViewModel(
+        ITraceFileSource? traceFileSource,
+        int readBufferSize = OfflineTraceFileLoader.DefaultReadBufferSize,
+        Func<DateTimeOffset>? utcNow = null)
     {
         _loader = new OfflineTraceFileLoader(traceFileSource, readBufferSize);
         _uiContext = SynchronizationContext.Current;
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
 
         EventKindFilters = new[]
         {
@@ -116,7 +134,72 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
     public bool IsTraceFilePending =>
         IsLoadingTraceFile || (!IsTraceFileError && (_isCanceled || _isEmptyFile || _hasNoRecognizedRecords));
 
-    public bool IsEmptyErrorState => IsTraceFileError && TraceEvents.Count == 0;
+    public bool IsEmptyErrorState =>
+        (IsTraceFileError || (IsDisplayingLiveCapture && IsLiveCaptureError)) && TraceEvents.Count == 0;
+
+    public bool HasLiveCapture => _liveSnapshot is not null;
+    public bool IsDisplayingLiveCapture => _isDisplayingLiveCapture;
+    public bool IsLiveCaptureActiveOrDraining => _liveSnapshot is { IsActive: true };
+    public bool IsLiveCaptureError => _liveSnapshot is { IsError: true };
+    public bool IsLiveCapturePending =>
+        _liveSnapshot is not null &&
+        !_liveSnapshot.IsError &&
+        (_liveSnapshot.IsWaiting || _liveSnapshot.IsDraining || _liveSnapshot.IsWarning || _liveSnapshot.IsIncomplete);
+    public LiveTraceStreamSnapshot? LiveSnapshot => _liveSnapshot;
+    public long LiveBytesRead => _liveSnapshot?.BytesRead ?? 0;
+
+    public bool HasHeaderSource => HasSelectedTraceFile || IsDisplayingLiveCapture;
+    public string HeaderSourceDisplayName => IsDisplayingLiveCapture
+        ? (_liveSnapshot?.SourceFileName ?? string.Empty)
+        : SelectedTraceFileName;
+    public string HeaderSourceToolTip => IsDisplayingLiveCapture && _liveSnapshot is not null
+        ? _liveSnapshot.BuildToolTipText(_utcNow())
+        : SelectedTraceFileTooltip;
+
+    public bool CanClearTrace =>
+        !IsLoadingTraceFile && !IsLiveCaptureActiveOrDraining && (HasSelectedTraceFile || HasLiveCapture);
+
+    public string ClearTraceToolTip => IsLiveCaptureActiveOrDraining
+        ? "Stop the active live trace before clearing events."
+        : (IsLoadingTraceFile
+            ? "Cancel the active file load before clearing."
+            : (IsDisplayingLiveCapture
+                ? "Clear retained live trace events."
+                : "Clear loaded trace file and events"));
+
+    public string LiveCaptureSummaryText => _liveSnapshot is not null
+        ? _liveSnapshot.BuildSummaryText(_utcNow())
+        : string.Empty;
+
+    public string LiveCaptureStatusText
+    {
+        get
+        {
+            LiveTraceStreamSnapshot? snapshot = _liveSnapshot;
+            if (snapshot is null)
+            {
+                return string.Empty;
+            }
+
+            string text = snapshot.StatusText;
+            if (!_isDisplayingLiveCapture && HasSelectedTraceFile)
+            {
+                string offlineNote = "Grid currently shows offline file " + SelectedTraceFileName +
+                                     " until live events arrive.";
+                return string.IsNullOrEmpty(text) ? offlineNote : text + " · " + offlineNote;
+            }
+
+            return text;
+        }
+    }
+
+    public string? LiveCaptureToolTip => _liveSnapshot is not null
+        ? _liveSnapshot.BuildToolTipText(_utcNow())
+        : null;
+
+    public string LiveFooterSourceText => _liveSnapshot is not null
+        ? "Live: " + _liveSnapshot.SourceFileName + " · " + _liveSnapshot.StateLabel
+        : "No trace loaded";
 
     public string EventSearchText
     {
@@ -173,6 +256,21 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
                 return "No matching events";
             }
 
+            if (IsDisplayingLiveCapture && _liveSnapshot is not null)
+            {
+                return _liveSnapshot.Status switch
+                {
+                    LiveTraceStreamStatus.WaitingForFile => "Waiting for trace file",
+                    LiveTraceStreamStatus.WaitingForEvents => "Waiting for live trace events",
+                    LiveTraceStreamStatus.Reading => "Reading live trace data",
+                    LiveTraceStreamStatus.RetryingRead => "Unable to read live trace file",
+                    LiveTraceStreamStatus.Draining => "Draining final trace events…",
+                    LiveTraceStreamStatus.Completed => "No live trace events captured",
+                    LiveTraceStreamStatus.Incomplete => "Live trace capture incomplete",
+                    _ => "No trace loaded"
+                };
+            }
+
             if (IsLoadingTraceFile)
             {
                 return "Loading trace file…";
@@ -213,6 +311,11 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
                 return "Try adjusting or clearing your trace search and event type filter.";
             }
 
+            if (IsDisplayingLiveCapture && _liveSnapshot is not null)
+            {
+                return _liveSnapshot.Target.DisplayLabel + " — " + _liveSnapshot.StatusText;
+            }
+
             if (IsLoadingTraceFile)
             {
                 return BuildProgressText();
@@ -240,7 +343,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
                     : SelectedTraceFileName + " contains no recognized Oracle trace records.";
             }
 
-            return "Open a local .trc file offline with Open .trc (Ctrl+O) without connecting to Oracle.";
+            return "Open a local .trc file offline with Open .trc (Ctrl+O), or start a live trace on a dedicated user session.";
         }
     }
 
@@ -422,6 +525,17 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
                     0));
             }
 
+            if (_liveSnapshot is { IsActive: true })
+            {
+                return Task.FromResult(OfflineTraceLoadResult.Create(
+                    OfflineTraceLoadStatus.Unavailable,
+                    "Cannot open an offline trace file while a live trace capture is active or draining.",
+                    0,
+                    null,
+                    0,
+                    0));
+            }
+
             version = ++_loadVersion;
             previousCts = _activeCancellation;
             cts = externalCancellation.CanBeCanceled
@@ -431,6 +545,10 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
             _pendingRows.Clear();
             _pendingProgress = null;
             _uiFlushScheduled = false;
+            _pendingLiveRows.Clear();
+            _pendingLiveSnapshot = null;
+            _liveUiFlushScheduled = false;
+            _liveCaptureCleared = true;
             _isLoading = true;
             _isCanceled = false;
             _isEmptyFile = false;
@@ -446,6 +564,8 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         SafeCancel(previousCts);
 
+        _liveSnapshot = null;
+        _isDisplayingLiveCapture = false;
         _selectedTraceFilePath = filePath;
         _selectedTraceFileName = fileName;
         _selectedTraceFileSizeBytes = null;
@@ -454,6 +574,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         TraceEvents.Clear();
         SelectedEvent = null;
 
+        NotifyLiveState();
         NotifyTraceFileState();
         NotifyEventDerivedState();
 
@@ -513,12 +634,12 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || _isLoading || _liveSnapshot is { IsActive: true })
             {
                 return false;
             }
 
-            hadState = HasSelectedTraceFile || _isLoading || TraceEvents.Count > 0;
+            hadState = HasSelectedTraceFile || _liveSnapshot is not null || TraceEvents.Count > 0;
             if (!hadState)
             {
                 return false;
@@ -530,6 +651,10 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
             _pendingRows.Clear();
             _pendingProgress = null;
             _uiFlushScheduled = false;
+            _pendingLiveRows.Clear();
+            _pendingLiveSnapshot = null;
+            _liveUiFlushScheduled = false;
+            _liveCaptureCleared = true;
             _isLoading = false;
             _isCanceled = false;
             _isEmptyFile = false;
@@ -545,6 +670,8 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         SafeCancel(previousCts);
 
+        _liveSnapshot = null;
+        _isDisplayingLiveCapture = false;
         _selectedTraceFilePath = null;
         _selectedTraceFileName = string.Empty;
         _selectedTraceFileSizeBytes = null;
@@ -553,9 +680,149 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         TraceEvents.Clear();
         SelectedEvent = null;
 
+        NotifyLiveState();
         NotifyTraceFileState();
         NotifyEventDerivedState();
         return true;
+    }
+
+    public void ApplyLiveStreamState(LiveTraceStreamSnapshot snapshot)
+    {
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        SynchronizationContext? uiContext = _uiContext;
+
+        lock (_gate)
+        {
+            if (_disposed || snapshot.CaptureId < _activeLiveCaptureId)
+            {
+                return;
+            }
+
+            if (snapshot.CaptureId == _activeLiveCaptureId && _liveCaptureCleared)
+            {
+                return;
+            }
+
+            if (snapshot.CaptureId > _activeLiveCaptureId)
+            {
+                _activeLiveCaptureId = snapshot.CaptureId;
+                _liveCaptureCleared = false;
+                _pendingLiveRows.Clear();
+                _pendingLiveSnapshot = null;
+                _liveUiFlushScheduled = false;
+            }
+        }
+
+        if (uiContext is not null && SynchronizationContext.Current != uiContext)
+        {
+            uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<TraceEventsViewModel, LiveTraceStreamSnapshot>)state!;
+                    tuple.Item1.ApplyLiveStreamStateCore(tuple.Item2);
+                },
+                Tuple.Create(this, snapshot));
+            return;
+        }
+
+        ApplyLiveStreamStateCore(snapshot);
+    }
+
+    public void EnqueueLiveBatch(LiveTraceBatch batch)
+    {
+        if (batch is null || batch.Events.Count == 0)
+        {
+            return;
+        }
+
+        var rows = new TraceEventRow[batch.Events.Count];
+        for (int i = 0; i < batch.Events.Count; i++)
+        {
+            rows[i] = TraceEventRow.FromTraceEvent(batch.Events[i]);
+        }
+
+        SynchronizationContext? uiContext = _uiContext;
+        bool scheduleFlush = false;
+
+        lock (_gate)
+        {
+            if (_disposed || batch.CaptureId != _activeLiveCaptureId || _liveCaptureCleared)
+            {
+                return;
+            }
+
+            for (int i = 0; i < rows.Length; i++)
+            {
+                _pendingLiveRows.Enqueue(rows[i]);
+            }
+
+            if (_liveSnapshot is not { IsFinalized: true } ||
+                _liveSnapshot.CaptureId != batch.CaptureId ||
+                batch.Snapshot.IsFinalized)
+            {
+                _pendingLiveSnapshot = batch.Snapshot;
+            }
+
+            if (!_liveUiFlushScheduled && uiContext is not null)
+            {
+                _liveUiFlushScheduled = true;
+                scheduleFlush = true;
+            }
+        }
+
+        if (scheduleFlush)
+        {
+            uiContext!.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<TraceEventsViewModel, long>)state!;
+                    tuple.Item1.FlushPendingLiveToUi(tuple.Item2, allowRepost: true);
+                },
+                Tuple.Create(this, batch.CaptureId));
+        }
+        else if (uiContext is null)
+        {
+            FlushPendingLiveNowIfOnUi();
+        }
+    }
+
+    public void FlushPendingLiveNowIfOnUi()
+    {
+        if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+        {
+            return;
+        }
+
+        long captureId;
+        lock (_gate)
+        {
+            if (_disposed || _liveCaptureCleared || _activeLiveCaptureId == 0)
+            {
+                return;
+            }
+
+            captureId = _activeLiveCaptureId;
+        }
+
+        while (FlushPendingLiveToUiCore(captureId, allowRepost: false))
+        {
+        }
+    }
+
+    public void RefreshLiveElapsed()
+    {
+        if (_liveSnapshot is not { IsActive: true })
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(LiveCaptureSummaryText));
+        OnPropertyChanged(nameof(LiveCaptureToolTip));
+        OnPropertyChanged(nameof(HeaderSourceToolTip));
     }
 
     public void Dispose()
@@ -575,6 +842,9 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
             _pendingRows.Clear();
             _pendingProgress = null;
             _uiFlushScheduled = false;
+            _pendingLiveRows.Clear();
+            _pendingLiveSnapshot = null;
+            _liveUiFlushScheduled = false;
             _isLoading = false;
         }
 
@@ -990,6 +1260,205 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void ApplyLiveStreamStateCore(LiveTraceStreamSnapshot snapshot)
+    {
+        bool isNewOnUi;
+        lock (_gate)
+        {
+            if (_disposed || snapshot.CaptureId != _activeLiveCaptureId || _liveCaptureCleared)
+            {
+                return;
+            }
+
+            if (snapshot.CaptureId < _appliedLiveCaptureId)
+            {
+                return;
+            }
+
+            isNewOnUi = snapshot.CaptureId > _appliedLiveCaptureId;
+            if (!isNewOnUi &&
+                _liveSnapshot is { IsFinalized: true } existing &&
+                existing.CaptureId == snapshot.CaptureId &&
+                !snapshot.IsFinalized)
+            {
+                return;
+            }
+
+            _appliedLiveCaptureId = snapshot.CaptureId;
+        }
+
+        _liveSnapshot = snapshot;
+
+        if (isNewOnUi && !HasSelectedTraceFile)
+        {
+            _isDisplayingLiveCapture = true;
+            ResetFiltersCore();
+            TraceEvents.Clear();
+            SelectedEvent = null;
+            LiveCaptureSwitched?.Invoke(this, snapshot);
+            NotifyTraceFileState();
+            NotifyEventDerivedState();
+        }
+        else if (IsDisplayingLiveCapture && TraceEvents.Count == 0)
+        {
+            NotifyEventDerivedState();
+        }
+
+        NotifyLiveState();
+    }
+
+    private void FlushPendingLiveToUi(long captureId, bool allowRepost)
+    {
+        FlushPendingLiveToUiCore(captureId, allowRepost);
+    }
+
+    private bool FlushPendingLiveToUiCore(long captureId, bool allowRepost)
+    {
+        List<TraceEventRow>? batch = null;
+        LiveTraceStreamSnapshot? snapshotUpdate = null;
+        bool hasMore = false;
+
+        lock (_gate)
+        {
+            if (_disposed || captureId != _activeLiveCaptureId || _liveCaptureCleared)
+            {
+                _liveUiFlushScheduled = false;
+                return false;
+            }
+
+            if (_pendingLiveRows.Count > 0)
+            {
+                int take = Math.Min(MaxLiveRowsPerUiFlush, _pendingLiveRows.Count);
+                batch = new List<TraceEventRow>(take);
+                for (int i = 0; i < take; i++)
+                {
+                    batch.Add(_pendingLiveRows.Dequeue());
+                }
+            }
+
+            if (_pendingLiveSnapshot is not null && _pendingLiveSnapshot.CaptureId == captureId)
+            {
+                snapshotUpdate = _pendingLiveSnapshot;
+                _pendingLiveSnapshot = null;
+            }
+
+            hasMore = _pendingLiveRows.Count > 0;
+            _liveUiFlushScheduled = allowRepost && hasMore;
+        }
+
+        if (snapshotUpdate is not null)
+        {
+            if (!(_liveSnapshot is { IsFinalized: true } existing &&
+                  existing.CaptureId == snapshotUpdate.CaptureId &&
+                  !snapshotUpdate.IsFinalized))
+            {
+                _liveSnapshot = snapshotUpdate;
+            }
+        }
+
+        if (batch is not null && batch.Count > 0)
+        {
+            bool captureAdvancedOnUi;
+            lock (_gate)
+            {
+                captureAdvancedOnUi = captureId > _appliedLiveCaptureId;
+                if (captureAdvancedOnUi)
+                {
+                    _appliedLiveCaptureId = captureId;
+                }
+            }
+
+            if (!_isDisplayingLiveCapture || (captureAdvancedOnUi && !HasSelectedTraceFile))
+            {
+                ClearOfflineFieldsCore();
+                _isDisplayingLiveCapture = true;
+                ResetFiltersCore();
+                TraceEvents.Clear();
+                SelectedEvent = null;
+                if (_liveSnapshot is not null)
+                {
+                    LiveCaptureSwitched?.Invoke(this, _liveSnapshot);
+                }
+
+                NotifyTraceFileState();
+            }
+
+            // Append without calling Refresh() so selected row, details, filters, and scroll position stay intact.
+            for (int i = 0; i < batch.Count; i++)
+            {
+                TraceEvents.Add(batch[i]);
+            }
+
+            NotifyEventDerivedState();
+        }
+
+        if (batch is not null || snapshotUpdate is not null)
+        {
+            NotifyLiveState();
+        }
+
+        if (allowRepost && hasMore && _uiContext is not null)
+        {
+            _uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<TraceEventsViewModel, long>)state!;
+                    tuple.Item1.FlushPendingLiveToUi(tuple.Item2, allowRepost: true);
+                },
+                Tuple.Create(this, captureId));
+        }
+
+        return hasMore;
+    }
+
+    private void ClearOfflineFieldsCore()
+    {
+        lock (_gate)
+        {
+            _loadVersion++;
+            _pendingRows.Clear();
+            _pendingProgress = null;
+            _uiFlushScheduled = false;
+            _isLoading = false;
+            _isCanceled = false;
+            _isEmptyFile = false;
+            _hasNoRecognizedRecords = false;
+            _containsNullBytes = false;
+            _hasCompletedLoad = false;
+            _loadErrorMessage = string.Empty;
+            _bytesRead = 0;
+            _totalBytes = null;
+            _parsedEventCount = 0;
+            _truncatedEventCount = 0;
+        }
+
+        _selectedTraceFilePath = null;
+        _selectedTraceFileName = string.Empty;
+        _selectedTraceFileSizeBytes = null;
+    }
+
+    private void NotifyLiveState()
+    {
+        OnPropertyChanged(nameof(HasLiveCapture));
+        OnPropertyChanged(nameof(IsDisplayingLiveCapture));
+        OnPropertyChanged(nameof(IsLiveCaptureActiveOrDraining));
+        OnPropertyChanged(nameof(IsLiveCaptureError));
+        OnPropertyChanged(nameof(IsLiveCapturePending));
+        OnPropertyChanged(nameof(IsEmptyErrorState));
+        OnPropertyChanged(nameof(LiveSnapshot));
+        OnPropertyChanged(nameof(LiveBytesRead));
+        OnPropertyChanged(nameof(LiveCaptureSummaryText));
+        OnPropertyChanged(nameof(LiveCaptureStatusText));
+        OnPropertyChanged(nameof(LiveCaptureToolTip));
+        OnPropertyChanged(nameof(LiveFooterSourceText));
+        OnPropertyChanged(nameof(HasHeaderSource));
+        OnPropertyChanged(nameof(HeaderSourceDisplayName));
+        OnPropertyChanged(nameof(HeaderSourceToolTip));
+        OnPropertyChanged(nameof(CanClearTrace));
+        OnPropertyChanged(nameof(ClearTraceToolTip));
+        LiveCaptureStateChanged?.Invoke(this, _liveSnapshot);
+    }
+
     private void NotifyEventDerivedState()
     {
         OnPropertyChanged(nameof(VisibleEventCount));
@@ -1004,6 +1473,11 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
     private void NotifyTraceFileState()
     {
         OnPropertyChanged(nameof(HasSelectedTraceFile));
+        OnPropertyChanged(nameof(HasHeaderSource));
+        OnPropertyChanged(nameof(HeaderSourceDisplayName));
+        OnPropertyChanged(nameof(HeaderSourceToolTip));
+        OnPropertyChanged(nameof(CanClearTrace));
+        OnPropertyChanged(nameof(ClearTraceToolTip));
         OnPropertyChanged(nameof(SelectedTraceFilePath));
         OnPropertyChanged(nameof(SelectedTraceFileName));
         OnPropertyChanged(nameof(SelectedTraceFileSizeBytes));
@@ -1015,6 +1489,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsEmptyErrorState));
         OnPropertyChanged(nameof(TraceFileStatusText));
         OnPropertyChanged(nameof(TraceFileStatusToolTip));
+        OnPropertyChanged(nameof(LiveCaptureStatusText));
         OnPropertyChanged(nameof(FooterStatusLabel));
         TraceFileStateChanged?.Invoke(this, EventArgs.Empty);
     }

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using OracleTracer.Features.Shared;
+using OracleTracer.Tracing;
 
 namespace OracleTracer.Features.EventDetails;
 
@@ -13,6 +14,7 @@ public sealed class EventDetailsViewModel : ObservableObject
     private string _selectedTraceFileName = string.Empty;
     private long? _selectedTraceFileSizeBytes;
     private string _traceFileStatusText = string.Empty;
+    private LiveTraceStreamSnapshot? _liveSnapshot;
 
     public event EventHandler? RawTraceTextChanged;
 
@@ -126,6 +128,14 @@ public sealed class EventDetailsViewModel : ObservableObject
     {
         get
         {
+            if (!HasSelectedTraceFile && _liveSnapshot is not null)
+            {
+                return "Live capture: " + _liveSnapshot.SourceFileName +
+                       " (" + _liveSnapshot.Target.DisplayLabel + ")" + Environment.NewLine +
+                       _liveSnapshot.StatusText + Environment.NewLine +
+                       "Select a trace event to inspect its raw record.";
+            }
+
             if (!HasSelectedTraceFile)
             {
                 return "No raw trace loaded.";
@@ -147,9 +157,17 @@ public sealed class EventDetailsViewModel : ObservableObject
     {
         get
         {
+            if (!HasSelectedTraceFile && _liveSnapshot is not null)
+            {
+                return "Live capture (" + _liveSnapshot.StateLabel + "): " +
+                       _liveSnapshot.SourceFileName + " · " +
+                       _liveSnapshot.Target.DisplayLabel + " — " +
+                       _liveSnapshot.StatusText;
+            }
+
             if (!HasSelectedTraceFile)
             {
-                return "Open a local .trc file offline with Open .trc (Ctrl+O), then select an event to inspect SQL, bind variables, waits, errors, metrics, and raw trace text.";
+                return "Open a local .trc file offline with Open .trc (Ctrl+O), or start a live session trace, then select an event to inspect SQL, bind variables, waits, errors, metrics, and raw trace text.";
             }
 
             string sizeText = _selectedTraceFileSizeBytes.HasValue
@@ -229,8 +247,16 @@ public sealed class EventDetailsViewModel : ObservableObject
         OnPropertyChanged(nameof(RawTraceEmptyMessage));
     }
 
+    public void UpdateLiveCaptureState(LiveTraceStreamSnapshot? snapshot)
+    {
+        _liveSnapshot = snapshot;
+        OnPropertyChanged(nameof(DetailsOfflineNote));
+        OnPropertyChanged(nameof(RawTraceEmptyMessage));
+    }
+
     public void ResetForTraceFileSelection(string selectedTraceFileName, long? selectedTraceFileSizeBytes)
     {
+        _liveSnapshot = null;
         RawTraceText = string.Empty;
         SelectedEvent = null;
         DetailsTabIndex = 0;
@@ -239,8 +265,18 @@ public sealed class EventDetailsViewModel : ObservableObject
 
     public void ResetForTraceFileCleared()
     {
+        _liveSnapshot = null;
         RawTraceText = string.Empty;
         SelectedEvent = null;
+        UpdateTraceFileState(string.Empty, null, string.Empty);
+    }
+
+    public void ResetForLiveCaptureSwitch(LiveTraceStreamSnapshot snapshot)
+    {
+        _liveSnapshot = snapshot;
+        RawTraceText = string.Empty;
+        SelectedEvent = null;
+        DetailsTabIndex = 0;
         UpdateTraceFileState(string.Empty, null, string.Empty);
     }
 }

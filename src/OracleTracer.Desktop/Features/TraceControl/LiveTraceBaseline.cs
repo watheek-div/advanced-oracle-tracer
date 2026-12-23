@@ -18,7 +18,7 @@ public sealed class LiveTraceBaseline : IDisposable
 
     /// <summary>
     /// Retained incremental reader positioned at the pre-enable baseline offset
-    /// (or WaitingForFile at offset 0 when absent) for future live-display (#13) consumption.
+    /// (or WaitingForFile at offset 0 when absent) consumed by live event streaming (#13).
     /// </summary>
     public IncrementalTraceReader Reader { get; }
 

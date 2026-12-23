@@ -167,7 +167,7 @@
                                 Style="{StaticResource ToolbarButtonStyle}"
                                 IsEnabled="{Binding CanOpenTraceFile}"
                                 Margin="0,0,7,0"
-                                ToolTip="Open .trc — open and parse a local trace file offline (Ctrl+O)."
+                                ToolTip="{Binding OpenTraceFileToolTip}"
                                 AutomationProperties.Name="Open .trc file"
                                 AutomationProperties.HelpText="Open and parse a local .trc or .txt trace file offline without connecting."
                                 Click="OpenTraceFileButton_Click">
@@ -230,7 +230,7 @@
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
-                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing and live session trace control are available; live event display and export are pending." />
+                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing, live session trace control, and live SQL event capture are available; export is pending." />
                 <TextBlock Text="·"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"
