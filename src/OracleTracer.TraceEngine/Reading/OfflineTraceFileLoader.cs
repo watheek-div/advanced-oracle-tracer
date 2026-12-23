@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using OracleTracer.Parsing;
+using OracleTracer.Paths;
+using OracleTracer.Tracing;
 
 namespace OracleTracer.Reading;
 
@@ -52,7 +55,8 @@ public sealed class OfflineTraceLoadResult
         long? totalBytes,
         int eventCount,
         int truncatedEventCount,
-        bool containsNullBytes)
+        bool containsNullBytes,
+        TraceExportSourceMetadata? exportMetadata = null)
     {
         Status = status;
         Message = message;
@@ -61,6 +65,7 @@ public sealed class OfflineTraceLoadResult
         EventCount = eventCount;
         TruncatedEventCount = truncatedEventCount;
         ContainsNullBytes = containsNullBytes;
+        ExportMetadata = exportMetadata;
     }
 
     public OfflineTraceLoadStatus Status { get; }
@@ -76,6 +81,8 @@ public sealed class OfflineTraceLoadResult
     public int TruncatedEventCount { get; }
 
     public bool ContainsNullBytes { get; }
+
+    public TraceExportSourceMetadata? ExportMetadata { get; }
 
     public bool IsEmptyFile =>
         Status == OfflineTraceLoadStatus.Completed && BytesRead == 0 && EventCount == 0;
@@ -93,7 +100,8 @@ public sealed class OfflineTraceLoadResult
         long? totalBytes,
         int eventCount,
         int truncatedEventCount,
-        bool containsNullBytes = false) =>
+        bool containsNullBytes = false,
+        TraceExportSourceMetadata? exportMetadata = null) =>
         new(
             status,
             message,
@@ -101,13 +109,16 @@ public sealed class OfflineTraceLoadResult
             totalBytes,
             eventCount,
             truncatedEventCount,
-            containsNullBytes);
+            containsNullBytes,
+            exportMetadata);
 }
 
 public sealed class OfflineTraceFileLoader
 {
     public const int DefaultReadBufferSize = 32 * 1024;
     public const int MaxAllowedReadBufferSize = 1024 * 1024;
+    private const int PrefixFingerprintMaxBytes = 256;
+    private const int TailAnchorBytes = 64;
 
     private static readonly Encoding Utf8NoBom =
         new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
@@ -241,6 +252,7 @@ public sealed class OfflineTraceFileLoader
         CancellationToken cancellationToken)
     {
         ITraceFileHandle? handle = null;
+        StreamingSha256? rangeHasher = null;
         long bytesRead = 0;
         long? totalBytes = null;
         int eventCount = 0;
@@ -283,6 +295,12 @@ public sealed class OfflineTraceFileLoader
             }
 
             totalBytes = TryReadLength(handle);
+            TraceFileIdentity? boundIdentity = TryReadIdentitySafely(handle);
+            rangeHasher = new StreamingSha256();
+            byte[] prefixBuffer = new byte[PrefixFingerprintMaxBytes];
+            int prefixLength = 0;
+            byte[] tailBuffer = new byte[TailAnchorBytes];
+            int tailCount = 0;
 
             var parser = new TraceParser(includeUnknownEvents: false, retainEvents: false);
             Decoder decoder = Utf8NoBom.GetDecoder();
@@ -328,6 +346,16 @@ public sealed class OfflineTraceFileLoader
                 {
                     containsNullBytes = true;
                 }
+
+                rangeHasher.Append(buffer, 0, read);
+                if (prefixLength < PrefixFingerprintMaxBytes)
+                {
+                    int copyPrefix = Math.Min(PrefixFingerprintMaxBytes - prefixLength, read);
+                    Buffer.BlockCopy(buffer, 0, prefixBuffer, prefixLength, copyPrefix);
+                    prefixLength += copyPrefix;
+                }
+
+                UpdateTailBuffer(tailBuffer, ref tailCount, buffer, read);
 
                 bytesRead += read;
                 if (totalBytes.HasValue && bytesRead > totalBytes.Value)
@@ -478,6 +506,16 @@ public sealed class OfflineTraceFileLoader
                     containsNullBytes);
             }
 
+            TraceExportSourceMetadata exportMetadata = BuildOfflineExportMetadata(
+                filePath,
+                bytesRead,
+                boundIdentity,
+                prefixBuffer,
+                prefixLength,
+                tailBuffer,
+                tailCount,
+                rangeHasher.CompleteAndGetHash());
+
             if (bytesRead == 0 && eventCount == 0)
             {
                 return OfflineTraceLoadResult.Create(
@@ -487,7 +525,8 @@ public sealed class OfflineTraceFileLoader
                     totalBytes ?? 0,
                     0,
                     0,
-                    containsNullBytes);
+                    containsNullBytes,
+                    exportMetadata);
             }
 
             if (eventCount == 0)
@@ -502,7 +541,8 @@ public sealed class OfflineTraceFileLoader
                     totalBytes,
                     0,
                     0,
-                    containsNullBytes);
+                    containsNullBytes,
+                    exportMetadata);
             }
 
             string completedMessage = truncatedEventCount > 0
@@ -515,7 +555,8 @@ public sealed class OfflineTraceFileLoader
                 totalBytes,
                 eventCount,
                 truncatedEventCount,
-                containsNullBytes);
+                containsNullBytes,
+                exportMetadata);
         }
         catch (OperationCanceledException)
         {
@@ -590,6 +631,7 @@ public sealed class OfflineTraceFileLoader
         }
         finally
         {
+            rangeHasher?.Dispose();
             DisposeSafely(handle);
         }
     }
@@ -795,6 +837,109 @@ public sealed class OfflineTraceFileLoader
                     truncatedEventCount,
                     containsNullBytes)
         };
+    }
+
+    private static TraceFileIdentity? TryReadIdentitySafely(ITraceFileHandle handle)
+    {
+        try
+        {
+            return handle.Identity;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static void UpdateTailBuffer(byte[] tailBuffer, ref int tailCount, byte[] buffer, int read)
+    {
+        if (read <= 0)
+        {
+            return;
+        }
+
+        if (read >= tailBuffer.Length)
+        {
+            Buffer.BlockCopy(buffer, read - tailBuffer.Length, tailBuffer, 0, tailBuffer.Length);
+            tailCount = tailBuffer.Length;
+            return;
+        }
+
+        int keep = Math.Min(tailCount, tailBuffer.Length - read);
+        if (keep > 0)
+        {
+            Buffer.BlockCopy(tailBuffer, tailCount - keep, tailBuffer, 0, keep);
+        }
+
+        Buffer.BlockCopy(buffer, 0, tailBuffer, keep, read);
+        tailCount = keep + read;
+    }
+
+    private static TraceExportSourceMetadata BuildOfflineExportMetadata(
+        string filePath,
+        long bytesRead,
+        TraceFileIdentity? boundIdentity,
+        byte[] prefixBuffer,
+        int prefixLength,
+        byte[] tailBuffer,
+        int tailCount,
+        byte[] rangeHash)
+    {
+        string resolvedPath = TracePathValidator.TryParseWindowsFilePath(filePath, out NormalizedTracePath? parsed, out _)
+            ? parsed!.CanonicalPath
+            : filePath.Trim();
+        string displayName = Path.GetFileName(resolvedPath);
+        if (string.IsNullOrEmpty(displayName))
+        {
+            displayName = resolvedPath;
+        }
+
+        byte[]? prefixHash = prefixLength > 0 ? ComputeSha256(prefixBuffer, 0, prefixLength) : null;
+        long anchorOffset = 0;
+        int anchorLength = 0;
+        byte[]? anchorHash = null;
+        if (bytesRead > PrefixFingerprintMaxBytes && tailCount == TailAnchorBytes)
+        {
+            anchorOffset = bytesRead - TailAnchorBytes;
+            anchorLength = TailAnchorBytes;
+            anchorHash = ComputeSha256(tailBuffer, 0, TailAnchorBytes);
+        }
+
+        TraceExportFileIdentity? exportIdentity = boundIdentity.HasValue
+            ? new TraceExportFileIdentity(
+                boundIdentity.Value.VolumeSerialNumber,
+                boundIdentity.Value.FileId,
+                boundIdentity.Value.CreationTimeUtcTicks)
+            : (TraceExportFileIdentity?)null;
+
+        return new TraceExportSourceMetadata(
+            TraceExportSourceKind.OfflineFile,
+            displayName,
+            resolvedPath,
+            resolvedPath,
+            startOffset: 0,
+            endOffset: bytesRead,
+            fileWasAbsent: false,
+            wasNeverCreated: false,
+            hasBoundFile: true,
+            boundIdentity: exportIdentity,
+            prefixLength: prefixLength,
+            prefixHash: prefixHash,
+            anchorOffset: anchorOffset,
+            anchorLength: anchorLength,
+            anchorHash: anchorHash,
+            rangeHash: rangeHash,
+            isFinalized: true,
+            isComplete: true,
+            hasDiscontinuity: false,
+            incompleteReason: null,
+            bindsMayBePresent: true);
+    }
+
+    private static byte[] ComputeSha256(byte[] buffer, int offset, int count)
+    {
+        using var sha256 = SHA256.Create();
+        return sha256.ComputeHash(buffer, offset, count);
     }
 
     private static void DisposeSafely(ITraceFileHandle? handle)

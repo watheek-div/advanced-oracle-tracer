@@ -1044,8 +1044,15 @@ internal sealed class LiveTraceEventStream
         bool isError,
         bool isWarning,
         bool isFinalized,
-        string statusText) =>
-        new(
+        string statusText)
+    {
+        TraceExportSourceMetadata? exportMetadata = isFinalized
+            ? _baseline.CaptureExportMetadata(
+                isComplete: status == LiveTraceStreamStatus.Completed,
+                incompleteReason: status == LiveTraceStreamStatus.Completed ? null : statusText)
+            : null;
+
+        return new LiveTraceStreamSnapshot(
             _captureId,
             status,
             _baseline.Info.Target,
@@ -1059,7 +1066,9 @@ internal sealed class LiveTraceEventStream
             isError,
             isWarning,
             isFinalized,
-            statusText);
+            statusText,
+            exportMetadata);
+    }
 
     private void RaiseStateChangedSafely(LiveTraceStreamSnapshot snapshot)
     {

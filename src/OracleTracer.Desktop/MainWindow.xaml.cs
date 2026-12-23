@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
         _viewModel.CancelSessionRefresh();
         _viewModel.CancelTracePathResolution();
         _viewModel.CancelTraceFileLoad();
+        _viewModel.CancelExport();
         base.OnClosing(e);
     }
 
@@ -203,6 +205,17 @@ public partial class MainWindow : Window
 
     private void OpenTraceFileRequested_Handler(object? sender, EventArgs e) =>
         OpenTraceFileDialog();
+
+    private async void ExportRequested_Handler(object? sender, TraceExportKind kind) =>
+        await ExportInteractiveAsync(kind);
+
+    private void CancelExportRequested_Handler(object? sender, EventArgs e)
+    {
+        if (_viewModel.CancelExport())
+        {
+            ShowNotice("Canceling export…");
+        }
+    }
 
     private async void ConnectRequested_Handler(object? sender, EventArgs e)
     {
@@ -619,6 +632,173 @@ public partial class MainWindow : Window
         {
             ShowNotice(result.Message);
         }
+    }
+
+    private async Task ExportInteractiveAsync(TraceExportKind kind)
+    {
+        if (!_viewModel.CanExport)
+        {
+            ShowNotice(_viewModel.Toolbar.ExportToolTip);
+            return;
+        }
+
+        if (kind == TraceExportKind.RawTrace && !_viewModel.CanExportTraceFile)
+        {
+            ShowNotice(_viewModel.Toolbar.ExportTraceFileToolTip);
+            return;
+        }
+
+        string warningMessage = BuildSensitiveDataWarningMessage(
+            kind,
+            _viewModel.TraceEventsPanel.ActiveExportSourceMetadata,
+            _viewModel.TraceEventsPanel.IsExportSourceIncomplete);
+        MessageBoxResult consent = MessageBox.Show(
+            this,
+            warningMessage,
+            "Sensitive data warning",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning,
+            MessageBoxResult.Cancel);
+        if (consent != MessageBoxResult.OK)
+        {
+            ShowNotice("Export canceled.");
+            return;
+        }
+
+        string baseName = BuildSafeExportBaseName(_viewModel.TraceEventsPanel.HeaderSourceDisplayName);
+        var dialog = new SaveFileDialog
+        {
+            AddExtension = true,
+            OverwritePrompt = false,
+            ValidateNames = true,
+            CheckPathExists = true
+        };
+
+        switch (kind)
+        {
+            case TraceExportKind.RawTrace:
+                dialog.Title = "Export trace file (.trc)";
+                dialog.Filter = "Trace files (*.trc)|*.trc|All files (*.*)|*.*";
+                dialog.DefaultExt = ".trc";
+                dialog.FileName = baseName + ".trc";
+                break;
+            case TraceExportKind.CsvEvents:
+                dialog.Title = "Export visible events (.csv)";
+                dialog.Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*";
+                dialog.DefaultExt = ".csv";
+                dialog.FileName = baseName + "-events.csv";
+                break;
+            case TraceExportKind.SqlStatements:
+                dialog.Title = "Export SQL statements (.sql)";
+                dialog.Filter = "SQL files (*.sql)|*.sql|All files (*.*)|*.*";
+                dialog.DefaultExt = ".sql";
+                dialog.FileName = baseName + "-sql.sql";
+                break;
+            default:
+                return;
+        }
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        TraceExportResult result;
+        try
+        {
+            result = await _viewModel.ExportAsync(kind, dialog.FileName, allowOverwrite: false);
+            if (result.Status == TraceExportStatus.OverwriteConfirmationRequired)
+            {
+                MessageBoxResult replace = MessageBox.Show(
+                    this,
+                    "The destination file already exists. Replace it?",
+                    "Confirm replacement",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.No);
+                if (replace != MessageBoxResult.Yes)
+                {
+                    ShowNotice("Export canceled. Existing destination file was left unchanged.");
+                    return;
+                }
+
+                result = await _viewModel.ExportAsync(kind, dialog.FileName, allowOverwrite: true);
+            }
+        }
+        catch (Exception)
+        {
+            ShowNotice("Export failed due to an unexpected error. Any existing destination file was left unchanged.");
+            return;
+        }
+
+        ShowNotice(result.Message);
+    }
+
+    private static string BuildSensitiveDataWarningMessage(
+        TraceExportKind kind,
+        TraceExportSourceMetadata? metadata,
+        bool isIncomplete)
+    {
+        string bindNote = metadata is { BindsMayBePresent: true }
+            ? " Bind values may be included."
+            : string.Empty;
+        string incompleteNote = isIncomplete
+            ? "\n\nNote: This live capture ended incomplete. Only retained filtered events will be exported."
+            : string.Empty;
+
+        return kind switch
+        {
+            TraceExportKind.RawTrace =>
+                "Exported .trc files are saved as unencrypted plain text and may contain sensitive SQL literals, usernames, host names, or error details." +
+                bindNote +
+                "\n\nContinue to choose a destination file?",
+            TraceExportKind.CsvEvents =>
+                "Exported CSV files contain only currently filtered events in original source order, saved as unencrypted plain text. They may contain sensitive SQL text, wait/error details, and raw trace records." +
+                bindNote +
+                incompleteNote +
+                "\n\nContinue to choose a destination file?",
+            TraceExportKind.SqlStatements =>
+                "Exported SQL files contain only original SQL statements from currently filtered events in original source order (without substituting bind values), saved as unencrypted plain text. They may still contain sensitive literals, comments, or identifiers." +
+                incompleteNote +
+                "\n\nContinue to choose a destination file?",
+            _ => "Exported files are saved as unencrypted plain text and may contain sensitive data.\n\nContinue?"
+        };
+    }
+
+    private static string BuildSafeExportBaseName(string? sourceName)
+    {
+        if (string.IsNullOrWhiteSpace(sourceName))
+        {
+            return "oracle-trace";
+        }
+
+        string stem;
+        try
+        {
+            stem = Path.GetFileNameWithoutExtension(sourceName!.Trim());
+        }
+        catch (ArgumentException)
+        {
+            stem = string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            return "oracle-trace";
+        }
+
+        char[] invalid = Path.GetInvalidFileNameChars();
+        char[] chars = stem.ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+        {
+            if (Array.IndexOf(invalid, chars[i]) >= 0)
+            {
+                chars[i] = '_';
+            }
+        }
+
+        string sanitized = new string(chars).Trim().TrimEnd('.');
+        return sanitized.Length == 0 ? "oracle-trace" : sanitized;
     }
 
     private void ShowNotice(string message)

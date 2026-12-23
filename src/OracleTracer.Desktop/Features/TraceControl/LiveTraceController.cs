@@ -868,7 +868,7 @@ public sealed class LiveTraceController : IDisposable
                 pathResult.UsedDirectAccess,
                 DateTimeOffset.UtcNow,
                 reader.BoundIdentity?.ToString());
-            createdBaseline = new LiveTraceBaseline(baselineInfo, reader);
+            createdBaseline = new LiveTraceBaseline(baselineInfo, reader, options.Binds);
 
             if (IsStartCanceledOrStopped(instanceId, startCts))
             {

@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using OracleTracer.Paths;
+using OracleTracer.Tracing;
 
 namespace OracleTracer.Reading;
 
@@ -34,6 +35,11 @@ public sealed class IncrementalTraceReader : IDisposable
     private int _anchorLength;
     private byte[]? _anchorHash;
     private bool _checkLeadingUtf8Bom;
+    private StreamingSha256? _intervalHasher;
+    private byte[]? _finalIntervalHash;
+    private bool _wasNeverCreated;
+    private bool _hasDiscontinuity;
+    private string? _discontinuityReason;
     private PendingOperation? _inFlight;
 
     public IncrementalTraceReader(
@@ -152,6 +158,67 @@ public sealed class IncrementalTraceReader : IDisposable
         lock (_gate)
         {
             return _inFlight?.Completion ?? Task.CompletedTask;
+        }
+    }
+
+    public TraceExportSourceMetadata CaptureExportMetadata(
+        string? originalPath,
+        bool fileWasAbsentAtBaseline,
+        bool isComplete,
+        string? incompleteReason = null,
+        bool bindsMayBePresent = false)
+    {
+        lock (_gate)
+        {
+            bool finalized = _state == TraceReaderState.Finalized;
+            bool discontinuity = _hasDiscontinuity ||
+                                 _state == TraceReaderState.Truncated ||
+                                 _state == TraceReaderState.Replaced ||
+                                 _state == TraceReaderState.Missing;
+            bool effectiveComplete = finalized && isComplete && !discontinuity;
+            string? reason = _discontinuityReason ?? incompleteReason;
+            if (!finalized && string.IsNullOrEmpty(reason))
+            {
+                reason = "Live trace capture was not cleanly finalized.";
+            }
+
+            TraceExportFileIdentity? exportIdentity = _boundIdentity.HasValue
+                ? new TraceExportFileIdentity(
+                    _boundIdentity.Value.VolumeSerialNumber,
+                    _boundIdentity.Value.FileId,
+                    _boundIdentity.Value.CreationTimeUtcTicks)
+                : (TraceExportFileIdentity?)null;
+
+            string displayName = Path.GetFileName(_canonicalPath);
+            if (string.IsNullOrEmpty(displayName))
+            {
+                displayName = _canonicalPath;
+            }
+
+            byte[]? rangeHash = finalized ? _finalIntervalHash : null;
+
+            return new TraceExportSourceMetadata(
+                TraceExportSourceKind.LiveCapture,
+                displayName,
+                _canonicalPath,
+                originalPath,
+                startOffset: _initialOffset,
+                endOffset: _offset,
+                fileWasAbsent: fileWasAbsentAtBaseline,
+                wasNeverCreated: _wasNeverCreated,
+                hasBoundFile: _hasBoundFile,
+                boundIdentity: exportIdentity,
+                prefixLength: _prefixLength,
+                prefixHash: _prefixHash,
+                anchorOffset: _anchorOffset,
+                anchorLength: _anchorLength,
+                anchorHash: _anchorHash,
+                rangeHash: rangeHash,
+                isFinalized: finalized,
+                isComplete: effectiveComplete,
+                hasDiscontinuity: discontinuity,
+                incompleteReason: reason,
+                bindsMayBePresent: bindsMayBePresent);
         }
     }
 
@@ -290,6 +357,7 @@ public sealed class IncrementalTraceReader : IDisposable
     public void Dispose()
     {
         PendingOperation? active;
+        StreamingSha256? hasher;
         lock (_gate)
         {
             if (_state == TraceReaderState.Disposed)
@@ -299,8 +367,11 @@ public sealed class IncrementalTraceReader : IDisposable
 
             _state = TraceReaderState.Disposed;
             active = _inFlight;
+            hasher = _intervalHasher;
+            _intervalHasher = null;
         }
 
+        hasher?.Dispose();
         active?.TryAbandon(out _);
     }
 
@@ -480,6 +551,12 @@ public sealed class IncrementalTraceReader : IDisposable
                     totalBytes);
             }
 
+            _wasNeverCreated = fileNeverCreated && !_hasBoundFile && _initialOffset == 0 && _offset == 0;
+            _finalIntervalHash = _intervalHasher is not null
+                ? _intervalHasher.CompleteAndGetHash()
+                : StreamingSha256.GetEmptyHash();
+            _intervalHasher?.Dispose();
+            _intervalHasher = null;
             _state = TraceReaderState.Finalized;
         }
 
@@ -1160,6 +1237,12 @@ public sealed class IncrementalTraceReader : IDisposable
         _anchorLength = 0;
         _anchorHash = null;
         _checkLeadingUtf8Bom = _stripLeadingBomEnabled;
+        _intervalHasher?.Dispose();
+        _intervalHasher = new StreamingSha256();
+        _finalIntervalHash = null;
+        _wasNeverCreated = false;
+        _hasDiscontinuity = false;
+        _discontinuityReason = null;
         return TraceReadResult.WaitingForFile(0, 0);
     }
 
@@ -1188,6 +1271,12 @@ public sealed class IncrementalTraceReader : IDisposable
         _anchorLength = anchorLength;
         _anchorHash = anchorHash;
         _checkLeadingUtf8Bom = _stripLeadingBomEnabled && baselineLength == 0;
+        _intervalHasher?.Dispose();
+        _intervalHasher = new StreamingSha256();
+        _finalIntervalHash = null;
+        _wasNeverCreated = false;
+        _hasDiscontinuity = false;
+        _discontinuityReason = null;
         return TraceReadResult.BaselineRecorded(baselineLength);
     }
 
@@ -1228,6 +1317,8 @@ public sealed class IncrementalTraceReader : IDisposable
         _hasBoundFile = true;
         _boundIdentity = currentIdentity;
         _state = TraceReaderState.Active;
+        _intervalHasher ??= new StreamingSha256();
+        _intervalHasher.Append(rawData, 0, bytesRead);
 
         if (_options.VerifyFingerprints)
         {
@@ -1260,6 +1351,14 @@ public sealed class IncrementalTraceReader : IDisposable
         }
 
         _state = nextState;
+        if (nextState == TraceReaderState.Truncated ||
+            nextState == TraceReaderState.Replaced ||
+            nextState == TraceReaderState.Missing)
+        {
+            _hasDiscontinuity = true;
+            _discontinuityReason = message;
+        }
+
         return TraceReadResult.Simple(status, _offset, _initialOffset, message);
     }
 
