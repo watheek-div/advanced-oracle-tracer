@@ -9,6 +9,7 @@ public partial class TraceEventsHeaderView : UserControl
 {
     public event EventHandler? CancelTraceFileRequested;
     public event EventHandler? ClearTraceFileRequested;
+    public event EventHandler? CancelExportRequested;
 
     public TraceEventsHeaderView()
     {
@@ -29,6 +30,9 @@ public partial class TraceEventsHeaderView : UserControl
 
     private void ClearTraceFileButton_Click(object sender, RoutedEventArgs e) =>
         ClearTraceFileRequested?.Invoke(this, EventArgs.Empty);
+
+    private void CancelExportButton_Click(object sender, RoutedEventArgs e) =>
+        CancelExportRequested?.Invoke(this, EventArgs.Empty);
 
     private void ClearEventSearchButton_Click(object sender, RoutedEventArgs e)
     {

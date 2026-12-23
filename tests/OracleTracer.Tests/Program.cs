@@ -13,6 +13,21 @@ internal static class Program
     {
         var runner = new TestRunner();
 
+        runner.AddAsync("Trace export writes offline original .trc byte-for-byte despite subsequent growth", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestOfflineOriginalTraceExportByteForByteAndSubsequentGrowth);
+        runner.AddAsync("Trace export writes exact live captured interval excluding older and subsequent bytes", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestLiveCapturedIntervalByteExactNoOlderOrSubsequentBytes);
+        runner.AddAsync("Trace export handles initially absent, never-created, and zero-growth live captures", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestInitiallyAbsentLiveTraceCreatedLaterAndNeverCreated);
+        runner.AddAsync("Trace export detects replacement, truncation, mid-file modification, deletion, and incomplete source", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestDetectsReplacementTruncationMidModificationDeletionAndIncompleteSource);
+        runner.AddAsync("Trace export prevents overwriting source or aliases across .trc, CSV, and SQL", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestSourceOverwritePreventionIncludingAliasesAndCsvSql);
+        runner.AddAsync("Trace export formats CSV with RFC 4180 escaping, Unicode roundtrip, and formula injection guards", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestCsvEscapingUnicodeRoundTripMissingVsZeroAndFormulaInjection);
+        runner.AddAsync("Trace export formats SQL in source order without bind substitution and handles terminators", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestSqlExportOrderDedupNoBindSubstitutionUnicodeAndTerminators);
+        runner.AddAsync("Trace export protects destination on cancel, write errors, overwrite checks, and sanitizes messages", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestCancellationWriteFailuresOverwriteProtectionAndSanitizedErrors);
+        runner.AddAsync("Trace export commit refuses unexpectedly created targets and preserves alias protection", OracleTracer.Tests.Suites.TraceEngine.TraceExportEngineSuite.TestCommitRefusesUnexpectedlyCreatedTargetAndPreservesAliasProtection);
+        runner.Add("Trace export desktop keeps filter and source order independent of UI sort and retains selection", OracleTracer.Tests.Suites.Desktop.TraceExportDesktopSuite.TestOfflineViewModelFilterSortIndependentOrderAndRetainsSelection);
+        runner.Add("Trace export desktop preserves live capture metadata after stop and disconnect with subsequent growth", OracleTracer.Tests.Suites.Desktop.TraceExportDesktopSuite.TestLiveCaptureExportAfterStopAndDisconnectWithSubsequentGrowth);
+        runner.Add("Trace export desktop blocks raw .trc on incomplete capture while allowing retained CSV and SQL", OracleTracer.Tests.Suites.Desktop.TraceExportDesktopSuite.TestIncompleteLiveCaptureBlocksRawTraceButAllowsFilteredCsvSql);
+        runner.Add("Trace export desktop prevents conflicting operations and cancels responsively", OracleTracer.Tests.Suites.Desktop.TraceExportDesktopSuite.TestExportConflictPreventionAndResponsiveCancellation);
+        runner.Add("Trace export toolbar menu and header cancel strip bind cleanly on STA", OracleTracer.Tests.Suites.Desktop.TraceExportDesktopSuite.TestToolbarExportMenuAndHeaderCancelBindOnSta);
+
         runner.Add("Trace parser binds attach values with type and raw records to individual EXEC", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestAssociatesBindValuesWithIndividualExecsAndPreservesSqlAndRaw);
         runner.Add("Trace parser binds distinguish null, missing, empty and truncated values", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestDistinguishesNullMissingEmptyAndTruncatedBinds);
         runner.Add("Trace parser binds clear after execution and reset on reparse and close", OracleTracer.Tests.Suites.TraceEngine.TraceParserBindSuite.TestConsumesAndClearsBindsOnRepeatedExecutionsAndReuse);

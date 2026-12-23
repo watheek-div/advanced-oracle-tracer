@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Threading;
@@ -6,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using OracleTracer.Connection;
+using OracleTracer.Export;
 using OracleTracer.Features.EventDetails;
 using OracleTracer.Features.Sessions;
 using OracleTracer.Features.Shared;
@@ -23,12 +25,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 {
     private readonly ConnectionCoordinator _connectionCoordinator;
     private readonly LiveTraceController _traceController;
+    private readonly TraceExporter _traceExporter;
     private readonly SynchronizationContext? _uiContext;
     private readonly object _stateGate = new();
 
     private TraceOptions _traceOptions = new TraceOptions();
     private Task<SessionQueryResult> _lastRefreshTask = Task.FromResult(SessionQueryResult.NotConnected());
     private TraceControlOperationResult? _lastDisconnectTraceResult;
+    private CancellationTokenSource? _activeExportCts;
     private DispatcherTimer? _liveElapsedTimer;
     private long _sessionRequestVersion;
     private bool _isRefreshingSessions;
@@ -46,11 +50,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Func<TimeSpan, CancellationToken, Task>? livePollDelayAsync = null,
         TimeSpan? livePollInterval = null,
         TimeSpan? finalDrainTimeout = null,
-        Func<DateTimeOffset>? traceUtcNow = null)
+        Func<DateTimeOffset>? traceUtcNow = null,
+        ITraceExportFileSystem? exportFileSystem = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
         _connectionCoordinator.RefreshStateChanged += OnCoordinatorRefreshStateChanged;
+        _traceExporter = new TraceExporter(traceFileSource, exportFileSystem);
 
         TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
@@ -95,11 +101,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         TraceEventsPanel.TraceFileStateChanged += (_, _) =>
         {
             Toolbar.UpdateOfflineFileLoading(TraceEventsPanel.IsLoadingTraceFile);
+            SyncExportSourceToToolbar();
             EventDetailsPanel.UpdateTraceFileState(
                 TraceEventsPanel.SelectedTraceFileName,
                 TraceEventsPanel.SelectedTraceFileSizeBytes,
                 TraceEventsPanel.TraceFileStatusText);
             OnPropertyChanged(nameof(CanStartTrace));
+            OnPropertyChanged(nameof(CanExport));
+            OnPropertyChanged(nameof(CanExportTraceFile));
             OnPropertyChanged(nameof(SelectedTraceFileName));
             OnPropertyChanged(nameof(SelectedTraceFileTooltip));
             OnPropertyChanged(nameof(FooterSourceText));
@@ -108,11 +117,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         TraceEventsPanel.LiveCaptureStateChanged += (_, snapshot) =>
         {
+            SyncExportSourceToToolbar();
             EventDetailsPanel.UpdateLiveCaptureState(snapshot);
             OnPropertyChanged(nameof(CanOpenTraceFile));
             OnPropertyChanged(nameof(CanStartTrace));
+            OnPropertyChanged(nameof(CanExport));
+            OnPropertyChanged(nameof(CanExportTraceFile));
             OnPropertyChanged(nameof(FooterSourceText));
             OnPropertyChanged(nameof(FooterMetricsText));
+        };
+
+        TraceEventsPanel.ExportStateChanged += (_, _) =>
+        {
+            Toolbar.UpdateExportingState(TraceEventsPanel.IsExporting);
+            OnPropertyChanged(nameof(IsExporting));
+            OnPropertyChanged(nameof(CanExport));
+            OnPropertyChanged(nameof(CanExportTraceFile));
+            OnPropertyChanged(nameof(CanExportCsv));
+            OnPropertyChanged(nameof(CanExportSql));
+            OnPropertyChanged(nameof(CanOpenTraceFile));
+            OnPropertyChanged(nameof(CanStartTrace));
+            OnPropertyChanged(nameof(CanConfigureTraceOptions));
         };
 
         TraceEventsPanel.LiveCaptureSwitched += (_, snapshot) =>
@@ -155,6 +180,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool CanStopTrace => Toolbar.CanStopTrace;
     public bool CanConfigureTraceOptions => Toolbar.CanConfigureTraceOptions;
     public bool CanOpenTraceFile => Toolbar.CanOpenTraceFile;
+    public bool IsExporting => TraceEventsPanel.IsExporting;
+    public bool CanExport => Toolbar.CanExport;
+    public bool CanExportTraceFile => Toolbar.CanExportTraceFile;
+    public bool CanExportCsv => Toolbar.CanExportCsv;
+    public bool CanExportSql => Toolbar.CanExportSql;
     public bool CanFilterSessions => SessionsPanel.CanFilterSessions;
     public bool CanFilterEvents => TraceEventsPanel.CanFilterEvents;
     public bool NeedsCloseCleanup => _traceController.NeedsCloseCleanup;
@@ -281,6 +311,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 TraceControlOperationStatus.Rejected,
                 _traceController.Phase,
                 "Wait for the offline trace file load to finish or cancel it before starting a live trace."));
+        }
+
+        if (TraceEventsPanel.IsExporting)
+        {
+            return Task.FromResult(new TraceControlOperationResult(
+                TraceControlOperationStatus.Rejected,
+                _traceController.Phase,
+                "Wait for the active export to finish or cancel it before starting a live trace."));
         }
 
         SessionRow? selected = SessionsPanel.SelectedSession;
@@ -423,6 +461,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         StopLiveElapsedTimer();
+        CancelExport();
         _connectionCoordinator.RefreshStateChanged -= OnCoordinatorRefreshStateChanged;
         _traceController.StateChanged -= OnTraceControlStateChanged;
         _traceController.LiveStreamStateChanged -= OnLiveStreamStateChanged;
@@ -484,6 +523,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 0));
         }
 
+        if (TraceEventsPanel.IsExporting)
+        {
+            return Task.FromResult(OfflineTraceLoadResult.Create(
+                OfflineTraceLoadStatus.Unavailable,
+                "Wait for the active export to finish or cancel it before opening another trace file.",
+                0,
+                null,
+                0,
+                0));
+        }
+
         _traceController.ClearRetainedBaseline();
         Task<OfflineTraceLoadResult> loadTask = TraceEventsPanel.OpenTraceFileAsync(filePath, cancellationToken);
         EventDetailsPanel.ResetForTraceFileSelection(
@@ -522,6 +572,189 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public string GetCopyText() => EventDetailsPanel.GetCopyText();
+
+    public TraceExportRequest BuildExportRequest(
+        TraceExportKind kind,
+        string destinationPath,
+        bool allowOverwrite = false)
+    {
+        TraceExportSourceMetadata? metadata = TraceEventsPanel.ActiveExportSourceMetadata;
+        IReadOnlyList<TraceExportEventRecord> events = kind == TraceExportKind.RawTrace
+            ? Array.Empty<TraceExportEventRecord>()
+            : TraceEventsPanel.BuildExportEventSnapshot();
+        return new TraceExportRequest(
+            kind,
+            destinationPath,
+            metadata,
+            events,
+            allowOverwrite,
+            TraceEventsPanel.IsExportSourceIncomplete);
+    }
+
+    public async Task<TraceExportResult> ExportAsync(
+        TraceExportKind kind,
+        string destinationPath,
+        bool allowOverwrite = false,
+        CancellationToken externalCancellation = default)
+    {
+        if (IsDisposed)
+        {
+            return TraceExportResult.Create(
+                TraceExportStatus.Canceled,
+                "The application is closing.",
+                destinationPath);
+        }
+
+        if (_traceController.IsLiveStreamActiveOrDraining || TraceEventsPanel.IsLiveCaptureActiveOrDraining)
+        {
+            return TraceExportResult.Create(
+                TraceExportStatus.Unavailable,
+                "Stop the active live trace before exporting.",
+                destinationPath);
+        }
+
+        if (TraceEventsPanel.IsLoadingTraceFile)
+        {
+            return TraceExportResult.Create(
+                TraceExportStatus.Unavailable,
+                "Wait for the offline trace file load to finish or cancel it before exporting.",
+                destinationPath);
+        }
+
+        if (!TraceEventsPanel.HasExportSource)
+        {
+            return TraceExportResult.Create(
+                TraceExportStatus.SourceUnsafe,
+                "Open an offline .trc file or stop a live trace capture before exporting.",
+                destinationPath);
+        }
+
+        string initialLabel = kind switch
+        {
+            TraceExportKind.RawTrace => "Exporting trace file (.trc)…",
+            TraceExportKind.CsvEvents => "Exporting filtered events (.csv)…",
+            TraceExportKind.SqlStatements => "Exporting original SQL statements (.sql)…",
+            _ => "Exporting…"
+        };
+
+        if (!TraceEventsPanel.TryBeginExport(initialLabel))
+        {
+            return TraceExportResult.Create(
+                TraceExportStatus.Unavailable,
+                "Another export or trace operation is already in progress.",
+                destinationPath);
+        }
+
+        CancellationTokenSource cts = externalCancellation.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(externalCancellation)
+            : new CancellationTokenSource();
+        lock (_stateGate)
+        {
+            _activeExportCts = cts;
+        }
+
+        TraceExportRequest request = BuildExportRequest(kind, destinationPath, allowOverwrite);
+        SynchronizationContext? uiContext = SynchronizationContext.Current ?? _uiContext;
+
+        try
+        {
+            return await _traceExporter.ExportAsync(
+                request,
+                progress => PostExportProgress(kind, progress, uiContext),
+                cts.Token);
+        }
+        catch (Exception)
+        {
+            return TraceExportResult.Create(
+                TraceExportStatus.WriteFailed,
+                "Export failed due to an unexpected error. Any existing destination file was left unchanged.",
+                destinationPath);
+        }
+        finally
+        {
+            lock (_stateGate)
+            {
+                if (ReferenceEquals(_activeExportCts, cts))
+                {
+                    _activeExportCts = null;
+                }
+            }
+
+            cts.Dispose();
+            TraceEventsPanel.EndExport();
+        }
+    }
+
+    public bool CancelExport()
+    {
+        CancellationTokenSource? cts;
+        lock (_stateGate)
+        {
+            cts = _activeExportCts;
+        }
+
+        if (cts is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            cts.Cancel();
+            return true;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    private void PostExportProgress(
+        TraceExportKind kind,
+        TraceExportProgress progress,
+        SynchronizationContext? uiContext)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        string status = kind == TraceExportKind.RawTrace
+            ? (progress.TotalBytes.HasValue && progress.TotalBytes.Value > 0
+                ? "Exporting trace file… " + ByteSizeFormatter.Format(progress.BytesWritten) +
+                  " / " + ByteSizeFormatter.Format(progress.TotalBytes.Value)
+                : "Exporting trace file… " + ByteSizeFormatter.Format(progress.BytesWritten))
+            : (kind == TraceExportKind.CsvEvents
+                ? "Exporting CSV… " + progress.ItemsWritten.ToString(CultureInfo.InvariantCulture) + " events"
+                : "Exporting SQL… " + progress.ItemsWritten.ToString(CultureInfo.InvariantCulture) + " statements");
+
+        if (uiContext is not null && SynchronizationContext.Current != uiContext)
+        {
+            uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<MainViewModel, string>)state!;
+                    if (!tuple.Item1.IsDisposed)
+                    {
+                        tuple.Item1.TraceEventsPanel.UpdateExportStatus(tuple.Item2);
+                    }
+                },
+                Tuple.Create(this, status));
+        }
+        else
+        {
+            TraceEventsPanel.UpdateExportStatus(status);
+        }
+    }
+
+    private void SyncExportSourceToToolbar()
+    {
+        Toolbar.UpdateExportSourceState(
+            TraceEventsPanel.HasExportSource,
+            TraceEventsPanel.CanExportRawTrace || (TraceEventsPanel.HasExportSource && TraceEventsPanel.ActiveExportSourceMetadata is { CanExportRawTrace: true }),
+            TraceEventsPanel.IsExportSourceIncomplete,
+            TraceEventsPanel.ExportRawUnavailableReason);
+    }
 
     public static string FormatBytes(long bytes) => ByteSizeFormatter.Format(bytes);
 
@@ -934,6 +1167,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Toolbar.UpdateTraceControlState(_traceController.Snapshot);
         Toolbar.UpdateLiveStreamActive(_traceController.IsLiveStreamActiveOrDraining);
         Toolbar.UpdateOfflineFileLoading(TraceEventsPanel.IsLoadingTraceFile);
+        Toolbar.UpdateExportingState(TraceEventsPanel.IsExporting);
+        SyncExportSourceToToolbar();
         SessionsPanel.UpdateConnectionState(isConnected, isConnecting, isDisconnecting, identity);
         SessionsPanel.SetRefreshing(isRefreshing);
         UpdateToolbarSelectedSessionEligibility();
@@ -947,6 +1182,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanStopTrace));
         OnPropertyChanged(nameof(CanConfigureTraceOptions));
         OnPropertyChanged(nameof(CanOpenTraceFile));
+        OnPropertyChanged(nameof(CanExport));
+        OnPropertyChanged(nameof(CanExportTraceFile));
+        OnPropertyChanged(nameof(CanExportCsv));
+        OnPropertyChanged(nameof(CanExportSql));
         OnPropertyChanged(nameof(CanFilterSessions));
         OnPropertyChanged(nameof(ConnectionStatusText));
         OnPropertyChanged(nameof(FooterSessionText));

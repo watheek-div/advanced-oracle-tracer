@@ -13,6 +13,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0" Margin="14,8" MinHeight="48">
@@ -307,6 +308,45 @@
                         </TextBox.Style>
                     </TextBox>
                 </Grid>
+            </Border>
+            <!-- Plain-Text Export Progress / Cancel Strip -->
+            <Border x:Name="ExportStatusStripBorder"
+                    Grid.Row="3"
+                    Background="{StaticResource SurfaceSubtleBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="14,3">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsExporting}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel LastChildFill="True">
+                    <Button x:Name="CancelExportButton"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource InlineGhostButtonStyle}"
+                            Content="Cancel"
+                            Padding="7,2"
+                            Margin="6,0,0,0"
+                            FontSize="{StaticResource FontSizeCaption}"
+                            VerticalAlignment="Center"
+                            ToolTip="Cancel the active export without modifying the destination file."
+                            AutomationProperties.Name="Cancel export"
+                            Click="CancelExportButton_Click" />
+                    <TextBlock x:Name="ExportStatusTextBlock"
+                               Text="{Binding ExportStatusText}"
+                               FontSize="{StaticResource FontSizeCaption}"
+                               Foreground="{StaticResource PendingTextBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding ExportStatusText}"
+                               AutomationProperties.Name="Export status" />
+                </DockPanel>
             </Border>
         </Grid>
     </Border>

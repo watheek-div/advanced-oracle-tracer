@@ -18,6 +18,11 @@ public sealed class ToolbarViewModel : ObservableObject
     private bool _traceCanAttemptStop;
     private bool _isLiveStreamActiveOrDraining;
     private bool _isOfflineFileLoading;
+    private bool _isExporting;
+    private bool _hasExportSource;
+    private bool _canExportRawTraceSource;
+    private bool _exportSourceIncomplete;
+    private string _exportRawUnavailableReason = "No completed trace file or live capture is available.";
     private bool _selectedSessionEligibleForTrace;
     private string _selectedSessionTraceReason = "Select a dedicated user session to start tracing.";
 
@@ -42,6 +47,7 @@ public sealed class ToolbarViewModel : ObservableObject
         !_isDisconnecting &&
         !_isRefreshingSessions &&
         !_isOfflineFileLoading &&
+        !_isExporting &&
         !_isLiveStreamActiveOrDraining &&
         _tracePhase == TraceControlPhase.Idle &&
         _selectedSessionEligibleForTrace;
@@ -49,13 +55,67 @@ public sealed class ToolbarViewModel : ObservableObject
         _tracePhase == TraceControlPhase.Tracing ||
         _tracePhase == TraceControlPhase.Starting ||
         (_tracePhase == TraceControlPhase.Unconfirmed && _traceCanAttemptStop);
-    public bool CanConfigureTraceOptions => _tracePhase == TraceControlPhase.Idle && !_isLiveStreamActiveOrDraining;
-    public bool CanOpenTraceFile => !IsLiveCaptureBusy;
-    public bool CanExport => false;
+    public bool CanConfigureTraceOptions => _tracePhase == TraceControlPhase.Idle && !_isLiveStreamActiveOrDraining && !_isExporting;
+    public bool CanOpenTraceFile => !IsLiveCaptureBusy && !_isExporting;
+    public bool IsExporting => _isExporting;
+    public bool CanExport => _hasExportSource && !_isOfflineFileLoading && !IsLiveCaptureBusy && !_isExporting;
+    public bool CanExportTraceFile => CanExport && _canExportRawTraceSource;
+    public bool CanExportCsv => CanExport;
+    public bool CanExportSql => CanExport;
 
-    public string OpenTraceFileToolTip => IsLiveCaptureBusy
-        ? "Stop the active live trace before opening an offline .trc file."
-        : "Open .trc — open and parse a local trace file offline (Ctrl+O).";
+    public string ExportToolTip
+    {
+        get
+        {
+            if (_isExporting)
+            {
+                return "An export is currently in progress. Cancel or wait for it to finish.";
+            }
+
+            if (IsLiveCaptureBusy)
+            {
+                return "Stop the active live trace before exporting.";
+            }
+
+            if (_isOfflineFileLoading)
+            {
+                return "Wait for the offline trace file load to finish or cancel it before exporting.";
+            }
+
+            if (!_hasExportSource)
+            {
+                return "Open an offline .trc file or stop a live trace capture to enable export.";
+            }
+
+            return _exportSourceIncomplete
+                ? "Export retained filtered events (.csv/.sql). Exact .trc export is unavailable because capture did not complete cleanly."
+                : "Export original/captured .trc bytes, filtered events (.csv), or original SQL statements (.sql).";
+        }
+    }
+
+    public string ExportTraceFileToolTip => !CanExport
+        ? ExportToolTip
+        : (_canExportRawTraceSource
+            ? "Export the original .trc file byte-for-byte, or the exact live captured byte interval only."
+            : _exportRawUnavailableReason);
+
+    public string ExportCsvToolTip => !CanExport
+        ? ExportToolTip
+        : (_exportSourceIncomplete
+            ? "Export currently filtered retained events in original source order to UTF-8 CSV (incomplete capture)."
+            : "Export currently filtered events in original source order to UTF-8 CSV with spreadsheet formula protection.");
+
+    public string ExportSqlToolTip => !CanExport
+        ? ExportToolTip
+        : (_exportSourceIncomplete
+            ? "Export original SQL statements from currently filtered retained events (incomplete capture, no bind substitution)."
+            : "Export original SQL statements from currently filtered events in original source order (no bind substitution).");
+
+    public string OpenTraceFileToolTip => _isExporting
+        ? "Wait for the active export to finish or cancel it before opening another trace file."
+        : (IsLiveCaptureBusy
+            ? "Stop the active live trace before opening an offline .trc file."
+            : "Open .trc — open and parse a local trace file offline (Ctrl+O).");
 
     public string RefreshButtonToolTip => IsTraceTransitioning
         ? "Wait for the trace control operation to finish."
@@ -87,6 +147,11 @@ public sealed class ToolbarViewModel : ObservableObject
             if (_isOfflineFileLoading)
             {
                 return "Wait for the offline trace file load to finish or cancel it before starting a live trace.";
+            }
+
+            if (_isExporting)
+            {
+                return "Wait for the active export to finish or cancel it before starting a live trace.";
             }
 
             if (_isLiveStreamActiveOrDraining)
@@ -238,9 +303,31 @@ public sealed class ToolbarViewModel : ObservableObject
     {
         if (SetProperty(ref _isOfflineFileLoading, isLoading))
         {
-            OnPropertyChanged(nameof(CanStartTrace));
-            OnPropertyChanged(nameof(StartTraceToolTip));
+            NotifyAllActionStates();
         }
+    }
+
+    public void UpdateExportingState(bool isExporting)
+    {
+        if (SetProperty(ref _isExporting, isExporting, nameof(IsExporting)))
+        {
+            NotifyAllActionStates();
+        }
+    }
+
+    public void UpdateExportSourceState(
+        bool hasExportSource,
+        bool canExportRawTrace,
+        bool isIncomplete,
+        string? rawUnavailableReason = null)
+    {
+        _hasExportSource = hasExportSource;
+        _canExportRawTraceSource = hasExportSource && canExportRawTrace;
+        _exportSourceIncomplete = hasExportSource && isIncomplete;
+        _exportRawUnavailableReason = string.IsNullOrWhiteSpace(rawUnavailableReason)
+            ? "Exact .trc export is unavailable because the source capture did not complete cleanly."
+            : rawUnavailableReason!.Trim();
+        NotifyExportStates();
     }
 
     public void UpdateTraceOptions(global::OracleTracer.TraceOptions options)
@@ -287,5 +374,19 @@ public sealed class ToolbarViewModel : ObservableObject
         OnPropertyChanged(nameof(CanOpenTraceFile));
         OnPropertyChanged(nameof(OpenTraceFileToolTip));
         OnPropertyChanged(nameof(IsLiveCaptureBusy));
+        NotifyExportStates();
+    }
+
+    private void NotifyExportStates()
+    {
+        OnPropertyChanged(nameof(IsExporting));
+        OnPropertyChanged(nameof(CanExport));
+        OnPropertyChanged(nameof(CanExportTraceFile));
+        OnPropertyChanged(nameof(CanExportCsv));
+        OnPropertyChanged(nameof(CanExportSql));
+        OnPropertyChanged(nameof(ExportToolTip));
+        OnPropertyChanged(nameof(ExportTraceFileToolTip));
+        OnPropertyChanged(nameof(ExportCsvToolTip));
+        OnPropertyChanged(nameof(ExportSqlToolTip));
     }
 }

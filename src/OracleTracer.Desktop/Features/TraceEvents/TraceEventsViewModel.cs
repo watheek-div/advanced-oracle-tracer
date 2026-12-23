@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Data;
+using OracleTracer.Export;
 using OracleTracer.Features.Shared;
 using OracleTracer.Features.TraceControl;
 using OracleTracer.Parsing;
@@ -57,6 +58,9 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
     private string? _selectedTraceFilePath;
     private string _selectedTraceFileName = string.Empty;
     private long? _selectedTraceFileSizeBytes;
+    private TraceExportSourceMetadata? _offlineExportMetadata;
+    private bool _isExporting;
+    private string _exportStatusText = string.Empty;
 
     private bool _isLoading;
     private bool _isCanceled;
@@ -76,6 +80,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
     public event EventHandler<OfflineTraceLoadResult>? TraceFileLoadCompleted;
     public event EventHandler<LiveTraceStreamSnapshot?>? LiveCaptureStateChanged;
     public event EventHandler<LiveTraceStreamSnapshot>? LiveCaptureSwitched;
+    public event EventHandler? ExportStateChanged;
 
     public TraceEventsViewModel()
         : this(null, OfflineTraceFileLoader.DefaultReadBufferSize, null)
@@ -157,15 +162,72 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         : SelectedTraceFileTooltip;
 
     public bool CanClearTrace =>
-        !IsLoadingTraceFile && !IsLiveCaptureActiveOrDraining && (HasSelectedTraceFile || HasLiveCapture);
+        !IsLoadingTraceFile && !IsLiveCaptureActiveOrDraining && !IsExporting && (HasSelectedTraceFile || HasLiveCapture);
 
-    public string ClearTraceToolTip => IsLiveCaptureActiveOrDraining
-        ? "Stop the active live trace before clearing events."
-        : (IsLoadingTraceFile
-            ? "Cancel the active file load before clearing."
-            : (IsDisplayingLiveCapture
-                ? "Clear retained live trace events."
-                : "Clear loaded trace file and events"));
+    public bool IsExporting
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _isExporting;
+            }
+        }
+    }
+
+    public string ExportStatusText => _exportStatusText;
+
+    public TraceExportSourceMetadata? ActiveExportSourceMetadata => IsDisplayingLiveCapture
+        ? _liveSnapshot?.ExportMetadata
+        : _offlineExportMetadata;
+
+    public bool HasExportSource =>
+        !IsLoadingTraceFile &&
+        !IsLiveCaptureActiveOrDraining &&
+        (IsDisplayingLiveCapture
+            ? _liveSnapshot is { IsFinalized: true }
+            : (_hasCompletedLoad && _offlineExportMetadata is not null));
+
+    public bool CanExport => HasExportSource && !IsExporting;
+
+    public bool CanExportRawTrace => CanExport && ActiveExportSourceMetadata is { CanExportRawTrace: true };
+
+    public bool IsExportSourceIncomplete =>
+        HasExportSource &&
+        IsDisplayingLiveCapture &&
+        (_liveSnapshot is { IsIncomplete: true } || ActiveExportSourceMetadata is { IsComplete: false });
+
+    public string ExportRawUnavailableReason
+    {
+        get
+        {
+            if (IsDisplayingLiveCapture && _liveSnapshot is not null)
+            {
+                string? reason = _liveSnapshot.ExportMetadata?.IncompleteReason;
+                if (!string.IsNullOrWhiteSpace(reason))
+                {
+                    return "Exact .trc export unavailable: " + reason;
+                }
+
+                if (_liveSnapshot.IsIncomplete || _liveSnapshot.ExportMetadata is not { CanExportRawTrace: true })
+                {
+                    return "Exact .trc export is unavailable because the live capture did not complete cleanly.";
+                }
+            }
+
+            return "Open an offline .trc file or stop a live trace capture cleanly to export .trc.";
+        }
+    }
+
+    public string ClearTraceToolTip => IsExporting
+        ? "Cancel the active export before clearing events."
+        : (IsLiveCaptureActiveOrDraining
+            ? "Stop the active live trace before clearing events."
+            : (IsLoadingTraceFile
+                ? "Cancel the active file load before clearing."
+                : (IsDisplayingLiveCapture
+                    ? "Clear retained live trace events."
+                    : "Clear loaded trace file and events")));
 
     public string LiveCaptureSummaryText => _liveSnapshot is not null
         ? _liveSnapshot.BuildSummaryText(_utcNow())
@@ -525,6 +587,17 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
                     0));
             }
 
+            if (_isExporting)
+            {
+                return Task.FromResult(OfflineTraceLoadResult.Create(
+                    OfflineTraceLoadStatus.Unavailable,
+                    "Wait for the active export to finish or cancel it before opening another trace file.",
+                    0,
+                    null,
+                    0,
+                    0));
+            }
+
             if (_liveSnapshot is { IsActive: true })
             {
                 return Task.FromResult(OfflineTraceLoadResult.Create(
@@ -566,6 +639,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         _liveSnapshot = null;
         _isDisplayingLiveCapture = false;
+        _offlineExportMetadata = null;
         _selectedTraceFilePath = filePath;
         _selectedTraceFileName = fileName;
         _selectedTraceFileSizeBytes = null;
@@ -634,7 +708,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         lock (_gate)
         {
-            if (_disposed || _isLoading || _liveSnapshot is { IsActive: true })
+            if (_disposed || _isLoading || _isExporting || _liveSnapshot is { IsActive: true })
             {
                 return false;
             }
@@ -672,6 +746,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         _liveSnapshot = null;
         _isDisplayingLiveCapture = false;
+        _offlineExportMetadata = null;
         _selectedTraceFilePath = null;
         _selectedTraceFileName = string.Empty;
         _selectedTraceFileSizeBytes = null;
@@ -825,6 +900,151 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HeaderSourceToolTip));
     }
 
+    public bool TryBeginExport(string statusText)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _isExporting || _isLoading || _liveSnapshot is { IsActive: true })
+            {
+                return false;
+            }
+
+            _isExporting = true;
+            _exportStatusText = string.IsNullOrWhiteSpace(statusText) ? "Exporting…" : statusText.Trim();
+        }
+
+        NotifyExportState();
+        return true;
+    }
+
+    public void UpdateExportStatus(string statusText)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_isExporting)
+            {
+                return;
+            }
+
+            _exportStatusText = string.IsNullOrWhiteSpace(statusText) ? "Exporting…" : statusText.Trim();
+        }
+
+        OnPropertyChanged(nameof(ExportStatusText));
+    }
+
+    public void EndExport()
+    {
+        lock (_gate)
+        {
+            if (!_isExporting && _exportStatusText.Length == 0)
+            {
+                return;
+            }
+
+            _isExporting = false;
+            _exportStatusText = string.Empty;
+        }
+
+        NotifyExportState();
+    }
+
+    public IReadOnlyList<TraceExportEventRecord> BuildExportEventSnapshot()
+    {
+        if (TraceEvents.Count == 0)
+        {
+            return Array.Empty<TraceExportEventRecord>();
+        }
+
+        var filtered = new List<TraceEventRow>(TraceEvents.Count);
+        for (int i = 0; i < TraceEvents.Count; i++)
+        {
+            TraceEventRow row = TraceEvents[i];
+            if (FilterTraceEvent(row))
+            {
+                filtered.Add(row);
+            }
+        }
+
+        if (filtered.Count == 0)
+        {
+            return Array.Empty<TraceExportEventRecord>();
+        }
+
+        // Preserve original source order independent of any DataGrid UI sort descriptions.
+        List<TraceEventRow> ordered = filtered.Count > 1
+            ? filtered.OrderBy(static r => r.Sequence).ToList()
+            : filtered;
+
+        var records = new TraceExportEventRecord[ordered.Count];
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            TraceEventRow row = ordered[i];
+            IReadOnlyList<TraceExportBindRecord> binds;
+            if (row.BindVariables is not null && row.BindVariables.Count > 0)
+            {
+                var bindRecords = new TraceExportBindRecord[row.BindVariables.Count];
+                for (int b = 0; b < row.BindVariables.Count; b++)
+                {
+                    BindVariableRow bind = row.BindVariables[b];
+                    TraceBindValueState valueState;
+                    if (bind.IsMissing || bind.ValueState == TraceBindValueState.Missing)
+                    {
+                        valueState = TraceBindValueState.Missing;
+                    }
+                    else if (bind.IsNull || bind.ValueState == TraceBindValueState.Null)
+                    {
+                        valueState = TraceBindValueState.Null;
+                    }
+                    else if (bind.IsEmpty || bind.ValueState == TraceBindValueState.Empty)
+                    {
+                        valueState = TraceBindValueState.Empty;
+                    }
+                    else
+                    {
+                        valueState = TraceBindValueState.Value;
+                    }
+
+                    string typeDisplay = string.Equals(bind.TypeDisplay, "—", StringComparison.Ordinal)
+                        ? string.Empty
+                        : bind.TypeDisplay;
+                    bindRecords[b] = new TraceExportBindRecord(
+                        bind.Position,
+                        bind.Name,
+                        typeDisplay,
+                        bind.Value,
+                        valueState,
+                        bind.IsTruncated);
+                }
+
+                binds = bindRecords;
+            }
+            else
+            {
+                binds = Array.Empty<TraceExportBindRecord>();
+            }
+
+            records[i] = new TraceExportEventRecord(
+                row.Sequence,
+                row.Number,
+                row.Kind,
+                row.IsSqlEvent,
+                row.IsTruncated,
+                row.CursorId,
+                row.SqlId,
+                row.SqlText,
+                row.Statement,
+                row.WaitName,
+                row.ErrorText,
+                row.ElapsedMicroseconds,
+                row.CpuMicroseconds,
+                row.Rows,
+                row.RawBlock,
+                binds);
+        }
+
+        return records;
+    }
+
     public void Dispose()
     {
         CancellationTokenSource? previousCts;
@@ -959,6 +1179,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
 
         if (result.Status == OfflineTraceLoadStatus.Completed)
         {
+            _offlineExportMetadata = result.ExportMetadata;
             if (result.TotalBytes.HasValue)
             {
                 _selectedTraceFileSizeBytes = result.TotalBytes.Value;
@@ -980,6 +1201,7 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         }
         else
         {
+            _offlineExportMetadata = null;
             TraceEvents.Clear();
             SelectedEvent = null;
         }
@@ -1435,6 +1657,21 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         _selectedTraceFilePath = null;
         _selectedTraceFileName = string.Empty;
         _selectedTraceFileSizeBytes = null;
+        _offlineExportMetadata = null;
+    }
+
+    private void NotifyExportState()
+    {
+        OnPropertyChanged(nameof(IsExporting));
+        OnPropertyChanged(nameof(ExportStatusText));
+        OnPropertyChanged(nameof(HasExportSource));
+        OnPropertyChanged(nameof(CanExport));
+        OnPropertyChanged(nameof(CanExportRawTrace));
+        OnPropertyChanged(nameof(IsExportSourceIncomplete));
+        OnPropertyChanged(nameof(ExportRawUnavailableReason));
+        OnPropertyChanged(nameof(CanClearTrace));
+        OnPropertyChanged(nameof(ClearTraceToolTip));
+        ExportStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void NotifyLiveState()
@@ -1456,6 +1693,11 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HeaderSourceToolTip));
         OnPropertyChanged(nameof(CanClearTrace));
         OnPropertyChanged(nameof(ClearTraceToolTip));
+        OnPropertyChanged(nameof(HasExportSource));
+        OnPropertyChanged(nameof(CanExport));
+        OnPropertyChanged(nameof(CanExportRawTrace));
+        OnPropertyChanged(nameof(IsExportSourceIncomplete));
+        OnPropertyChanged(nameof(ExportRawUnavailableReason));
         LiveCaptureStateChanged?.Invoke(this, _liveSnapshot);
     }
 
@@ -1491,6 +1733,11 @@ public sealed class TraceEventsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TraceFileStatusToolTip));
         OnPropertyChanged(nameof(LiveCaptureStatusText));
         OnPropertyChanged(nameof(FooterStatusLabel));
+        OnPropertyChanged(nameof(HasExportSource));
+        OnPropertyChanged(nameof(CanExport));
+        OnPropertyChanged(nameof(CanExportRawTrace));
+        OnPropertyChanged(nameof(IsExportSourceIncomplete));
+        OnPropertyChanged(nameof(ExportRawUnavailableReason));
         TraceFileStateChanged?.Invoke(this, EventArgs.Empty);
     }
 }

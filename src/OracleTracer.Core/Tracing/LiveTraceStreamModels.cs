@@ -32,7 +32,8 @@ public sealed class LiveTraceStreamSnapshot
         bool isError,
         bool isWarning,
         bool isFinalized,
-        string statusText)
+        string statusText,
+        TraceExportSourceMetadata? exportMetadata = null)
     {
         CaptureId = captureId;
         Status = status;
@@ -48,6 +49,7 @@ public sealed class LiveTraceStreamSnapshot
         IsWarning = isWarning;
         IsFinalized = isFinalized;
         StatusText = statusText ?? string.Empty;
+        ExportMetadata = exportMetadata;
         SourceFileName = ExtractFileName(baseline.ResolvedTracePath, baseline.OriginalTracePath);
     }
 
@@ -65,6 +67,7 @@ public sealed class LiveTraceStreamSnapshot
     public bool IsWarning { get; }
     public bool IsFinalized { get; }
     public string StatusText { get; }
+    public TraceExportSourceMetadata? ExportMetadata { get; }
     public string SourceFileName { get; }
 
     public bool IsActive =>

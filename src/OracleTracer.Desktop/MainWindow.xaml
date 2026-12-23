@@ -36,7 +36,8 @@
                              StartTraceRequested="StartTraceRequested_Handler"
                              StopTraceRequested="StopTraceRequested_Handler"
                              TraceOptionsRequested="TraceOptionsRequested_Handler"
-                             OpenTraceFileRequested="OpenTraceFileRequested_Handler" />
+                             OpenTraceFileRequested="OpenTraceFileRequested_Handler"
+                             ExportRequested="ExportRequested_Handler" />
 
         <!-- Main Workspace -->
         <Grid Grid.Row="1" Margin="14,12,14,12">
@@ -79,7 +80,8 @@
                                                        Grid.Row="0"
                                                        DataContext="{Binding TraceEventsPanel}"
                                                        CancelTraceFileRequested="CancelTraceFileRequested_Handler"
-                                                       ClearTraceFileRequested="ClearTraceFileRequested_Handler" />
+                                                       ClearTraceFileRequested="ClearTraceFileRequested_Handler"
+                                                       CancelExportRequested="CancelExportRequested_Handler" />
 
                     <!-- Split Events & Details Workspace -->
                     <Grid Grid.Row="1">

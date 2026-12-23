@@ -189,9 +189,36 @@
                         <Button x:Name="ExportButton"
                                 Style="{StaticResource ToolbarButtonStyle}"
                                 IsEnabled="{Binding CanExport}"
-                                ToolTip="Export — not yet implemented (no parsed trace data available)."
+                                ToolTip="{Binding ExportToolTip}"
+                                ToolTipService.ShowOnDisabled="True"
                                 AutomationProperties.Name="Export"
-                                AutomationProperties.HelpText="Export is not yet implemented.">
+                                AutomationProperties.HelpText="{Binding ExportToolTip}"
+                                Click="ExportButton_Click">
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="ExportMenu">
+                                    <MenuItem x:Name="ExportRawTraceMenuItem"
+                                              Header="Trace file (.trc)"
+                                              IsEnabled="{Binding CanExportTraceFile}"
+                                              ToolTip="{Binding ExportTraceFileToolTip}"
+                                              ToolTipService.ShowOnDisabled="True"
+                                              AutomationProperties.Name="Export trace file (.trc)"
+                                              Click="ExportRawTraceMenuItem_Click" />
+                                    <MenuItem x:Name="ExportCsvMenuItem"
+                                              Header="Visible events (.csv)"
+                                              IsEnabled="{Binding CanExportCsv}"
+                                              ToolTip="{Binding ExportCsvToolTip}"
+                                              ToolTipService.ShowOnDisabled="True"
+                                              AutomationProperties.Name="Export visible events (.csv)"
+                                              Click="ExportCsvMenuItem_Click" />
+                                    <MenuItem x:Name="ExportSqlMenuItem"
+                                              Header="SQL statements (.sql)"
+                                              IsEnabled="{Binding CanExportSql}"
+                                              ToolTip="{Binding ExportSqlToolTip}"
+                                              ToolTipService.ShowOnDisabled="True"
+                                              AutomationProperties.Name="Export SQL statements (.sql)"
+                                              Click="ExportSqlMenuItem_Click" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center">
                                     <Canvas Width="24" Height="24">
@@ -230,7 +257,7 @@
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
-                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing, live session trace control, and live SQL event capture are available; export is pending." />
+                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing, live session trace control, live SQL event capture, and export (.trc/.csv/.sql) are available." />
                 <TextBlock Text="·"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"
