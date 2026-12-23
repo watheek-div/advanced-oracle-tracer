@@ -106,6 +106,28 @@ internal static class Program
         runner.Add("Offline trace view model handles empty, invalid and inaccessible states safely", OfflineTraceFileSuite.TestViewModelEmptyInvalidAndInaccessibleStatesSafely);
         runner.Add("Offline trace open works without login and preserves sessions and paths", OfflineTraceFileSuite.TestOfflineOpenWorksWithoutLoginAndPreservesSessionsAndPaths);
         runner.Add("Offline trace views bind and copy selected text on STA", OfflineTraceFileSuite.TestOfflineTraceViewsBindAndSelectTextOnSta);
+        runner.Add("Trace control commands use bound Int32 parameters and PL/SQL booleans without interpolation", TraceCommandSuite.TestBoundCommandSpecsAndNoInterpolation);
+        runner.Add("Trace control error mapping and classifiers stay safe", TraceCommandSuite.TestTraceControlErrorMappingAndClassifiers);
+        runner.AddAsync("Exclusive database operations serialize with refresh and reject stale generations", TraceCommandSuite.TestExclusiveDatabaseOperationSerializesWithRefreshAndStaleGeneration);
+        runner.Add("Live trace control starts and stops with baseline-before-enable order and retained reader", LiveTraceControlSuite.TestStartAndStopSuccessWithBaselineOrderAndRetainedReader);
+        runner.Add("Live trace control handles absent trace file before enable with waiting baseline", LiveTraceControlSuite.TestAbsentFileBeforeEnableUsesWaitingBaseline);
+        runner.Add("Live trace control protects pre-existing and unknown trace states", LiveTraceControlSuite.TestPreExistingTraceAndUnknownStateAreProtected);
+        runner.Add("Live trace control rejects unsupported, stale, reused, missing, ambiguous, and unauthorized targets", LiveTraceControlSuite.TestRejectsUnsupportedStaleReusedMissingAndAmbiguousTargets);
+        runner.Add("Live trace control aborts enable when session or trace path changes during baseline capture", LiveTraceControlSuite.TestRaceDuringBaselineCapturePreventsEnable);
+        runner.Add("Live trace control reports unconfirmed state and recovery guidance on uncertain enable", LiveTraceControlSuite.TestStartFailuresAndUncertainEnableRecovery);
+        runner.Add("Live trace control handles SID reuse on stop, unconfirmed recovery, status check, and clear warning", LiveTraceControlSuite.TestStopFailuresSidReuseSessionExitAndRecovery);
+        runner.Add("Live trace control handles auto-stop timeout, session exit on refresh, and connection loss", LiveTraceControlSuite.TestAutoStopTimeoutSessionExitAndConnectionLoss);
+        runner.Add("Live trace control performs bounded cleanup on disconnect and close without concurrent commands", LiveTraceControlSuite.TestDisconnectDuringTracingSlowRefreshAndCloseCleanup);
+        runner.Add("Live trace control rejects conflicting actions and cancels starting before enable on disconnect", LiveTraceControlSuite.TestConflictingActionsAndDisconnectDuringStartingBeforeEnable);
+        runner.Add("Live trace control rejects unknown SQL_TRACE before disable even after confirmed enable", LiveTraceControlSuite.TestStopRejectsUnknownSqlTraceEvenAfterConfirmedEnable);
+        runner.Add("Live trace control stop failure and throwing subscriber complete joined callers with unconfirmed fallback", LiveTraceControlSuite.TestStopFailureAndThrowingSubscriberCompleteJoinedCallersWithoutFalseSuccess);
+        runner.Add("MainWindow close cleanup acknowledgment is scoped to failed attempt and never bypasses active or starting trace", LiveTraceControlSuite.TestMainWindowCloseCleanupAcknowledgmentScopedToFailedAttemptOnSta);
+        runner.Add("Live trace control keeps pending pre-enable cleanup starting and cancels without enabling", LiveTraceControlSuite.TestPendingStartCleanupStaysStartingAndCancelsBeforeEnable);
+        runner.Add("Live trace control never disables externally enabled trace after throwing enable", LiveTraceControlSuite.TestThrowingEnableThenExternallyEnabledNeverDisables);
+        runner.Add("Live trace control never disables externally enabled trace after post-enable Disabled or unknown state", LiveTraceControlSuite.TestPostEnableDisabledThenExternallyEnabledNeverDisables);
+        runner.Add("Live trace control blocks late enable ownership after stuck timeout or drop while preserving confirmed stop retry", LiveTraceControlSuite.TestStuckEnableLateCompletionNeverDisablesAndConfirmedStopRetryWorksUntilRevoked);
+        runner.Add("Trace options enforce safe defaults, positive time limit validation, and preserve offline loading", LiveTraceControlSuite.TestTraceOptionsDefaultsValidationAndOfflinePreservation);
+        runner.Add("Trace control toolbar, sessions strip, recovery row, and options dialog bind on STA", LiveTraceControlSuite.TestTraceControlToolbarSessionsStripAndOptionsDialogOnSta);
 
         return runner.RunAll();
     }

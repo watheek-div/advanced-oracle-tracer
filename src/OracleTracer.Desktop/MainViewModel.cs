@@ -8,21 +8,25 @@ using OracleTracer.Features.EventDetails;
 using OracleTracer.Features.Sessions;
 using OracleTracer.Features.Shared;
 using OracleTracer.Features.Toolbar;
+using OracleTracer.Features.TraceControl;
 using OracleTracer.Features.TraceEvents;
 using OracleTracer.Paths;
 using OracleTracer.Reading;
 using OracleTracer.Sessions;
+using OracleTracer.Tracing;
 
 namespace OracleTracer;
 
 public sealed class MainViewModel : ObservableObject, IDisposable
 {
     private readonly ConnectionCoordinator _connectionCoordinator;
+    private readonly LiveTraceController _traceController;
     private readonly SynchronizationContext? _uiContext;
     private readonly object _stateGate = new();
 
     private TraceOptions _traceOptions = new TraceOptions();
     private Task<SessionQueryResult> _lastRefreshTask = Task.FromResult(SessionQueryResult.NotConnected());
+    private TraceControlOperationResult? _lastDisconnectTraceResult;
     private long _sessionRequestVersion;
     private bool _isRefreshingSessions;
     private bool _disposed;
@@ -32,21 +36,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public MainViewModel(
         IOracleConnector? connector = null,
         ITraceFileProbe? traceFileProbe = null,
-        ITraceFileSource? traceFileSource = null)
+        ITraceFileSource? traceFileSource = null,
+        Func<TimeSpan, CancellationToken, Task>? traceDelayAsync = null,
+        TimeSpan? traceOperationTimeout = null,
+        TimeSpan? traceCloseCleanupTimeout = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
         _connectionCoordinator.RefreshStateChanged += OnCoordinatorRefreshStateChanged;
 
+        TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
-        SessionsPanel = new SessionsViewModel(traceFileProbe);
+        SessionsPanel = new SessionsViewModel(traceFileProbe, TraceControlPanel);
         TraceEventsPanel = new TraceEventsViewModel(traceFileSource);
         EventDetailsPanel = new EventDetailsViewModel();
 
+        _traceController = new LiveTraceController(
+            _connectionCoordinator,
+            () => SessionsPanel.TracePathPanel.Policy,
+            traceFileProbe,
+            traceFileSource,
+            traceDelayAsync,
+            traceOperationTimeout,
+            traceCloseCleanupTimeout);
+        _traceController.StateChanged += OnTraceControlStateChanged;
+
         SessionsPanel.SelectedSessionChanged += (_, _) =>
         {
-            Toolbar.NotifySelectedSessionChanged();
+            UpdateToolbarSelectedSessionEligibility();
             OnPropertyChanged(nameof(FooterSessionText));
+            OnPropertyChanged(nameof(CanStartTrace));
         };
 
         TraceEventsPanel.SelectedEventChanged += (_, _) =>
@@ -82,6 +101,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public SessionsViewModel SessionsPanel { get; }
     public TraceEventsViewModel TraceEventsPanel { get; }
     public EventDetailsViewModel EventDetailsPanel { get; }
+    public TraceControlViewModel TraceControlPanel { get; }
+    public LiveTraceController TraceController => _traceController;
 
     public ObservableCollection<SessionRow> Sessions => SessionsPanel.Sessions;
     public ObservableCollection<TraceEventRow> TraceEvents => TraceEventsPanel.TraceEvents;
@@ -101,10 +122,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool CanRefreshSessions => Toolbar.CanRefresh;
+    public bool CanStartTrace => Toolbar.CanStartTrace;
+    public bool CanStopTrace => Toolbar.CanStopTrace;
     public bool CanConfigureTraceOptions => Toolbar.CanConfigureTraceOptions;
     public bool CanOpenTraceFile => Toolbar.CanOpenTraceFile;
     public bool CanFilterSessions => SessionsPanel.CanFilterSessions;
     public bool CanFilterEvents => TraceEventsPanel.CanFilterEvents;
+    public bool NeedsCloseCleanup => _traceController.NeedsCloseCleanup;
+    public LiveTraceBaseline? RetainedTraceBaseline => _traceController.RetainedBaseline;
+    public TraceControlOperationResult? LastDisconnectTraceResult => _lastDisconnectTraceResult;
 
     public string ConnectionStatusText => Toolbar.ConnectionStatusText;
     public string SelectedTraceFileName => TraceEventsPanel.SelectedTraceFileName;
@@ -184,7 +210,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return Task.FromResult(SessionQueryResult.NotConnected());
             }
 
-            if (_isRefreshingSessions || _connectionCoordinator.IsRefreshingSessions)
+            if (_isRefreshingSessions || _connectionCoordinator.IsRefreshingSessions || _traceController.IsTransitioning)
             {
                 return Task.FromResult(SessionQueryResult.Busy(_connectionCoordinator.ConnectionGeneration));
             }
@@ -203,6 +229,75 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         return task;
     }
 
+    public Task<TraceControlOperationResult> StartTraceAsync(
+        TraceStartOptions? optionsOverride = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (IsDisposed)
+        {
+            return Task.FromResult(new TraceControlOperationResult(
+                TraceControlOperationStatus.Rejected,
+                _traceController.Phase,
+                "The application is closing."));
+        }
+
+        SessionRow? selected = SessionsPanel.SelectedSession;
+        DatabaseIdentity? identity = _connectionCoordinator.Identity;
+        long generation = _connectionCoordinator.ConnectionGeneration;
+
+        if (!_connectionCoordinator.IsConnected || _connectionCoordinator.IsDisconnecting || identity is null)
+        {
+            return Task.FromResult(new TraceControlOperationResult(
+                TraceControlOperationStatus.Rejected,
+                _traceController.Phase,
+                "Connect to an Oracle database before starting trace."));
+        }
+
+        if (selected is null)
+        {
+            return Task.FromResult(new TraceControlOperationResult(
+                TraceControlOperationStatus.Rejected,
+                _traceController.Phase,
+                "Select a dedicated user session before starting trace."));
+        }
+
+        var target = new TraceTargetPin(
+            generation,
+            identity,
+            selected.Sid,
+            selected.SerialNumber,
+            selected.TraceFile);
+        var sessionSnapshot = new OracleSessionInfo(
+            selected.Sid,
+            selected.SerialNumber,
+            selected.Username,
+            selected.Machine,
+            selected.Program,
+            selected.Status,
+            selected.SqlId,
+            selected.SqlTrace,
+            selected.TraceFile,
+            selected.Server);
+        TraceStartOptions startOptions = optionsOverride ?? _traceOptions.ToTraceStartOptions();
+        return _traceController.StartTraceAsync(target, sessionSnapshot, startOptions, cancellationToken);
+    }
+
+    public Task<TraceControlOperationResult> StopTraceAsync(
+        TraceStopReason reason = TraceStopReason.Manual,
+        TimeSpan? timeoutOverride = null) =>
+        _traceController.StopTraceAsync(reason, timeoutOverride);
+
+    public Task<TraceControlOperationResult> StopTraceForCloseAsync(TimeSpan? timeoutOverride = null) =>
+        _traceController.StopForConnectionReleaseAsync(
+            TraceStopReason.ApplicationClose,
+            timeoutOverride ?? _traceController.CloseCleanupTimeout);
+
+    public Task<TraceControlOperationResult> CheckTraceStatusAsync(CancellationToken cancellationToken = default) =>
+        _traceController.CheckStatusAsync(cancellationToken);
+
+    public TraceControlOperationResult ClearTraceWarning() =>
+        _traceController.ClearWarning();
+
     public void CancelSessionRefresh()
     {
         _connectionCoordinator.CancelSessionRefresh();
@@ -216,6 +311,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public async Task DisconnectAsync()
     {
+        long previousGeneration = _connectionCoordinator.ConnectionGeneration;
+        _lastDisconnectTraceResult = null;
+
+        if (_traceController.NeedsCloseCleanup || _traceController.Phase == TraceControlPhase.Unconfirmed)
+        {
+            _lastDisconnectTraceResult = await _traceController.StopForConnectionReleaseAsync(
+                TraceStopReason.Disconnect,
+                _traceController.CloseCleanupTimeout);
+        }
+
         lock (_stateGate)
         {
             _sessionRequestVersion++;
@@ -225,6 +330,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Task disconnectTask = _connectionCoordinator.DisconnectAsync();
         NotifyConnectionState();
         await disconnectTask;
+        _traceController.NotifyDisconnected(previousGeneration);
         NotifyConnectionState();
     }
 
@@ -243,6 +349,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _connectionCoordinator.RefreshStateChanged -= OnCoordinatorRefreshStateChanged;
+        _traceController.StateChanged -= OnTraceControlStateChanged;
+        _traceController.Dispose();
         TraceEventsPanel.Dispose();
         SessionsPanel.TracePathPanel.Dispose();
         _connectionCoordinator.Dispose();
@@ -421,12 +529,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 DatabaseIdentity identity =
                     result.Identity ?? _connectionCoordinator.Identity ?? new DatabaseIdentity(null, null);
                 SessionsPanel.ApplySessions(identity, result.Sessions);
+                UpdateToolbarSelectedSessionEligibility();
                 OnPropertyChanged(nameof(CanFilterSessions));
+                OnPropertyChanged(nameof(CanStartTrace));
                 OnPropertyChanged(nameof(FooterSessionText));
+                if (_traceController.Phase == TraceControlPhase.Tracing)
+                {
+                    _ = _traceController.NotifySessionsRefreshedAsync(generation, identity, result.Sessions);
+                }
+
                 break;
             case SessionQueryStatus.Failed:
             case SessionQueryStatus.TimedOut:
                 SessionsPanel.SetError(result.Message);
+                if (OracleConnectionErrorMapper.IsConnectionLossSafeMessage(result.Message) &&
+                    _traceController.NeedsCloseCleanup)
+                {
+                    _traceController.NotifyConnectionLost(generation, result.Message);
+                }
+
                 break;
             case SessionQueryStatus.Canceled:
                 break;
@@ -467,6 +588,95 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         UpdateRefreshState(IsRefreshingSessions);
     }
 
+    private void OnTraceControlStateChanged(object? sender, TraceControlStateSnapshot snapshot)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+        {
+            _uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<MainViewModel, TraceControlStateSnapshot>)state!;
+                    tuple.Item1.ApplyTraceControlSnapshot(tuple.Item2);
+                },
+                Tuple.Create(this, snapshot));
+            return;
+        }
+
+        ApplyTraceControlSnapshot(snapshot);
+    }
+
+    private void ApplyTraceControlSnapshot(TraceControlStateSnapshot snapshot)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        TraceControlPanel.ApplySnapshot(snapshot, marshalToUi: false);
+        Toolbar.UpdateTraceControlState(snapshot);
+        OnPropertyChanged(nameof(CanRefreshSessions));
+        OnPropertyChanged(nameof(CanStartTrace));
+        OnPropertyChanged(nameof(CanStopTrace));
+        OnPropertyChanged(nameof(CanConfigureTraceOptions));
+        OnPropertyChanged(nameof(NeedsCloseCleanup));
+    }
+
+    private void UpdateToolbarSelectedSessionEligibility()
+    {
+        SessionRow? selected = SessionsPanel.SelectedSession;
+        if (selected is null)
+        {
+            Toolbar.UpdateSelectedSessionEligibility(false, "Select a dedicated user session to start tracing.");
+            return;
+        }
+
+        if (selected.Sid <= 0 || selected.SerialNumber <= 0)
+        {
+            Toolbar.UpdateSelectedSessionEligibility(false, "Selected session does not have valid SID and SERIAL# values.");
+            return;
+        }
+
+        if (!string.Equals(selected.Server, OracleSessionStateRow.DedicatedServerMode, StringComparison.OrdinalIgnoreCase))
+        {
+            Toolbar.UpdateSelectedSessionEligibility(
+                false,
+                "Trace control supports Dedicated Oracle sessions only (selected mode: " + selected.Server + ").");
+            return;
+        }
+
+        if (string.Equals(selected.Status, "Killed", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(selected.Status, "Sniped", StringComparison.OrdinalIgnoreCase))
+        {
+            Toolbar.UpdateSelectedSessionEligibility(
+                false,
+                "The selected session is " + selected.Status + " and cannot be traced.");
+            return;
+        }
+
+        if (string.Equals(selected.SqlTrace, "Enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            Toolbar.UpdateSelectedSessionEligibility(
+                false,
+                "SQL trace is already enabled for this session. Existing traces are protected.");
+            return;
+        }
+
+        if (!string.Equals(selected.SqlTrace, "Disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            Toolbar.UpdateSelectedSessionEligibility(
+                false,
+                "SQL trace state is unknown. Refresh sessions to confirm tracing is disabled.");
+            return;
+        }
+
+        Toolbar.UpdateSelectedSessionEligibility(true);
+    }
+
     private void UpdateRefreshState(bool isRefreshing)
     {
         if (IsDisposed)
@@ -479,6 +689,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SessionsPanel.SetRefreshing(effective);
         OnPropertyChanged(nameof(IsRefreshingSessions));
         OnPropertyChanged(nameof(CanRefreshSessions));
+        OnPropertyChanged(nameof(CanStartTrace));
         OnPropertyChanged(nameof(CanFilterSessions));
     }
 
@@ -501,18 +712,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             isDisconnecting,
             identity);
         Toolbar.UpdateRefreshState(isRefreshing);
+        Toolbar.UpdateTraceControlState(_traceController.Snapshot);
         SessionsPanel.UpdateConnectionState(isConnected, isConnecting, isDisconnecting, identity);
         SessionsPanel.SetRefreshing(isRefreshing);
+        UpdateToolbarSelectedSessionEligibility();
 
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(IsConnectionBusy));
         OnPropertyChanged(nameof(IsDisconnecting));
         OnPropertyChanged(nameof(IsRefreshingSessions));
         OnPropertyChanged(nameof(CanRefreshSessions));
+        OnPropertyChanged(nameof(CanStartTrace));
+        OnPropertyChanged(nameof(CanStopTrace));
         OnPropertyChanged(nameof(CanConfigureTraceOptions));
         OnPropertyChanged(nameof(CanOpenTraceFile));
         OnPropertyChanged(nameof(CanFilterSessions));
         OnPropertyChanged(nameof(ConnectionStatusText));
         OnPropertyChanged(nameof(FooterSessionText));
+        OnPropertyChanged(nameof(NeedsCloseCleanup));
     }
 }

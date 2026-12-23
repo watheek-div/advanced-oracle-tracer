@@ -101,9 +101,10 @@
                                 Style="{StaticResource ToolbarPrimaryButtonStyle}"
                                 IsEnabled="{Binding CanStartTrace}"
                                 Margin="0,0,7,0"
-                                ToolTip="Start trace — connect and select a session first (live tracing pending)."
+                                ToolTip="{Binding StartTraceToolTip}"
                                 AutomationProperties.Name="Start trace"
-                                AutomationProperties.HelpText="Live tracing is not yet implemented.">
+                                AutomationProperties.HelpText="{Binding StartTraceToolTip}"
+                                Click="StartTraceButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center">
                                     <Canvas Width="24" Height="24">
@@ -119,9 +120,10 @@
                                 Style="{StaticResource ToolbarStopButtonStyle}"
                                 IsEnabled="{Binding CanStopTrace}"
                                 Margin="0,0,7,0"
-                                ToolTip="Stop — no trace is currently running."
+                                ToolTip="{Binding StopTraceToolTip}"
                                 AutomationProperties.Name="Stop trace"
-                                AutomationProperties.HelpText="No trace is currently running.">
+                                AutomationProperties.HelpText="{Binding StopTraceToolTip}"
+                                Click="StopTraceButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="12" Height="12" Margin="0,0,7,0" VerticalAlignment="Center">
                                     <Canvas Width="24" Height="24">
@@ -138,7 +140,7 @@
                                 IsEnabled="{Binding CanConfigureTraceOptions}"
                                 ToolTip="{Binding TraceOptionsToolTip}"
                                 AutomationProperties.Name="Trace options"
-                                AutomationProperties.HelpText="Configure trace preferences for future live tracing."
+                                AutomationProperties.HelpText="Configure waits, bind capture, and optional time limit for live trace control."
                                 Click="TraceOptionsButton_Click">
                             <Viewbox Width="15" Height="15" VerticalAlignment="Center">
                                 <Canvas Width="24" Height="24">
@@ -228,7 +230,7 @@
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
-                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing is available; live tracing and export are pending." />
+                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing and live session trace control are available; live event display and export are pending." />
                 <TextBlock Text="·"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"

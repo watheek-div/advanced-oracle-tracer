@@ -2,7 +2,7 @@
 
 A Windows desktop tool in development for tracing selected Oracle sessions and inspecting SQL trace files.
 
-[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database, listing/searching/filtering/refreshing user sessions, session trace-path resolution/mapping, and opening/parsing local `.trc` files offline without logging in. Live tracing, trace control, and export are not yet implemented.
+[Open the HTML prototype](docs/prototype/index.html) locally in a browser. It uses simulated sessions and supports basic local trace previews. The WPF application supports connecting to an Oracle database, listing/searching/filtering/refreshing user sessions, session trace-path resolution/mapping, safe live session trace control (`DBMS_MONITOR.SESSION_TRACE_ENABLE` / `SESSION_TRACE_DISABLE` with baseline offset retention), and opening/parsing local `.trc` files offline without logging in. Live trace event display (#13) and export are not yet implemented.
 
 ![Single-screen prototype with simulated sessions and SQL events](docs/prototype/preview.png)
 
@@ -35,14 +35,14 @@ The test harness uses synthetic settings and test doubles only. It does not open
 .\tests\OracleTracer.Tests\bin\Release\net48\OracleTracer.Tests.exe
 ```
 
-The runner runs all 93 checks (the existing 83 checks plus 10 offline trace loading, view-model, stale-result, and STA binding checks), including the separate WPF STA checks and the non-UI Core/Oracle/TraceEngine checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, `Suites/TraceEngine`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`.
+The runner runs all 115 checks (the existing 93 checks plus 22 trace-control command, error-mapping, coordinator-serialization, fake-controller, ownership-verification, recovery, and WPF STA checks), including the separate WPF STA checks and the non-UI Core/Oracle/TraceEngine checks, prints `PASS`/`FAIL` lines, and returns exit code `0` only when every check passes (nonzero on any failure). Suites live under `Suites/Core`, `Suites/Oracle`, `Suites/TraceEngine`, and `Suites/Desktop`; reusable test doubles live under `TestDoubles`.
 
-The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping (connection and session queries including `ORA-00942`/`ORA-01031`), connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, blocking open/close/session-query behavior, deferred disposal race safety, missing process data, search and status filters, counts, empty results, SID reuse, instance mismatch, selection changes during refresh, stale refresh after disconnect/reconnect, offline `.trc` selection preservation, and STA control bindings.
+The tests cover service name and SID descriptors, input and injection validation, credential safety, safe error mapping (connection, session queries, and trace control including `ORA-00030`/`ORA-00942`/`ORA-01031`/`ORA-06550`/`ORA-03113`), connect success and failure, cancel, timeout, disconnect, late completion cleanup, concurrent attempts, blocking open/close/session-query behavior, deferred disposal race safety, exclusive connection command serialization, bound PL/SQL trace commands without interpolation or direct `BOOLEAN` binding, baseline-before-enable ordering, absent trace files (`WaitingForFile`), pre-existing/unknown trace protection, SID reuse/missing/ambiguous/cross-instance/non-dedicated rejection, uncertain enable/stop recovery guidance, auto-stop timeouts, session exit and connection loss handling, bounded disconnect/close cleanup, safe option defaults (`binds` off by default, optional time limit), missing process data, search and status filters, counts, empty results, selection changes during refresh, stale refresh after disconnect/reconnect, offline `.trc` selection preservation, and STA control bindings.
 
 ## Offline versus live Oracle limitations
 
 - **Offline:** automated tests, the `--check` startup smoke check, and the browser prototype never contact a database or network. Tests use synthetic values; `--check` instantiates driver objects and lays out the main window without opening a connection. **Open .trc** (`Ctrl+O`) requires no Oracle login or database connection and reads the selected trace file strictly read-only from byte 0 off the UI thread, parses it incrementally in memory without logging or persisting contents, supports cancellation, search/filtering, bind/wait/error/raw inspection, and copyable text; selecting a file on a mapped drive or UNC path may still access its backing network share.
-- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target, run the `USERENV` identity query (requires `CREATE SESSION`), and then query local-instance user sessions from `V$SESSION` with `LEFT JOIN V$PROCESS` (requires read privileges on `SYS.V_$SESSION` and `SYS.V_$PROCESS`, or `SELECT_CATALOG_ROLE`). Live connectivity, identity/session query results, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Live tracing, trace control, and export remain unimplemented.
+- **Live Oracle:** real connection attempts use the bundled `Oracle.ManagedDataAccess` 19.33.0 driver against the stated Oracle 11g R2 target, run the `USERENV` identity query (requires `CREATE SESSION`), query local-instance user sessions from `V$SESSION` with `LEFT JOIN V$PROCESS` (requires read privileges on `SYS.V_$SESSION` and `SYS.V_$PROCESS`, or `SELECT_CATALOG_ROLE`), and enable/disable SQL trace on a pinned dedicated user session via bound `DBMS_MONITOR.SESSION_TRACE_ENABLE` / `SESSION_TRACE_DISABLE` (requires `EXECUTE` on `SYS.DBMS_MONITOR`). Live connectivity, identity/session query results, `DBMS_MONITOR` execution, and real Oracle error codes are untested in this repository; verify them with the manual checklist below in an authorized environment. Live trace event display (#13) and export remain unimplemented.
 
 See [docs/architecture.md](docs/architecture.md) for the full dependency and limitation details.
 
@@ -80,13 +80,38 @@ GRANT SELECT ON SYS.V_$SESSION TO <user>;
 GRANT SELECT ON SYS.V_$PROCESS TO <user>;
 ```
 
-Without these grants Oracle typically reports `ORA-00942` (or `ORA-01031`), which the UI displays as a safe plain-text error message. Live tracing, trace control, and export remain unavailable until later issues. Offline `.trc` opening/parsing and `--check` continue to work without a database.
+Without these grants Oracle typically reports `ORA-00942` (or `ORA-01031`), which the UI displays as a safe plain-text error message. Live trace event display (#13) and export remain unavailable until later issues. Offline `.trc` opening/parsing and `--check` continue to work without a database.
+
+## Live session trace control and privileges
+
+**Start trace** and **Stop** control SQL trace on the selected **dedicated** `USER` session on the connected instance using Oracle 11g R2 compatible bound PL/SQL blocks (`BindByName = true`, `OracleDbType.Int32` parameters, zero string interpolation):
+
+- `DBMS_MONITOR.SESSION_TRACE_ENABLE` converts numeric `:p_waits` and `:p_binds` (`1`/`0`) to PL/SQL `BOOLEAN` locals inside the anonymous block (avoiding direct `OracleDbType.Boolean` binding issues on Oracle 11g R2).
+- `DBMS_MONITOR.SESSION_TRACE_DISABLE` accepts bound `:p_sid` and `:p_serial`.
+- **Target pinning and revalidation:** the target is pinned to connection generation, `DB_NAME`, `INSTANCE_NAME`, `SID`, and `SERIAL#`, and revalidated via a bound `V$SESSION` / `V$PROCESS` query immediately before enable and disable. Missing, ambiguous, reused-SID, cross-instance, non-`USER`, non-`DEDICATED`, `KILLED`/`SNIPED`, and already-traced or unknown-state sessions are rejected; existing traces are protected and never disabled.
+- **Baseline capture:** before enabling, the authorized `TracePathResolver` and `IncrementalTraceReader` capture the initial byte offset (or `WaitingForFile` at offset `0` if the trace file does not yet exist) and retain the reader/baseline for future #13 live event display.
+- **Options and privacy:** `waits` defaults to **On**, `binds` defaults to **Off** (because bind values written to server trace files can contain sensitive data), and the optional positive time limit (`1–60` minutes) is **Off** by default.
+- **Serialization, ownership, and recovery:** `ConnectionCoordinator` prevents concurrent commands on the same `OracleConnection`. Post-enable and post-disable server checks verify `V$SESSION.SQL_TRACE`. Trace ownership (allowing automatic/manual **Stop** and bounded disconnect/close cleanup to call `DBMS_MONITOR.SESSION_TRACE_DISABLE`) is established **only** after `SESSION_TRACE_ENABLE` completes successfully **and** the immediate post-enable server check verifies a matching `SQL_TRACE = ENABLED` target session. Ownership is never inferred from a later `Enabled` status check alone. On uncertain/failed enable, timeout, cancellation, stuck transition, late completion after timeout/connection loss, post-enable `Disabled`/`Unknown`/mismatch, or failed post-enable check, the UI enters an explicit plain-text **Unconfirmed** state with automatic stop disabled, selectable `DBMS_MONITOR.SESSION_TRACE_DISABLE(...)` recovery guidance stating that ownership must be verified manually with a DBA before disabling, **Check status**, and **Clear warning**. Already-confirmed owned traces keep stop retry enabled after a failed stop until confirmed `Disabled` or session exit/reused `SID`, at which point ownership is revoked. Disconnect and window close perform bounded responsive cleanup only for confirmed owned traces (or cancel pending pre-enable validation) before releasing the connection.
+
+**Required privileges (in addition to `CREATE SESSION`, `SELECT ON SYS.V_$SESSION`, and `SELECT ON SYS.V_$PROCESS`):**
+
+```sql
+GRANT EXECUTE ON SYS.DBMS_MONITOR TO <user>;
+```
+
+Note: Oracle 11g R2 `SYS.DBMS_MONITOR` grants should be issued by a DBA to an authorized least-privilege test account only (or via an approved DBA/catalog role). Without `EXECUTE ON SYS.DBMS_MONITOR`, Oracle typically reports `ORA-01031` or `ORA-06550`.
+
+**Known limitations:**
+
+- **Untested live against Oracle 11.2 R2:** all automated checks use synthetic in-memory fakes. Real `DBMS_MONITOR` execution, privileges, `V$SESSION.SQL_TRACE` visibility timing, and file permissions must be verified manually in an authorized environment.
+- **Client-side timer only:** the optional auto-stop time limit runs inside the WPF client process only. It does **not** survive a client crash, forced termination, OS sleep, or lost network connection.
+- **No live display or export yet:** #12 controls trace start/stop and retains the pre-enable baseline only; live tailing/display (#13) and export are not implemented.
 
 ### Verification status
 
 - Offline automated tests: compile and run via `.\build.ps1` and `.\tests\OracleTracer.Tests\bin\Release\net48\OracleTracer.Tests.exe` (coordinator/local runner verifies results).
 - `--check` startup check: runs via `.\build.ps1` without a database connection.
-- Live Oracle 11.2 R2 connection and session listing: **untested in this repository**. Real database connectivity, identity/session query results, and Oracle error codes have not been verified against a live server. Other Oracle versions are also untested.
+- Live Oracle 11.2 R2 connection, session listing, and `DBMS_MONITOR` trace control: **untested in this repository**. Real database connectivity, identity/session query results, `DBMS_MONITOR` calls, and Oracle error codes have not been verified against a live server. Other Oracle versions are also untested.
 
 ### Manual verification checklist (authorized Oracle 11.2 environment)
 
@@ -108,3 +133,10 @@ Use only an authorized test environment and a least-privilege test account. Do n
 14. If the authorized environment can simulate an unresponsive listener or slow query, confirm the attempt ends with a timeout message and the window remains responsive.
 15. Close the application while connected, while a connection is pending, and while a refresh is pending; confirm the process exits without hanging.
 16. Confirm no passwords appear in the UI, logs, trace options, or any saved file.
+17. *(Trace control — authorized Oracle 11.2 test account with `EXECUTE ON SYS.DBMS_MONITOR` and a configured trace path mapping or direct local access):* open **Trace options** and confirm **Capture wait events** is checked, **Capture bind values** is unchecked with the sensitive-data warning visible, and the optional time limit is unchecked with the client-timer crash limitation visible; try `0` or `-1` when enabled and confirm validation rejects it.
+18. Select a non-dedicated session (if present) and a session whose `SQL_TRACE` is already `Enabled`; confirm **Start trace** is disabled and pre-existing traces cannot be modified or stopped.
+19. With a dedicated test user session whose `SQL_TRACE` is `Disabled` and whose `TRACEFILE` path resolves (existing or not-yet-created), click **Start trace**, verify `V$SESSION.SQL_TRACE` becomes `ENABLED` on the server, verify the `Trace control` status row reports the captured baseline offset (or absent file at offset `0`), and verify `Open .trc` offline loading remains intact.
+20. Click **Stop** and confirm `V$SESSION.SQL_TRACE` returns to `DISABLED`; repeat using a short time limit (1 min) to verify client-side auto-stop works when the client stays open and connected.
+21. Test **Start trace** with an account lacking `EXECUTE ON SYS.DBMS_MONITOR` and confirm a safe privilege error (`ORA-01031` or `ORA-06550`) appears without raw exception details or credentials.
+22. Disconnect or close the window while a trace is active and confirm bounded cleanup disables tracing on the server; simulate connection loss (e.g., disable network in test lab) and confirm the UI shows the plain-text **Unconfirmed** warning with selectable `DBMS_MONITOR.SESSION_TRACE_DISABLE(...)` recovery SQL, **Check status**, and **Clear warning**.
+23. Verify layout at minimum size (760x460) remains plain text only (no badges, chips, status dots, or glow) and that the **Trace control** and recovery guidance rows wrap/scroll cleanly without clipping.

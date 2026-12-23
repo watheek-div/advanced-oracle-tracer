@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -8,6 +9,7 @@ using Microsoft.Win32;
 using OracleTracer.Connection;
 using OracleTracer.Reading;
 using OracleTracer.Sessions;
+using OracleTracer.Tracing;
 
 namespace OracleTracer;
 
@@ -17,12 +19,20 @@ public partial class MainWindow : Window
     private DispatcherTimer? _noticeTimer;
     private bool _suppressNextRefreshNotice;
     private long _traceLoadNoticeVersion;
+    private bool _closeCleanupInFlight;
+    private long _acknowledgedFailedCleanupTraceInstanceId;
 
     public MainWindow()
+        : this(new MainViewModel())
+    {
+    }
+
+    public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
-        _viewModel = new MainViewModel();
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _viewModel.SessionRefreshCompleted += SessionRefreshCompleted_Handler;
+        _viewModel.TraceController.StateChanged += TraceControlStateChanged_Handler;
         DataContext = _viewModel;
     }
 
@@ -34,12 +44,106 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        if (_closeCleanupInFlight)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        SyncFailedCleanupAcknowledgment();
+        if (_viewModel.NeedsCloseCleanup)
+        {
+            ResetFailedCleanupAcknowledgment();
+            e.Cancel = true;
+            _ = CleanupAndCloseAsync();
+            return;
+        }
+
         _traceLoadNoticeVersion++;
         _viewModel.CancelConnect();
         _viewModel.CancelSessionRefresh();
         _viewModel.CancelTracePathResolution();
         _viewModel.CancelTraceFileLoad();
         base.OnClosing(e);
+    }
+
+    private async Task CleanupAndCloseAsync()
+    {
+        _closeCleanupInFlight = true;
+        long cleanupTraceInstanceId = _viewModel.TraceController.TraceInstanceId;
+        ShowNotice("Stopping active trace before closing…");
+        TraceControlOperationResult result;
+        try
+        {
+            result = await _viewModel.StopTraceForCloseAsync();
+        }
+        catch (Exception)
+        {
+            _closeCleanupInFlight = false;
+            AcknowledgeFailedCleanupAttempt(cleanupTraceInstanceId);
+            ShowNotice("Trace cleanup failed before closing. Review recovery guidance before closing again.");
+            return;
+        }
+
+        _closeCleanupInFlight = false;
+        if (result.Phase == TraceControlPhase.Idle)
+        {
+            ResetFailedCleanupAcknowledgment();
+            Close();
+            return;
+        }
+
+        // Keep window open once so the user cannot miss unconfirmed trace recovery guidance.
+        // Scope acknowledgment strictly to this failed unconfirmed attempt; never bypass stop for starting or active traces.
+        if (result.Phase == TraceControlPhase.Unconfirmed && !_viewModel.NeedsCloseCleanup)
+        {
+            AcknowledgeFailedCleanupAttempt(cleanupTraceInstanceId);
+            ShowNotice("Trace stop could not be confirmed. Review recovery guidance before closing again.");
+            return;
+        }
+
+        ResetFailedCleanupAcknowledgment();
+        ShowNotice("Trace cleanup did not finish before closing. Stop must complete or be confirmed before closing.");
+    }
+
+    private void TraceControlStateChanged_Handler(object? sender, TraceControlStateSnapshot snapshot)
+    {
+        long acknowledgedId = Volatile.Read(ref _acknowledgedFailedCleanupTraceInstanceId);
+        if (acknowledgedId != 0 &&
+            (snapshot.Phase != TraceControlPhase.Unconfirmed ||
+             _viewModel.TraceController.TraceInstanceId != acknowledgedId))
+        {
+            ResetFailedCleanupAcknowledgment();
+        }
+    }
+
+    private void ResetFailedCleanupAcknowledgment() =>
+        Interlocked.Exchange(ref _acknowledgedFailedCleanupTraceInstanceId, 0);
+
+    private void SyncFailedCleanupAcknowledgment()
+    {
+        long acknowledgedId = Volatile.Read(ref _acknowledgedFailedCleanupTraceInstanceId);
+        if (acknowledgedId != 0 &&
+            (_viewModel.NeedsCloseCleanup ||
+             _viewModel.TraceController.Phase != TraceControlPhase.Unconfirmed ||
+             _viewModel.TraceController.TraceInstanceId != acknowledgedId))
+        {
+            ResetFailedCleanupAcknowledgment();
+        }
+    }
+
+    private void AcknowledgeFailedCleanupAttempt(long cleanupTraceInstanceId)
+    {
+        if (cleanupTraceInstanceId > 0 &&
+            !_viewModel.NeedsCloseCleanup &&
+            _viewModel.TraceController.Phase == TraceControlPhase.Unconfirmed &&
+            _viewModel.TraceController.TraceInstanceId == cleanupTraceInstanceId)
+        {
+            Interlocked.Exchange(ref _acknowledgedFailedCleanupTraceInstanceId, cleanupTraceInstanceId);
+            return;
+        }
+
+        ResetFailedCleanupAcknowledgment();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -50,6 +154,7 @@ public partial class MainWindow : Window
             _noticeTimer = null;
         }
 
+        _viewModel.TraceController.StateChanged -= TraceControlStateChanged_Handler;
         _viewModel.SessionRefreshCompleted -= SessionRefreshCompleted_Handler;
         _viewModel.Dispose();
         base.OnClosed(e);
@@ -116,7 +221,24 @@ public partial class MainWindow : Window
         if (_viewModel.IsConnected)
         {
             await _viewModel.DisconnectAsync();
-            ShowNotice("Disconnected from Oracle.");
+            TraceControlOperationResult? traceResult = _viewModel.LastDisconnectTraceResult;
+            if (traceResult is not null && traceResult.Status == TraceControlOperationStatus.Unconfirmed)
+            {
+                ShowNotice("Disconnected, but trace stop was unconfirmed. Review recovery guidance.");
+            }
+            else if (traceResult is not null && traceResult.Phase == TraceControlPhase.Unconfirmed)
+            {
+                ShowNotice("Disconnected with an unconfirmed trace warning. Review recovery guidance and verify manually with a DBA.");
+            }
+            else if (traceResult is not null && traceResult.Status == TraceControlOperationStatus.Stopped)
+            {
+                ShowNotice("Trace stopped and disconnected from Oracle.");
+            }
+            else
+            {
+                ShowNotice("Disconnected from Oracle.");
+            }
+
             return;
         }
 
@@ -162,6 +284,71 @@ public partial class MainWindow : Window
 
     private async void RefreshRequested_Handler(object? sender, EventArgs e) =>
         await RefreshSessionsInteractiveAsync();
+
+    private async void StartTraceRequested_Handler(object? sender, EventArgs e)
+    {
+        if (!_viewModel.CanStartTrace)
+        {
+            return;
+        }
+
+        try
+        {
+            TraceControlOperationResult result = await _viewModel.StartTraceAsync();
+            ShowNotice(result.Message);
+        }
+        catch (Exception)
+        {
+            ShowNotice("Start trace failed unexpectedly. Check session trace state before retrying.");
+        }
+    }
+
+    private async void StopTraceRequested_Handler(object? sender, EventArgs e)
+    {
+        if (!_viewModel.CanStopTrace)
+        {
+            return;
+        }
+
+        try
+        {
+            TraceControlOperationResult result = await _viewModel.StopTraceAsync();
+            ShowNotice(result.Message);
+        }
+        catch (Exception)
+        {
+            ShowNotice("Stop trace failed unexpectedly. Verify session trace state in Oracle.");
+        }
+    }
+
+    private async void CheckTraceStatusRequested_Handler(object? sender, EventArgs e)
+    {
+        if (!_viewModel.TraceControlPanel.CanCheckStatus)
+        {
+            return;
+        }
+
+        try
+        {
+            TraceControlOperationResult result = await _viewModel.CheckTraceStatusAsync();
+            ShowNotice(result.Message);
+        }
+        catch (Exception)
+        {
+            ShowNotice("Could not verify trace status. Check connection and try again.");
+        }
+    }
+
+    private void ClearTraceWarningRequested_Handler(object? sender, EventArgs e)
+    {
+        if (!_viewModel.TraceControlPanel.CanClearWarning)
+        {
+            return;
+        }
+
+        TraceControlOperationResult result = _viewModel.ClearTraceWarning();
+        ShowNotice(result.Message);
+    }
 
     private void SessionRefreshCompleted_Handler(object? sender, SessionQueryResult e)
     {
@@ -238,7 +425,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() == true)
         {
             _viewModel.ApplyTraceOptions(dialog.ResultOptions);
-            ShowNotice("Trace options saved for future live tracing.");
+            ShowNotice("Trace options updated.");
         }
     }
 

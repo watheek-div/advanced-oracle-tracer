@@ -73,6 +73,17 @@ public sealed class ConnectionCoordinator : IDisposable
         }
     }
 
+    public bool IsOperationActive
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _lease?.IsOperationActive == true;
+            }
+        }
+    }
+
     public long ConnectionGeneration
     {
         get
@@ -263,7 +274,7 @@ public sealed class ConnectionCoordinator : IDisposable
                 return SessionQueryResult.NotConnected();
             }
 
-            if (_lease.IsRefreshing)
+            if (_lease.IsOperationActive)
             {
                 return SessionQueryResult.Busy(_connectionGeneration);
             }
@@ -276,7 +287,9 @@ public sealed class ConnectionCoordinator : IDisposable
             if (!lease.TryBeginRefresh(cancellation))
             {
                 cancellation.Dispose();
-                return SessionQueryResult.NotConnected();
+                return lease.IsOperationActive
+                    ? SessionQueryResult.Busy(_connectionGeneration)
+                    : SessionQueryResult.NotConnected();
             }
         }
 
@@ -410,6 +423,278 @@ public sealed class ConnectionCoordinator : IDisposable
 
             bool timedOut = completedTask == timeoutTask && !cancellationToken.IsCancellationRequested;
             return timedOut ? SessionQueryResult.TimedOut(generation) : SessionQueryResult.Canceled(generation);
+        }
+        finally
+        {
+            if (!deferCleanup)
+            {
+                Task? pendingDriverCancel = driverCancellation?.BeginComplete();
+                if (pendingDriverCancel is not null && !pendingDriverCancel.IsCompleted)
+                {
+                    Task cleanup = CompleteRefreshWhenFinishedAsync(
+                        Task.CompletedTask,
+                        pendingDriverCancel,
+                        lease,
+                        cancellation,
+                        driverCancellation!);
+                    lock (_gate)
+                    {
+                        TrackCleanupLocked(cleanup);
+                    }
+                }
+                else
+                {
+                    FinishRefresh(lease, cancellation);
+                    driverCancellation?.Dispose();
+                    SafeCancel(cancellation);
+                    cancellation.Dispose();
+                }
+            }
+        }
+    }
+
+    public async Task<bool> WaitForIdleSlotAsync(
+        long expectedGeneration,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        DateTime deadlineUtc = timeout > TimeSpan.Zero
+            ? DateTime.UtcNow + timeout
+            : DateTime.UtcNow;
+
+        while (true)
+        {
+            Task idleTask;
+            lock (_gate)
+            {
+                if (_disposed || _isDisconnecting || _lease is null || _connectionGeneration != expectedGeneration)
+                {
+                    return false;
+                }
+
+                if (!_lease.IsOperationActive)
+                {
+                    return true;
+                }
+
+                idleTask = _lease.OperationIdleTask;
+            }
+
+            TimeSpan remaining = deadlineUtc - DateTime.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            using var cancelCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task delayTask = Task.Delay(remaining, cancelCts.Token);
+            Task completed = await Task.WhenAny(idleTask, delayTask).ConfigureAwait(false);
+            if (completed == idleTask)
+            {
+                cancelCts.Cancel();
+                continue;
+            }
+
+            return false;
+        }
+    }
+
+    public async Task<OracleOperationResult<T>> RunExclusiveDatabaseOperationAsync<T>(
+        long expectedGeneration,
+        string operationLabel,
+        Func<IOracleDatabaseConnection, CancellationToken, Task<T>> operation,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        if (operation is null)
+        {
+            throw new ArgumentNullException(nameof(operation));
+        }
+
+        ConnectionLease lease;
+        long generation;
+        CancellationTokenSource cancellation;
+
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return OracleOperationResult<T>.Failed(
+                    _connectionGeneration,
+                    "The connection coordinator has been disposed.",
+                    isConnectionLoss: true);
+            }
+
+            if (_isDisconnecting || _lease is null)
+            {
+                return OracleOperationResult<T>.NotConnected();
+            }
+
+            if (_connectionGeneration != expectedGeneration)
+            {
+                return OracleOperationResult<T>.StaleConnection(expectedGeneration);
+            }
+
+            if (_lease.IsOperationActive)
+            {
+                return OracleOperationResult<T>.Busy(_connectionGeneration);
+            }
+
+            lease = _lease;
+            generation = _connectionGeneration;
+            cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+            if (!lease.TryBeginExclusiveOperation(cancellation))
+            {
+                cancellation.Dispose();
+                return lease.IsOperationActive
+                    ? OracleOperationResult<T>.Busy(_connectionGeneration)
+                    : OracleOperationResult<T>.NotConnected();
+            }
+        }
+
+        WorkerCancellationBridge? driverCancellation = null;
+        bool deferCleanup = false;
+        try
+        {
+            if (cancellation.IsCancellationRequested)
+            {
+                bool staleBeforeStart;
+                lock (_gate)
+                {
+                    staleBeforeStart = IsRefreshStaleLocked(lease, generation);
+                }
+
+                return staleBeforeStart
+                    ? OracleOperationResult<T>.StaleConnection(generation)
+                    : OracleOperationResult<T>.Canceled(generation, "The " + operationLabel + " operation was canceled.");
+            }
+
+            driverCancellation = new WorkerCancellationBridge();
+            driverCancellation.Start(cancellation.Token);
+
+            Task cancelTask = Task.Delay(Timeout.InfiniteTimeSpan, cancellation.Token);
+            Task timeoutTask = timeout > TimeSpan.Zero
+                ? Task.Delay(timeout)
+                : Task.Delay(Timeout.InfiniteTimeSpan);
+
+            Task<T> opTask;
+            try
+            {
+                CancellationToken driverToken = driverCancellation.DriverToken;
+                Func<Task<T>> opInvocation = () => operation(lease.Connection, driverToken);
+
+                Task<Task<T>> invocation = Task.Factory.StartNew(
+                    opInvocation,
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default);
+
+                opTask = invocation.Unwrap();
+                if (opTask is null)
+                {
+                    return OracleOperationResult<T>.Failed(generation, "Could not start the " + operationLabel + " operation.");
+                }
+            }
+            catch (Exception exception)
+            {
+                return OracleOperationResult<T>.Failed(
+                    generation,
+                    OracleConnectionErrorMapper.ToSafeTraceControlMessage(exception, operationLabel),
+                    OracleConnectionErrorMapper.IsConnectionLossError(exception),
+                    OracleConnectionErrorMapper.IsSessionMissingError(exception),
+                    OracleConnectionErrorMapper.IsDefinitiveEnableRejection(exception));
+            }
+
+            Task completedTask = await Task.WhenAny(opTask, cancelTask, timeoutTask).ConfigureAwait(false);
+
+            if (completedTask == opTask)
+            {
+                T value;
+                try
+                {
+                    value = await opTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    bool staleOnCancel;
+                    lock (_gate)
+                    {
+                        staleOnCancel = IsRefreshStaleLocked(lease, generation);
+                    }
+
+                    return staleOnCancel
+                        ? OracleOperationResult<T>.StaleConnection(generation)
+                        : OracleOperationResult<T>.Canceled(generation, "The " + operationLabel + " operation was canceled.");
+                }
+                catch (Exception exception)
+                {
+                    bool staleOnError;
+                    lock (_gate)
+                    {
+                        staleOnError = IsRefreshStaleLocked(lease, generation);
+                    }
+
+                    return staleOnError
+                        ? OracleOperationResult<T>.StaleConnection(generation)
+                        : OracleOperationResult<T>.Failed(
+                            generation,
+                            OracleConnectionErrorMapper.ToSafeTraceControlMessage(exception, operationLabel),
+                            OracleConnectionErrorMapper.IsConnectionLossError(exception),
+                            OracleConnectionErrorMapper.IsSessionMissingError(exception),
+                            OracleConnectionErrorMapper.IsDefinitiveEnableRejection(exception));
+                }
+
+                bool staleOnSuccess;
+                lock (_gate)
+                {
+                    staleOnSuccess = IsRefreshStaleLocked(lease, generation);
+                }
+
+                if (staleOnSuccess)
+                {
+                    return OracleOperationResult<T>.StaleConnection(generation);
+                }
+
+                if (cancellation.IsCancellationRequested)
+                {
+                    return OracleOperationResult<T>.Canceled(generation, "The " + operationLabel + " operation was canceled.");
+                }
+
+                return OracleOperationResult<T>.Success(generation, value);
+            }
+
+            deferCleanup = true;
+            SafeCancel(cancellation);
+
+            Task? pendingDriverCancel = driverCancellation.BeginComplete();
+            Task cleanup = CompleteRefreshWhenFinishedAsync(
+                opTask,
+                pendingDriverCancel,
+                lease,
+                cancellation,
+                driverCancellation);
+            bool staleOnAbort;
+            lock (_gate)
+            {
+                TrackCleanupLocked(cleanup);
+                staleOnAbort = IsRefreshStaleLocked(lease, generation);
+            }
+
+            if (staleOnAbort)
+            {
+                return OracleOperationResult<T>.StaleConnection(generation);
+            }
+
+            bool timedOut = completedTask == timeoutTask && !cancellationToken.IsCancellationRequested;
+            return timedOut
+                ? OracleOperationResult<T>.TimedOut(generation, "The " + operationLabel + " operation timed out.")
+                : OracleOperationResult<T>.Canceled(generation, "The " + operationLabel + " operation was canceled.");
         }
         finally
         {
@@ -758,7 +1043,9 @@ public sealed class ConnectionCoordinator : IDisposable
         private readonly TaskCompletionSource<object?> _disposedTcs =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        private TaskCompletionSource<object?>? _operationIdleTcs;
         private int _activeOps;
+        private bool _isOperationActive;
         private bool _isRefreshing;
         private CancellationTokenSource? _activeRefreshCancellation;
         private bool _disposeRequested;
@@ -773,6 +1060,19 @@ public sealed class ConnectionCoordinator : IDisposable
 
         public Task DisposedTask => _disposedTcs.Task;
 
+        public Task OperationIdleTask
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _isOperationActive && _operationIdleTcs is not null
+                        ? _operationIdleTcs.Task
+                        : Task.CompletedTask;
+                }
+            }
+        }
+
         public bool IsRefreshing
         {
             get
@@ -784,17 +1084,48 @@ public sealed class ConnectionCoordinator : IDisposable
             }
         }
 
+        public bool IsOperationActive
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _isOperationActive;
+                }
+            }
+        }
+
         public bool TryBeginRefresh(CancellationTokenSource cancellation)
         {
             lock (_sync)
             {
-                if (_disposeRequested || _disposed || _isRefreshing)
+                if (_disposeRequested || _disposed || _isOperationActive)
                 {
                     return false;
                 }
 
                 _activeOps++;
+                _isOperationActive = true;
                 _isRefreshing = true;
+                _operationIdleTcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _activeRefreshCancellation = cancellation;
+                return true;
+            }
+        }
+
+        public bool TryBeginExclusiveOperation(CancellationTokenSource cancellation)
+        {
+            lock (_sync)
+            {
+                if (_disposeRequested || _disposed || _isOperationActive)
+                {
+                    return false;
+                }
+
+                _activeOps++;
+                _isOperationActive = true;
+                _isRefreshing = false;
+                _operationIdleTcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _activeRefreshCancellation = cancellation;
                 return true;
             }
@@ -810,6 +1141,7 @@ public sealed class ConnectionCoordinator : IDisposable
 
         public void CompleteRefresh(CancellationTokenSource cancellation)
         {
+            TaskCompletionSource<object?>? idleTcs = null;
             lock (_sync)
             {
                 if (ReferenceEquals(_activeRefreshCancellation, cancellation))
@@ -818,7 +1150,12 @@ public sealed class ConnectionCoordinator : IDisposable
                 }
 
                 _isRefreshing = false;
+                _isOperationActive = false;
+                idleTcs = _operationIdleTcs;
+                _operationIdleTcs = null;
             }
+
+            idleTcs?.TrySetResult(null);
         }
 
         public bool Release()

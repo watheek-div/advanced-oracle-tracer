@@ -33,6 +33,8 @@
                              DataContext="{Binding Toolbar}"
                              ConnectRequested="ConnectRequested_Handler"
                              RefreshRequested="RefreshRequested_Handler"
+                             StartTraceRequested="StartTraceRequested_Handler"
+                             StopTraceRequested="StopTraceRequested_Handler"
                              TraceOptionsRequested="TraceOptionsRequested_Handler"
                              OpenTraceFileRequested="OpenTraceFileRequested_Handler" />
 
@@ -50,7 +52,9 @@
                                    DataContext="{Binding SessionsPanel}"
                                    CopyTracePathRequested="CopyTracePathRequested_Handler"
                                    RetryTracePathRequested="RetryTracePathRequested_Handler"
-                                   ConfigureTracePathMappingsRequested="ConfigureTracePathMappingsRequested_Handler" />
+                                   ConfigureTracePathMappingsRequested="ConfigureTracePathMappingsRequested_Handler"
+                                   CheckTraceStatusRequested="CheckTraceStatusRequested_Handler"
+                                   ClearTraceWarningRequested="ClearTraceWarningRequested_Handler" />
 
             <!-- Horizontal Resizable Splitter -->
             <GridSplitter Grid.Row="1"
