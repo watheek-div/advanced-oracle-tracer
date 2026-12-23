@@ -510,7 +510,9 @@ public partial class MainWindow : Window
             try
             {
                 await _viewModel.ApplyTracePathPolicyAsync(dialog.ResultPolicy);
-                ShowNotice("Trace path access settings updated.");
+                ShowNotice(_viewModel.SessionsPanel.TracePathPanel.HasAccessPreferenceWarning
+                    ? _viewModel.SessionsPanel.TracePathPanel.AccessPreferenceWarning
+                    : "Trace path access settings updated.");
             }
             catch (Exception)
             {
@@ -623,6 +625,11 @@ public partial class MainWindow : Window
 
     private void ShowNotice(string message)
     {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
         NoticeTextBlock.Text = message;
         NoticeBanner.Visibility = Visibility.Visible;
 

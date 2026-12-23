@@ -330,6 +330,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0">
@@ -393,14 +394,42 @@
                                         Padding="7,2"
                                         Margin="4,0,0,0"
                                         FontSize="{StaticResource FontSizeCaption}"
-                                        ToolTip="Configure explicit direct local access and server-to-local/UNC directory mappings."
+                                        ToolTip="Open Path mapping. Directory mappings apply to this session only; Allow direct local access is saved separately for this Windows user."
                                         AutomationProperties.Name="Configure trace path mapping"
                                         Click="PathMappingButton_Click" />
                             </StackPanel>
                         </Grid>
 
+                        <Grid Grid.Row="1" Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox x:Name="AllowDirectLocalAccessCheckBox"
+                                      Grid.Column="0"
+                                      Style="{StaticResource ModernCheckBoxStyle}"
+                                      Content="Allow direct local access"
+                                      FontSize="{StaticResource FontSizeCaption}"
+                                      IsChecked="{Binding AllowDirectLocalAccess, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      ToolTip="Allow automatic read-only access to eligible dedicated local Windows trace paths without a directory mapping. Saved for this Windows user; UNC paths and Linux server paths still require explicit mappings."
+                                      AutomationProperties.Name="Allow direct read-only access to local Windows trace paths" />
+
+                            <TextBlock x:Name="TracePathAccessWarningTextBlock"
+                                       Grid.Column="1"
+                                       Text="{Binding AccessPreferenceWarning}"
+                                       Margin="12,0,0,0"
+                                       VerticalAlignment="Center"
+                                       FontSize="{StaticResource FontSizeCaption}"
+                                       Foreground="{StaticResource ErrorTextBrush}"
+                                       TextWrapping="Wrap"
+                                       ToolTip="{Binding AccessPreferenceWarningToolTip}"
+                                       AutomationProperties.Name="Trace path access preference warning"
+                                       Visibility="{Binding AccessPreferenceWarning, Converter={StaticResource NullOrEmptyToVisConverter}}" />
+                        </Grid>
+
                         <TextBox x:Name="TracePathStatusTextBox"
-                                 Grid.Row="1"
+                                 Grid.Row="2"
                                  Text="{Binding StatusText, Mode=OneWay}"
                                  IsReadOnly="True"
                                  BorderThickness="0"

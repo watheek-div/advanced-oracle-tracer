@@ -9,7 +9,14 @@ namespace OracleTracer.Features.TracePaths;
 
 public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
 {
+    private const string DefaultLoadWarning =
+        "Could not read the saved direct local access setting. Direct local access is off until you enable it again.";
+
+    private const string DefaultSaveWarning =
+        "Could not save the direct local access setting. This change applies only for this session and may not persist after restart.";
+
     private readonly TracePathResolver _resolver;
+    private readonly ITracePathLocalAccessStore _localAccessStore;
     private readonly object _gate = new();
 
     private TracePathAccessPolicy _policy = TracePathAccessPolicy.Disabled;
@@ -18,17 +25,48 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _activeCancellation;
     private Task<TracePathResolutionResult> _lastResolutionTask =
         Task.FromResult(TracePathResolutionResult.NoSessionSelected());
+    private Task<TracePathResolutionResult> _lastPreferenceChangeTask =
+        Task.FromResult(TracePathResolutionResult.NoSessionSelected());
     private long _requestVersion;
     private bool _isResolving;
     private string _pendingOriginalPath = string.Empty;
     private TraceServerMode _pendingServerMode = TraceServerMode.Unknown;
+    private string _accessPreferenceWarning = string.Empty;
     private bool _disposed;
 
     public event EventHandler? ResolutionCompleted;
+    public event EventHandler? PolicyChanged;
 
-    public SessionTracePathViewModel(ITraceFileProbe? traceFileProbe = null)
+    public SessionTracePathViewModel(
+        ITraceFileProbe? traceFileProbe = null,
+        ITracePathLocalAccessStore? localAccessStore = null)
     {
         _resolver = new TracePathResolver(traceFileProbe);
+        _localAccessStore = localAccessStore ?? new InMemoryTracePathLocalAccessStore();
+
+        bool loaded;
+        bool savedAllowDirectLocalAccess = false;
+        string? loadWarning = null;
+        try
+        {
+            loaded = _localAccessStore.TryLoad(out savedAllowDirectLocalAccess, out loadWarning);
+        }
+        catch (Exception)
+        {
+            loaded = false;
+        }
+
+        if (loaded)
+        {
+            _policy = new TracePathAccessPolicy(savedAllowDirectLocalAccess, mappings: null);
+        }
+        else
+        {
+            _policy = TracePathAccessPolicy.Disabled;
+            _accessPreferenceWarning = string.IsNullOrWhiteSpace(loadWarning)
+                ? DefaultLoadWarning
+                : loadWarning!.Trim();
+        }
     }
 
     public TracePathAccessPolicy Policy
@@ -41,6 +79,55 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    public bool AllowDirectLocalAccess
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _policy.AllowDirectLocalAccess;
+            }
+        }
+        set
+        {
+            bool current;
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                current = _policy.AllowDirectLocalAccess;
+            }
+
+            if (current == value)
+            {
+                return;
+            }
+
+            _ = SetDirectLocalAccessAsync(value);
+        }
+    }
+
+    public Task<TracePathResolutionResult> LastPreferenceChangeTask =>
+        Volatile.Read(ref _lastPreferenceChangeTask);
+
+    public string AccessPreferenceWarning
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _accessPreferenceWarning;
+            }
+        }
+    }
+
+    public bool HasAccessPreferenceWarning => !string.IsNullOrEmpty(AccessPreferenceWarning);
+
+    public string? AccessPreferenceWarningToolTip => HasAccessPreferenceWarning ? AccessPreferenceWarning : null;
 
     public TracePathResolutionResult CurrentResult
     {
@@ -309,6 +396,26 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         return StartResolution(sessionSnapshot, policySnapshot, externalCancellation);
     }
 
+    public Task<TracePathResolutionResult> SetDirectLocalAccessAsync(
+        bool allowDirectLocalAccess,
+        CancellationToken externalCancellation = default)
+    {
+        TracePathAccessPolicy policySnapshot;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return Task.FromResult(TracePathResolutionResult.NoSessionSelected());
+            }
+
+            policySnapshot = new TracePathAccessPolicy(allowDirectLocalAccess, _policy.Mappings);
+        }
+
+        Task<TracePathResolutionResult> task = ApplyPolicyAsync(policySnapshot, externalCancellation);
+        Volatile.Write(ref _lastPreferenceChangeTask, task);
+        return task;
+    }
+
     public Task<TracePathResolutionResult> ApplyPolicyAsync(
         TracePathAccessPolicy? policy,
         CancellationToken externalCancellation = default)
@@ -326,7 +433,23 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             sessionSnapshot = _currentSession;
         }
 
+        bool saved = TrySavePreference(effectivePolicy.AllowDirectLocalAccess, out string preferenceWarning);
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return Task.FromResult(TracePathResolutionResult.NoSessionSelected());
+            }
+
+            _accessPreferenceWarning = saved ? string.Empty : preferenceWarning;
+        }
+
         OnPropertyChanged(nameof(Policy));
+        OnPropertyChanged(nameof(AllowDirectLocalAccess));
+        OnPropertyChanged(nameof(AccessPreferenceWarning));
+        OnPropertyChanged(nameof(HasAccessPreferenceWarning));
+        OnPropertyChanged(nameof(AccessPreferenceWarningToolTip));
+        PolicyChanged?.Invoke(this, EventArgs.Empty);
 
         if (sessionSnapshot is null)
         {
@@ -334,6 +457,29 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         }
 
         return StartResolution(sessionSnapshot, effectivePolicy, externalCancellation);
+    }
+
+    private bool TrySavePreference(bool allowDirectLocalAccess, out string warning)
+    {
+        string? storeWarning = null;
+        try
+        {
+            if (_localAccessStore.TrySave(allowDirectLocalAccess, out storeWarning) &&
+                string.IsNullOrWhiteSpace(storeWarning))
+            {
+                warning = string.Empty;
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            storeWarning = null;
+        }
+
+        warning = string.IsNullOrWhiteSpace(storeWarning)
+            ? DefaultSaveWarning
+            : storeWarning!.Trim();
+        return false;
     }
 
     public void Clear()

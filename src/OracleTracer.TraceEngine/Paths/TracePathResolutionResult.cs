@@ -136,7 +136,7 @@ public sealed class TracePathResolutionResult
             null,
             false,
             null,
-            "Direct local access is disabled and no path mappings are configured. Use Path mapping to configure access.");
+            "Direct local access is off and no path mappings are configured. Turn on Allow direct local access or configure Path mapping for this local Windows trace path.");
 
     public static TracePathResolutionResult MappingRequired(string originalPath, string message) =>
         new(

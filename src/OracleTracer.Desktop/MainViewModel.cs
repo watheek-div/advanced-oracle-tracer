@@ -12,6 +12,7 @@ using OracleTracer.Features.Shared;
 using OracleTracer.Features.Toolbar;
 using OracleTracer.Features.TraceControl;
 using OracleTracer.Features.TraceEvents;
+using OracleTracer.Features.TracePaths;
 using OracleTracer.Paths;
 using OracleTracer.Reading;
 using OracleTracer.Sessions;
@@ -44,6 +45,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         TimeSpan? traceOperationTimeout = null,
         TimeSpan? traceCloseCleanupTimeout = null,
         Func<TimeSpan, CancellationToken, Task>? livePollDelayAsync = null,
+        ITracePathLocalAccessStore? tracePathLocalAccessStore = null,
         TimeSpan? livePollInterval = null,
         TimeSpan? finalDrainTimeout = null,
         Func<DateTimeOffset>? traceUtcNow = null)
@@ -54,7 +56,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
-        SessionsPanel = new SessionsViewModel(traceFileProbe, TraceControlPanel);
+        SessionsPanel = new SessionsViewModel(traceFileProbe, TraceControlPanel, tracePathLocalAccessStore);
         TraceEventsPanel = new TraceEventsViewModel(traceFileSource, OfflineTraceFileLoader.DefaultReadBufferSize, traceUtcNow);
         EventDetailsPanel = new EventDetailsViewModel();
 
@@ -73,9 +75,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _traceController.StateChanged += OnTraceControlStateChanged;
         _traceController.LiveStreamStateChanged += OnLiveStreamStateChanged;
         _traceController.LiveEventsReceived += OnLiveEventsReceived;
+        SessionsPanel.TracePathPanel.PolicyChanged += OnTracePathChanged;
+        SessionsPanel.TracePathPanel.ResolutionCompleted += OnTracePathChanged;
 
         SessionsPanel.SelectedSessionChanged += (_, _) =>
         {
+            _traceController.ClearStalePathFailure();
             UpdateToolbarSelectedSessionEligibility();
             OnPropertyChanged(nameof(FooterSessionText));
             OnPropertyChanged(nameof(CanStartTrace));
@@ -427,6 +432,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _traceController.StateChanged -= OnTraceControlStateChanged;
         _traceController.LiveStreamStateChanged -= OnLiveStreamStateChanged;
         _traceController.LiveEventsReceived -= OnLiveEventsReceived;
+        SessionsPanel.TracePathPanel.PolicyChanged -= OnTracePathChanged;
+        SessionsPanel.TracePathPanel.ResolutionCompleted -= OnTracePathChanged;
         _traceController.Dispose();
         TraceEventsPanel.Dispose();
         SessionsPanel.TracePathPanel.Dispose();
@@ -647,6 +654,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         SessionRefreshCompleted?.Invoke(this, result);
         return result;
+    }
+
+    private void OnTracePathChanged(object? sender, EventArgs e)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _traceController.ClearStalePathFailure();
     }
 
     private void OnCoordinatorRefreshStateChanged(object? sender, EventArgs e)

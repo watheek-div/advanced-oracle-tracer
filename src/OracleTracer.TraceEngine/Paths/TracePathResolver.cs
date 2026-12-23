@@ -224,20 +224,14 @@ public sealed class TracePathResolver
             return ResolutionPlan.Terminal(TracePathResolutionResult.UntrustedUncRejected(originalPath));
         }
 
-        if (!effectivePolicy.AllowDirectLocalAccess)
-        {
-            return ResolutionPlan.Terminal(effectivePolicy.Mappings.Count == 0
-                ? TracePathResolutionResult.NotConfigured(originalPath)
-                : TracePathResolutionResult.MappingRequired(
-                    originalPath,
-                    "No configured mapping matched this server trace path."));
-        }
-
         if (source.Kind == TracePathKind.LinuxAbsolute)
         {
+            string mappingMessage = effectivePolicy.Mappings.Count == 0
+                ? "Linux server paths require a configured directory mapping on Windows."
+                : "No configured mapping matched this Linux server trace path. Linux server paths require a configured directory mapping on Windows.";
             return ResolutionPlan.Terminal(TracePathResolutionResult.MappingRequired(
                 originalPath,
-                "Linux server paths require a configured directory mapping on Windows."));
+                mappingMessage));
         }
 
         if (!TracePathValidator.TryParseWindowsFilePath(
@@ -250,6 +244,15 @@ public sealed class TracePathResolver
                 serverMode,
                 originalPath,
                 directError ?? "Direct access supports local Windows drive paths only."));
+        }
+
+        if (!effectivePolicy.AllowDirectLocalAccess)
+        {
+            return ResolutionPlan.Terminal(effectivePolicy.Mappings.Count == 0
+                ? TracePathResolutionResult.NotConfigured(originalPath)
+                : TracePathResolutionResult.MappingRequired(
+                    originalPath,
+                    "No configured mapping matched this server trace path."));
         }
 
         return ResolutionPlan.Probe(serverMode, originalPath, directPath.CanonicalPath, null, usedDirectAccess: true);
