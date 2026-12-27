@@ -186,8 +186,20 @@ public sealed class TracePathResolver
 
         TracePathAccessPolicy effectivePolicy = policy ?? TracePathAccessPolicy.Disabled;
 
-        if (effectivePolicy.Mappings.Count > 0)
+        if (effectivePolicy.Mode == TracePathAccessMode.PathMapping)
         {
+            if (effectivePolicy.Mappings.Count == 0)
+            {
+                if (source!.Kind == TracePathKind.Unc)
+                {
+                    return ResolutionPlan.Terminal(TracePathResolutionResult.UntrustedUncRejected(originalPath));
+                }
+
+                return ResolutionPlan.Terminal(TracePathResolutionResult.MappingRequired(
+                    originalPath,
+                    "No directory mappings are configured for Path mapping. Click Configure to add a directory mapping for this trace path."));
+            }
+
             MatchResult match = FindBestMapping(source!, effectivePolicy.Mappings);
             if (match.IsAmbiguous)
             {
@@ -216,9 +228,26 @@ public sealed class TracePathResolver
 
                 return ResolutionPlan.Probe(serverMode, originalPath, mappedPath!, match.Mapping, usedDirectAccess: false);
             }
+
+            // Path mapping never falls back to direct local access or probes untrusted UNC paths.
+            if (source!.Kind == TracePathKind.Unc)
+            {
+                return ResolutionPlan.Terminal(TracePathResolutionResult.UntrustedUncRejected(originalPath));
+            }
+
+            if (source.Kind == TracePathKind.LinuxAbsolute)
+            {
+                return ResolutionPlan.Terminal(TracePathResolutionResult.MappingRequired(
+                    originalPath,
+                    "No configured mapping matched this Linux server trace path. Linux server paths require a configured directory mapping on Windows."));
+            }
+
+            return ResolutionPlan.Terminal(TracePathResolutionResult.MappingRequired(
+                originalPath,
+                "No configured mapping matched this trace path. Path mapping does not fall back to direct local access."));
         }
 
-        // Never probe untrusted UNC paths automatically, even when direct local access is enabled.
+        // Outside Path mapping mode, never probe untrusted UNC paths or Linux paths automatically.
         if (source!.Kind == TracePathKind.Unc)
         {
             return ResolutionPlan.Terminal(TracePathResolutionResult.UntrustedUncRejected(originalPath));
@@ -226,12 +255,9 @@ public sealed class TracePathResolver
 
         if (source.Kind == TracePathKind.LinuxAbsolute)
         {
-            string mappingMessage = effectivePolicy.Mappings.Count == 0
-                ? "Linux server paths require a configured directory mapping on Windows."
-                : "No configured mapping matched this Linux server trace path. Linux server paths require a configured directory mapping on Windows.";
             return ResolutionPlan.Terminal(TracePathResolutionResult.MappingRequired(
                 originalPath,
-                mappingMessage));
+                "Linux server paths require Path mapping with a configured directory mapping on Windows."));
         }
 
         if (!TracePathValidator.TryParseWindowsFilePath(
@@ -243,16 +269,12 @@ public sealed class TracePathResolver
             return ResolutionPlan.Terminal(TracePathResolutionResult.InvalidSourcePath(
                 serverMode,
                 originalPath,
-                directError ?? "Direct access supports local Windows drive paths only."));
+                directError ?? "Local access supports local Windows drive paths only."));
         }
 
-        if (!effectivePolicy.AllowDirectLocalAccess)
+        if (effectivePolicy.Mode != TracePathAccessMode.LocalAccess)
         {
-            return ResolutionPlan.Terminal(effectivePolicy.Mappings.Count == 0
-                ? TracePathResolutionResult.NotConfigured(originalPath)
-                : TracePathResolutionResult.MappingRequired(
-                    originalPath,
-                    "No configured mapping matched this server trace path."));
+            return ResolutionPlan.Terminal(TracePathResolutionResult.NotConfigured(originalPath));
         }
 
         return ResolutionPlan.Probe(serverMode, originalPath, directPath.CanonicalPath, null, usedDirectAccess: true);

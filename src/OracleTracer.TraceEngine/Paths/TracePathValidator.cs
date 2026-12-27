@@ -549,7 +549,25 @@ public static class TracePathValidator
             return false;
         }
 
+        if (IsAdministrativeShare(share))
+        {
+            error = "Administrative UNC shares (such as C$, ADMIN$, IPC$, or PRINT$) are not allowed.";
+            return false;
+        }
+
         return true;
+    }
+
+    private static bool IsAdministrativeShare(string share)
+    {
+        if (share.Length == 2 && IsAsciiLetter(share[0]) && share[1] == '$')
+        {
+            return true;
+        }
+
+        return share.Equals("ADMIN$", StringComparison.OrdinalIgnoreCase) ||
+               share.Equals("IPC$", StringComparison.OrdinalIgnoreCase) ||
+               share.Equals("PRINT$", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsDeviceOrExtendedPrefix(string value)

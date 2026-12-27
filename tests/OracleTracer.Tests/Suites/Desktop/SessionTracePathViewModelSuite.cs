@@ -155,12 +155,11 @@ internal static class SessionTracePathViewModelSuite
             vm.SetSelectedTraceFile(manualPath);
             TestAssert.Equal("manual_open.trc", vm.SelectedTraceFileName);
 
+            await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
             var policy = new TracePathAccessPolicy(
                 false,
                 new[] { TracePathMapping.Create("/u01/trace", @"Z:\trace") });
             await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(policy), 2000);
-
-            await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             TestAssert.Equal(1, vm.Sessions.Count);
 
@@ -179,8 +178,7 @@ internal static class SessionTracePathViewModelSuite
 
     public static void TestMappingDialogViewModelValidation()
     {
-        var vm = new TracePathMappingDialogViewModel(TracePathAccessPolicy.Disabled);
-        TestAssert.True(!vm.AllowDirectLocalAccess, "Direct access must start disabled.");
+        var vm = new TracePathMappingDialogViewModel(Array.Empty<TracePathMapping>());
         TestAssert.Equal(0, vm.MappingCount);
 
         TestAssert.True(
@@ -193,6 +191,11 @@ internal static class SessionTracePathViewModelSuite
             "Linux target directory must fail.");
         TestAssert.Equal(TracePathMappingField.TargetDirectory, badTargetField);
 
+        TestAssert.True(
+            !vm.TryAddMapping("/u01/trace", @"\\server.example.test\C$\trace", out TracePathMappingField adminShareField),
+            "Administrative share target must fail.");
+        TestAssert.Equal(TracePathMappingField.TargetDirectory, adminShareField);
+
         TestAssert.True(vm.TryAddMapping("/u01/trace", @"Z:\trace", out _), "Valid mapping should succeed.");
         TestAssert.Equal(1, vm.MappingCount);
 
@@ -200,12 +203,14 @@ internal static class SessionTracePathViewModelSuite
         TestAssert.True(!vm.TryAddMapping("/u01/trace", @"z:/TRACE/", out _), "Identical duplicate mapping must fail.");
 
         TestAssert.True(
-            !vm.TrySave(true, "/u02/pending", string.Empty, out TracePathMappingField pendingField),
+            !vm.TrySave("/u02/pending", string.Empty, out TracePathMappingField pendingField),
             "Pending un-added text must block Save.");
         TestAssert.Equal(TracePathMappingField.TargetDirectory, pendingField);
 
-        TestAssert.True(vm.TrySave(true, string.Empty, string.Empty, out _), "Save with clean fields should succeed.");
-        TestAssert.True(vm.ResultPolicy.AllowDirectLocalAccess, "Saved policy should persist direct access toggle.");
+        TestAssert.True(vm.TrySave(string.Empty, string.Empty, out _), "Save with clean fields should succeed.");
+        TestAssert.Equal(TracePathAccessMode.PathMapping, vm.ResultPolicy.Mode);
+        TestAssert.True(!vm.ResultPolicy.AllowDirectLocalAccess, "Path mapping dialog result must never enable local access.");
+        TestAssert.Equal(1, vm.ResultMappings.Count);
         TestAssert.Equal(1, vm.ResultPolicy.Mappings.Count);
 
         TestAssert.True(vm.RemoveSelectedMapping(), "Removing selected mapping should succeed.");
@@ -229,22 +234,34 @@ internal static class SessionTracePathViewModelSuite
         TextBox statusBox = WpfStaHost.RequireControl<TextBox>(sessionsView, "TracePathStatusTextBox");
         Button copyButton = WpfStaHost.RequireControl<Button>(sessionsView, "CopyTracePathButton");
         Button retryButton = WpfStaHost.RequireControl<Button>(sessionsView, "RetryTracePathButton");
-        Button mappingButton = WpfStaHost.RequireControl<Button>(sessionsView, "PathMappingButton");
+        ComboBox accessCombo = WpfStaHost.RequireControl<ComboBox>(sessionsView, "TraceAccessComboBox");
+        TextBlock placeholder = WpfStaHost.RequireControl<TextBlock>(sessionsView, "TraceAccessPlaceholderTextBlock");
+        Button configureButton = WpfStaHost.RequireControl<Button>(sessionsView, "ConfigureTraceAccessButton");
 
+        TestAssert.True(sessionsView.FindName("AllowDirectLocalAccessCheckBox") is null, "Legacy checkbox must be removed.");
+        TestAssert.True(sessionsView.FindName("PathMappingButton") is null, "Standalone Path mapping button must be removed.");
         TestAssert.True(originalPathBox.IsReadOnly, "Original trace path must be read-only.");
         TestAssert.True(statusBox.IsReadOnly, "Status text must be read-only.");
         TestAssert.True(!copyButton.IsEnabled, "Copy path must be disabled with no selection.");
         TestAssert.True(!retryButton.IsEnabled, "Retry must be disabled with no selection.");
-        TestAssert.True(mappingButton.IsEnabled, "Path mapping must always be reachable.");
+        TestAssert.True(!accessCombo.IsEnabled, "Trace access selector must be disabled while disconnected.");
+        TestAssert.True(accessCombo.SelectedItem is null, "Trace access selector must start unselected.");
+        TestAssert.Equal(Visibility.Visible, placeholder.Visibility);
+        TestAssert.Equal(Visibility.Collapsed, configureButton.Visibility);
+        TestAssert.Equal(2, accessCombo.Items.Count);
 
         BindingExpression? originalBinding = BindingOperations.GetBindingExpression(originalPathBox, TextBox.TextProperty);
         TestAssert.True(originalBinding is not null && originalBinding.Status == BindingStatus.Active, "OriginalPathTextBox binding must be active.");
 
-        var policy = new TracePathAccessPolicy(false, new[] { TracePathMapping.Create("/u01/trace", @"Z:\trace") });
-        sessionsVm.TracePathPanel.ApplyPolicyAsync(policy).GetAwaiter().GetResult();
-
         var identity = new DatabaseIdentity("TESTDB", "INST1");
-        sessionsVm.UpdateConnectionState(true, false, false, identity);
+        var endpoint = new TracePathConnectionEndpoint("db.example.test", 1521, OracleIdentifierKind.ServiceName, "ORCL");
+        sessionsVm.UpdateConnectionState(true, false, false, identity, endpoint);
+        var mappings = new[] { TracePathMapping.Create("/u01/trace", @"Z:\trace") };
+        sessionsVm.TracePathPanel.ApplyMappingsAsync(mappings).GetAwaiter().GetResult();
+        WpfStaHost.PumpDispatcher();
+        TestAssert.Equal(Visibility.Visible, configureButton.Visibility);
+        TestAssert.Equal(Visibility.Collapsed, placeholder.Visibility);
+
         sessionsVm.ApplySessions(identity, new[]
         {
             new OracleSessionInfo(50, 500, "APP", "ws", "app.exe", "ACTIVE", null, "ENABLED", "/u01/trace/ora_50.trc", "DEDICATED")
@@ -272,17 +289,16 @@ internal static class SessionTracePathViewModelSuite
 
         sessionsVm.TracePathPanel.Dispose();
 
-        // Modal dialog creates and validates on STA.
-        var dialog = new TracePathMappingDialog(policy);
+        // Modal dialog creates and validates on STA without the duplicate checkbox.
+        var dialog = new TracePathMappingDialog(mappings);
         try
         {
-            CheckBox directCheck = WpfStaHost.RequireControl<CheckBox>(dialog, "AllowDirectLocalAccessCheckBox");
+            TestAssert.True(dialog.FindName("AllowDirectLocalAccessCheckBox") is null,
+                "Mapping editor must not contain the duplicate direct local access checkbox.");
             TextBox serverBox = WpfStaHost.RequireControl<TextBox>(dialog, "ServerDirectoryTextBox");
             TextBox targetBox = WpfStaHost.RequireControl<TextBox>(dialog, "TargetDirectoryTextBox");
             Button addButton = WpfStaHost.RequireControl<Button>(dialog, "AddMappingButton");
             TextBlock errorBlock = WpfStaHost.RequireControl<TextBlock>(dialog, "ValidationErrorTextBlock");
-
-            TestAssert.True(directCheck.IsChecked == false, "Direct access checkbox should start unchecked.");
 
             serverBox.Text = "/u02/trace/../bad";
             targetBox.Text = @"Z:\bad";

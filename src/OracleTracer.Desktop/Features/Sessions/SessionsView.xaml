@@ -388,35 +388,75 @@
                                         ToolTip="{Binding RetryToolTip}"
                                         AutomationProperties.Name="Retry trace file resolution"
                                         Click="RetryTracePathButton_Click" />
-                                <Button x:Name="PathMappingButton"
-                                        Style="{StaticResource InlineGhostButtonStyle}"
-                                        Content="Path mapping"
-                                        Padding="7,2"
-                                        Margin="4,0,0,0"
-                                        FontSize="{StaticResource FontSizeCaption}"
-                                        ToolTip="Open Path mapping. Directory mappings apply to this session only; Allow direct local access is saved separately for this Windows user."
-                                        AutomationProperties.Name="Configure trace path mapping"
-                                        Click="PathMappingButton_Click" />
                             </StackPanel>
                         </Grid>
 
                         <Grid Grid.Row="1" Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <CheckBox x:Name="AllowDirectLocalAccessCheckBox"
-                                      Grid.Column="0"
-                                      Style="{StaticResource ModernCheckBoxStyle}"
-                                      Content="Allow direct local access"
-                                      FontSize="{StaticResource FontSizeCaption}"
-                                      IsChecked="{Binding AllowDirectLocalAccess, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                      ToolTip="Allow automatic read-only access to eligible dedicated local Windows trace paths without a directory mapping. Saved for this Windows user; UNC paths and Linux server paths still require explicit mappings."
-                                      AutomationProperties.Name="Allow direct read-only access to local Windows trace paths" />
+                            <TextBlock Grid.Column="0"
+                                       Text="Trace access"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+
+                            <Grid Grid.Column="1" MinWidth="148">
+                                <ComboBox x:Name="TraceAccessComboBox"
+                                          Style="{StaticResource FilterComboBoxStyle}"
+                                          MinWidth="148"
+                                          MinHeight="26"
+                                          FontSize="{StaticResource FontSizeCaption}"
+                                          ItemsSource="{Binding TraceAccessOptions}"
+                                          SelectedItem="{Binding SelectedTraceAccessOption, Mode=TwoWay}"
+                                          DisplayMemberPath="Label"
+                                          IsEnabled="{Binding CanChangeTraceAccess}"
+                                          ToolTip="{Binding TraceAccessToolTip}"
+                                          AutomationProperties.Name="Trace access"
+                                          AutomationProperties.HelpText="Choose Local access for direct local Windows trace paths only, or Path mapping for explicitly configured mappings only." />
+                                <TextBlock x:Name="TraceAccessPlaceholderTextBlock"
+                                           Text="Select trace access…"
+                                           Margin="10,0,28,0"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Left"
+                                           FontSize="{StaticResource FontSizeCaption}"
+                                           FontWeight="Normal"
+                                           Foreground="{StaticResource TextPlaceholderBrush}"
+                                           IsHitTestVisible="False"
+                                           Visibility="{Binding SelectedTraceAccessOption, Converter={StaticResource NullOrEmptyToVisConverter}, ConverterParameter=Invert}" />
+                            </Grid>
+
+                            <Button x:Name="ConfigureTraceAccessButton"
+                                    Grid.Column="2"
+                                    Content="Configure"
+                                    Padding="8,3"
+                                    Margin="6,0,0,0"
+                                    FontSize="{StaticResource FontSizeCaption}"
+                                    VerticalAlignment="Center"
+                                    IsEnabled="{Binding CanConfigureMappings}"
+                                    ToolTip="{Binding ConfigureMappingsToolTip}"
+                                    AutomationProperties.Name="Configure trace path mappings"
+                                    Click="ConfigureTraceAccessButton_Click">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource InlineGhostButtonStyle}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPathMappingMode}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
 
                             <TextBlock x:Name="TracePathAccessWarningTextBlock"
-                                       Grid.Column="1"
+                                       Grid.Column="3"
                                        Text="{Binding AccessPreferenceWarning}"
                                        Margin="12,0,0,0"
                                        VerticalAlignment="Center"

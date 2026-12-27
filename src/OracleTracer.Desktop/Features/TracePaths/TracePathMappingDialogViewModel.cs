@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using OracleTracer.Features.Shared;
 using OracleTracer.Paths;
@@ -15,15 +17,23 @@ public sealed class TracePathMappingDialogViewModel : ObservableObject
     private TracePathMapping? _selectedMapping;
     private string? _validationError;
 
-    public TracePathMappingDialogViewModel(TracePathAccessPolicy? currentPolicy)
+    public TracePathMappingDialogViewModel(IEnumerable<TracePathMapping>? currentMappings)
     {
-        TracePathAccessPolicy effective = currentPolicy ?? TracePathAccessPolicy.Disabled;
-        AllowDirectLocalAccess = effective.AllowDirectLocalAccess;
-        Mappings = new ObservableCollection<TracePathMapping>(effective.Mappings);
-        ResultPolicy = effective;
+        Mappings = new ObservableCollection<TracePathMapping>();
+        if (currentMappings is not null)
+        {
+            foreach (TracePathMapping mapping in currentMappings)
+            {
+                if (mapping is not null)
+                {
+                    Mappings.Add(mapping);
+                }
+            }
+        }
+
+        ResultMappings = new ReadOnlyCollection<TracePathMapping>(new List<TracePathMapping>(Mappings));
     }
 
-    public bool AllowDirectLocalAccess { get; set; }
     public ObservableCollection<TracePathMapping> Mappings { get; }
 
     public TracePathMapping? SelectedMapping
@@ -48,7 +58,8 @@ public sealed class TracePathMappingDialogViewModel : ObservableObject
         private set => SetProperty(ref _validationError, value);
     }
 
-    public TracePathAccessPolicy ResultPolicy { get; private set; }
+    public IReadOnlyList<TracePathMapping> ResultMappings { get; private set; }
+    public TracePathAccessPolicy ResultPolicy => TracePathAccessPolicy.ForPathMapping(ResultMappings);
 
     public void ClearValidationError() => ValidationError = null;
 
@@ -109,7 +120,6 @@ public sealed class TracePathMappingDialogViewModel : ObservableObject
     }
 
     public bool TrySave(
-        bool allowDirectLocalAccess,
         string? pendingServerDirectory,
         string? pendingTargetDirectory,
         out TracePathMappingField focusField)
@@ -127,8 +137,7 @@ public sealed class TracePathMappingDialogViewModel : ObservableObject
             return false;
         }
 
-        AllowDirectLocalAccess = allowDirectLocalAccess;
-        ResultPolicy = new TracePathAccessPolicy(allowDirectLocalAccess, Mappings);
+        ResultMappings = new ReadOnlyCollection<TracePathMapping>(new List<TracePathMapping>(Mappings));
         ValidationError = null;
         return true;
     }

@@ -152,20 +152,21 @@ internal static class Program
         runner.Add("Live trace events coordinate stop/read races, bounded final drain, exit, disconnect, close, and recovery", LiveTraceEventsSuite.TestStopReadRacesFinalDrainOnceOnAutoStopSessionExitDisconnectAndClose);
         runner.Add("Live trace events preserve offline opening and switch cleanly without mixing", LiveTraceEventsSuite.TestOfflineSwitchAndNoMixingAfterLiveCapture);
         runner.Add("Live trace events preserve selection, details, filters, and scroll position on STA", LiveTraceEventsSuite.TestDispatcherBatchingPreservesSelectionDetailsFiltersAndScrollPositionOnSta);
-        runner.Add("Trace path local access persistence defaults off, rejects corrupt or unreadable settings, and round-trips within the user file", TracePathLocalAccessStoreSuite.TestFirstUseCorruptAndRestartPersistence);
-        runner.Add("Trace path local access save failures stay safe and preserve the existing setting", TracePathLocalAccessStoreSuite.TestUnreadableAndWriteFailureStaySafe);
-        runner.Add("Inline direct local access persists, rechecks immediately, and restores on restart", TracePathLocalAccessSuite.TestInlinePreferencePersistsAndImmediatelyRechecks);
-        runner.Add("Restart restores direct local access opt-in without persisting path mappings", TracePathLocalAccessSuite.TestRestartRestoresOptInWithoutPersistingMappings);
-        runner.Add("Mapping dialog opt-out persists and immediately rechecks the selected path", TracePathLocalAccessSuite.TestMappingDialogOptOutPersistsAndRechecks);
-        runner.Add("Direct local access save failure keeps the session change, warns, and clears after a successful retry", TracePathLocalAccessSuite.TestSaveFailureKeepsSessionChangeAndClearsWarningAfterRetry);
-        runner.Add("Corrupt direct local access settings load disabled with a safe warning", TracePathLocalAccessSuite.TestCorruptLoadDefaultsOffAndWarnsSafely);
+        runner.Add("Trace path per-endpoint settings default unselected, reject legacy flag/secrets, and round-trip per endpoint", TracePathLocalAccessStoreSuite.TestFirstUseCorruptAndRestartPersistence);
+        runner.Add("Trace path per-endpoint settings save failures stay safe and preserve existing files", TracePathLocalAccessStoreSuite.TestUnreadableAndWriteFailureStaySafe);
+        runner.Add("Trace access mode selection persists per endpoint, rechecks immediately, and restores on restart", TracePathLocalAccessSuite.TestInlinePreferencePersistsAndImmediatelyRechecks);
+        runner.Add("Restart restores Local access and Path mapping with confirmed mappings per endpoint", TracePathLocalAccessSuite.TestRestartRestoresOptInWithoutPersistingMappings);
+        runner.Add("Mapping dialog cancel keeps confirmed mappings and saving removal disables fallback", TracePathLocalAccessSuite.TestMappingDialogOptOutPersistsAndRechecks);
+        runner.Add("Trace access save failure keeps the session change, warns, and clears after a successful retry", TracePathLocalAccessSuite.TestSaveFailureKeepsSessionChangeAndClearsWarningAfterRetry);
+        runner.Add("Legacy global flag and corrupt endpoint settings default unselected with a safe warning", TracePathLocalAccessSuite.TestCorruptLoadDefaultsOffAndWarnsSafely);
         runner.Add("Missing, access-denied, not-yet-created, and inaccessible local paths stay distinct and safe", TracePathLocalAccessSuite.TestMissingAccessDeniedAndInaccessibleStatesStayDistinctAndSafe);
-        runner.Add("Default desktop constructors isolate tests from real user path-access preferences", TracePathLocalAccessSuite.TestDefaultConstructorsUseIsolatedInMemoryStore);
-        runner.Add("Non-eligible Linux, UNC, and non-dedicated paths require mapping and never offer direct access", TracePathLocalAccessSuite.TestNonEligiblePathsRequireMappingAndNeverEnableDirectly);
-        runner.Add("Disabled direct local access start is deduplicated while other path failures retain distinct feedback", TracePathLocalAccessSuite.TestDisabledStartSuppressionAndDistinctPathFailure);
-        runner.Add("Stale trace-control path failures clear after path resolution or policy changes", TracePathLocalAccessSuite.TestStalePathFailureClearsAfterResolutionOrPolicyChange);
-        runner.Add("Inline direct local access checkbox binding persists and rechecks on STA", TracePathLocalAccessSuite.TestInlineCheckboxBindingOnSta);
-        runner.Add("Disabled direct local access start shows no duplicate toast or trace-control warning on STA", TracePathLocalAccessSuite.TestDisabledStartShowsNoDuplicateToastOnSta);
+        runner.Add("Default desktop constructors isolate tests from real user trace-access settings", TracePathLocalAccessSuite.TestDefaultConstructorsUseIsolatedInMemoryStore);
+        runner.Add("Endpoint isolation and mode switches cancel slow probes and clear stale resolution", TracePathLocalAccessSuite.TestEndpointIsolationAndModeSwitchClearsStaleResolution);
+        runner.Add("Non-eligible Linux, UNC, admin-share, and non-dedicated paths require mapping and never probe directly", TracePathLocalAccessSuite.TestNonEligiblePathsRequireMappingAndNeverEnableDirectly);
+        runner.Add("Unselected trace access start is deduplicated while other path failures retain distinct feedback", TracePathLocalAccessSuite.TestDisabledStartSuppressionAndDistinctPathFailure);
+        runner.Add("Stale trace-control path failures clear after path resolution or mode changes", TracePathLocalAccessSuite.TestStalePathFailureClearsAfterResolutionOrPolicyChange);
+        runner.Add("Trace access selector, placeholder, and conditional Configure button bind on STA", TracePathLocalAccessSuite.TestInlineCheckboxBindingOnSta);
+        runner.Add("Unselected trace access start shows no duplicate toast or trace-control warning on STA", TracePathLocalAccessSuite.TestDisabledStartShowsNoDuplicateToastOnSta);
 
         return runner.RunAll();
     }

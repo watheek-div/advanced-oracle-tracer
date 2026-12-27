@@ -689,9 +689,9 @@ internal static class OfflineTraceFileSuite
             TestAssert.Equal(12, vm.TraceEvents.Count);
             vm.TraceEventsPanel.SelectedEvent = vm.TraceEvents[3];
 
+            await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
             await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(
                 new TracePathAccessPolicy(false, new[] { TracePathMapping.Create("/u01/trace", @"Z:\trace") })), 2000);
-            await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
 
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];

@@ -31,6 +31,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly object _stateGate = new();
 
     private TraceOptions _traceOptions = new TraceOptions();
+    private TracePathConnectionEndpoint? _activeEndpoint;
     private Task<SessionQueryResult> _lastRefreshTask = Task.FromResult(SessionQueryResult.NotConnected());
     private TraceControlOperationResult? _lastDisconnectTraceResult;
     private CancellationTokenSource? _activeExportCts;
@@ -49,7 +50,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         TimeSpan? traceOperationTimeout = null,
         TimeSpan? traceCloseCleanupTimeout = null,
         Func<TimeSpan, CancellationToken, Task>? livePollDelayAsync = null,
-        ITracePathLocalAccessStore? tracePathLocalAccessStore = null,
+        ITracePathAccessStore? tracePathAccessStore = null,
         TimeSpan? livePollInterval = null,
         TimeSpan? finalDrainTimeout = null,
         Func<DateTimeOffset>? traceUtcNow = null,
@@ -62,7 +63,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
-        SessionsPanel = new SessionsViewModel(traceFileProbe, TraceControlPanel, tracePathLocalAccessStore);
+        SessionsPanel = new SessionsViewModel(traceFileProbe, TraceControlPanel, tracePathAccessStore);
         TraceEventsPanel = new TraceEventsViewModel(traceFileSource, OfflineTraceFileLoader.DefaultReadBufferSize, traceUtcNow);
         EventDetailsPanel = new EventDetailsViewModel();
 
@@ -243,11 +244,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OracleConnectionSettings settings,
         TimeSpan timeout)
     {
+        if (settings is null)
+        {
+            throw new ArgumentNullException(nameof(settings));
+        }
+
+        TracePathConnectionEndpoint endpoint = TracePathConnectionEndpoint.FromConnectionSettings(settings);
+        lock (_stateGate)
+        {
+            _activeEndpoint = null;
+        }
+
         Task<ConnectionAttemptResult> connectTask =
             _connectionCoordinator.ConnectAsync(settings, timeout, CancellationToken.None);
         NotifyConnectionState();
 
         ConnectionAttemptResult result = await connectTask;
+        lock (_stateGate)
+        {
+            _activeEndpoint =
+                result.IsSuccess &&
+                _connectionCoordinator.IsConnected &&
+                !_connectionCoordinator.IsDisconnecting &&
+                !_disposed
+                    ? endpoint
+                    : null;
+        }
+
         NotifyConnectionState();
 
         if (result.IsSuccess && _connectionCoordinator.IsConnected && !IsDisposed)
@@ -439,6 +462,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         lock (_stateGate)
         {
+            _activeEndpoint = null;
             _sessionRequestVersion++;
             _isRefreshingSessions = false;
         }
@@ -461,6 +485,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
 
             _disposed = true;
+            _activeEndpoint = null;
             _sessionRequestVersion++;
             _isRefreshingSessions = false;
         }
@@ -488,6 +513,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public Task<TracePathResolutionResult> RetrySessionTracePathAsync(
         CancellationToken cancellationToken = default) =>
         SessionsPanel.TracePathPanel.RetryAsync(cancellationToken);
+
+    public Task<TracePathResolutionResult> SelectTraceAccessModeAsync(
+        TracePathAccessMode mode,
+        CancellationToken cancellationToken = default) =>
+        SessionsPanel.TracePathPanel.SelectAccessModeAsync(mode, cancellationToken);
+
+    public Task<TracePathResolutionResult> ApplyTracePathMappingsAsync(
+        IEnumerable<TracePathMapping>? mappings,
+        CancellationToken cancellationToken = default) =>
+        SessionsPanel.TracePathPanel.ApplyMappingsAsync(mappings, cancellationToken);
 
     public Task<TracePathResolutionResult> ApplyTracePathPolicyAsync(
         TracePathAccessPolicy policy,
@@ -1174,6 +1209,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         bool isDisconnecting = _connectionCoordinator.IsDisconnecting;
         bool isRefreshing = isConnected && !isDisconnecting && IsRefreshingSessions;
         DatabaseIdentity? identity = _connectionCoordinator.Identity;
+        TracePathConnectionEndpoint? activeEndpoint;
+        lock (_stateGate)
+        {
+            activeEndpoint = isConnected && !isConnecting && !isDisconnecting ? _activeEndpoint : null;
+        }
 
         Toolbar.UpdateConnectionState(
             isConnected,
@@ -1186,7 +1226,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Toolbar.UpdateOfflineFileLoading(TraceEventsPanel.IsLoadingTraceFile);
         Toolbar.UpdateExportingState(TraceEventsPanel.IsExporting);
         SyncExportSourceToToolbar();
-        SessionsPanel.UpdateConnectionState(isConnected, isConnecting, isDisconnecting, identity);
+        SessionsPanel.UpdateConnectionState(isConnected, isConnecting, isDisconnecting, identity, activeEndpoint);
         SessionsPanel.SetRefreshing(isRefreshing);
         UpdateToolbarSelectedSessionEligibility();
 

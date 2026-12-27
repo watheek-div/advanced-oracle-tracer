@@ -48,9 +48,9 @@ public sealed class SessionsViewModel : ObservableObject
     public SessionsViewModel(
         ITraceFileProbe? traceFileProbe,
         TraceControlViewModel? traceControlPanel,
-        ITracePathLocalAccessStore? tracePathLocalAccessStore = null)
+        ITracePathAccessStore? tracePathAccessStore = null)
     {
-        TracePathPanel = new SessionTracePathViewModel(traceFileProbe, tracePathLocalAccessStore);
+        TracePathPanel = new SessionTracePathViewModel(traceFileProbe, tracePathAccessStore);
         TraceControlPanel = traceControlPanel ?? new TraceControlViewModel();
         SessionStatusFilters = new[] { AllStatusesOption, "Active", "Inactive", "Killed", "Cached", "Sniped" };
         Sessions = new ObservableCollection<SessionRow>();
@@ -212,7 +212,8 @@ public sealed class SessionsViewModel : ObservableObject
         bool isConnected,
         bool isConnectionBusy,
         bool isDisconnecting,
-        DatabaseIdentity? connectedIdentity = null)
+        DatabaseIdentity? connectedIdentity = null,
+        TracePathConnectionEndpoint? connectionEndpoint = null)
     {
         _isConnected = isConnected;
         _isConnectionBusy = isConnectionBusy;
@@ -221,17 +222,38 @@ public sealed class SessionsViewModel : ObservableObject
         if (!isConnected || isDisconnecting || isConnectionBusy)
         {
             ClearSessionsAndState();
+            TracePathPanel.SetConnectionEndpoint(null);
         }
-        else if (connectedIdentity is not null)
+        else
         {
-            if (_connectedIdentity is not null &&
+            bool identityChanged =
+                _connectedIdentity is not null &&
+                connectedIdentity is not null &&
                 (!string.Equals(_connectedIdentity.DatabaseName, connectedIdentity.DatabaseName, StringComparison.OrdinalIgnoreCase) ||
-                 !string.Equals(_connectedIdentity.InstanceName, connectedIdentity.InstanceName, StringComparison.OrdinalIgnoreCase)))
+                 !string.Equals(_connectedIdentity.InstanceName, connectedIdentity.InstanceName, StringComparison.OrdinalIgnoreCase));
+
+            bool endpointChanged =
+                connectionEndpoint is not null &&
+                !Equals(TracePathPanel.ActiveEndpoint, connectionEndpoint);
+
+            if (identityChanged || endpointChanged)
             {
                 ClearSessionsAndState();
             }
 
-            _connectedIdentity = connectedIdentity;
+            if (connectionEndpoint is not null)
+            {
+                TracePathPanel.SetConnectionEndpoint(connectionEndpoint);
+            }
+            else if (identityChanged)
+            {
+                TracePathPanel.SetConnectionEndpoint(null);
+            }
+
+            if (connectedIdentity is not null)
+            {
+                _connectedIdentity = connectedIdentity;
+            }
         }
 
         NotifyDerivedState();

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using OracleTracer.Features.TracePaths;
@@ -9,17 +10,17 @@ public partial class TracePathMappingDialog : Window
 {
     private readonly TracePathMappingDialogViewModel _viewModel;
 
+    public IReadOnlyList<TracePathMapping> ResultMappings => _viewModel.ResultMappings;
     public TracePathAccessPolicy ResultPolicy => _viewModel.ResultPolicy;
 
-    public TracePathMappingDialog(TracePathAccessPolicy currentPolicy)
+    public TracePathMappingDialog(IEnumerable<TracePathMapping>? currentMappings)
     {
         InitializeComponent();
 
-        _viewModel = new TracePathMappingDialogViewModel(currentPolicy);
+        _viewModel = new TracePathMappingDialogViewModel(currentMappings);
         DataContext = _viewModel;
-        AllowDirectLocalAccessCheckBox.IsChecked = _viewModel.AllowDirectLocalAccess;
 
-        Loaded += (_, _) => AllowDirectLocalAccessCheckBox.Focus();
+        Loaded += (_, _) => ServerDirectoryTextBox.Focus();
     }
 
     private void MappingInput_TextChanged(object sender, TextChangedEventArgs e) => ClearError();
@@ -52,7 +53,6 @@ public partial class TracePathMappingDialog : Window
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
         if (!_viewModel.TrySave(
-                AllowDirectLocalAccessCheckBox.IsChecked == true,
                 ServerDirectoryTextBox.Text,
                 TargetDirectoryTextBox.Text,
                 out TracePathMappingField focusField))

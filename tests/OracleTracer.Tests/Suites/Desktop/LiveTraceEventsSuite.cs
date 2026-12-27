@@ -130,8 +130,8 @@ internal static class LiveTraceEventsSuite
                 livePollInterval: TimeSpan.FromMilliseconds(5),
                 traceUtcNow: () => clock);
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -228,8 +228,8 @@ internal static class LiveTraceEventsSuite
                     livePollDelayAsync: (_, ct) => pollGate.WaitNextAsync(ct),
                     livePollInterval: TimeSpan.FromMilliseconds(5));
 
-                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(localPolicy), 2000);
                 await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(localPolicy), 2000);
                 await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
                 vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -342,8 +342,8 @@ internal static class LiveTraceEventsSuite
                 livePollInterval: TimeSpan.FromMilliseconds(5),
                 finalDrainTimeout: TimeSpan.FromMilliseconds(400));
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
             await TestWait.WithTimeout(vm.StartTraceAsync(), 2000);
@@ -424,8 +424,8 @@ internal static class LiveTraceEventsSuite
                 livePollDelayAsync: (_, ct) => pollGate.WaitNextAsync(ct),
                 livePollInterval: TimeSpan.FromMilliseconds(5));
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
             await TestWait.WithTimeout(vm.StartTraceAsync(), 2000);
@@ -515,8 +515,8 @@ internal static class LiveTraceEventsSuite
                 livePollDelayAsync: (_, ct) => pollGate.WaitNextAsync(ct),
                 livePollInterval: TimeSpan.FromMilliseconds(5));
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -673,8 +673,8 @@ internal static class LiveTraceEventsSuite
                     finalDrainTimeout: TimeSpan.FromMilliseconds(120));
                 try
                 {
-                    await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                     await TestWait.WithTimeout(vmA.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                    await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                     await TestWait.WithTimeout(vmA.LastRefreshTask, 2000);
                     vmA.SessionsPanel.SelectedSession = vmA.Sessions[0];
                     await TestWait.WithTimeout(vmA.StartTraceAsync(), 2000);
@@ -761,8 +761,8 @@ internal static class LiveTraceEventsSuite
                     livePollDelayAsync: (_, ct) => new AsyncManualResetGate().WaitNextAsync(ct),
                     finalDrainTimeout: TimeSpan.FromMilliseconds(500));
 
-                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.LastRefreshTask, 2000);
                 vmB.SessionsPanel.SelectedSession = vmB.Sessions[0];
 
@@ -858,8 +858,8 @@ internal static class LiveTraceEventsSuite
             TestAssert.Equal(1, vm.TraceEvents.Count);
             TestAssert.True(vm.TraceEvents[0].RawBlock.Contains("EXEC #7:"), "Offline event should be visible first.");
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -953,8 +953,8 @@ internal static class LiveTraceEventsSuite
 
         TestAssert.True(liveSummaryBox.IsReadOnly && liveStatusBox.IsReadOnly, "Live capture strip must be read-only selectable plain text.");
 
-        WaitOnDispatcher(vm.ApplyTracePathPolicyAsync(MappedPolicy));
         WaitOnDispatcher(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
+        WaitOnDispatcher(vm.ApplyTracePathPolicyAsync(MappedPolicy));
         WaitOnDispatcher(vm.LastRefreshTask);
         vm.SessionsPanel.SelectedSession = vm.Sessions[0];
         WaitOnDispatcher(vm.StartTraceAsync());
