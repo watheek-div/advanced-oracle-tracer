@@ -513,7 +513,12 @@ public partial class MainWindow : Window
 
     private async void ConfigureTracePathMappingsRequested_Handler(object? sender, EventArgs e)
     {
-        var dialog = new TracePathMappingDialog(_viewModel.TracePathPolicy)
+        if (!_viewModel.SessionsPanel.TracePathPanel.CanConfigureMappings)
+        {
+            return;
+        }
+
+        var dialog = new TracePathMappingDialog(_viewModel.SessionsPanel.TracePathPanel.ConfiguredMappings)
         {
             Owner = this
         };
@@ -522,14 +527,14 @@ public partial class MainWindow : Window
         {
             try
             {
-                await _viewModel.ApplyTracePathPolicyAsync(dialog.ResultPolicy);
+                await _viewModel.ApplyTracePathMappingsAsync(dialog.ResultMappings);
                 ShowNotice(_viewModel.SessionsPanel.TracePathPanel.HasAccessPreferenceWarning
                     ? _viewModel.SessionsPanel.TracePathPanel.AccessPreferenceWarning
-                    : "Trace path access settings updated.");
+                    : "Trace path mappings saved.");
             }
             catch (Exception)
             {
-                ShowNotice("Could not apply trace path access settings.");
+                ShowNotice("Could not save trace path mappings.");
             }
         }
     }

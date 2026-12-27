@@ -15,8 +15,7 @@ internal static class TracePathResolutionSuite
     {
         var probe = new FakeTraceFileProbe();
         var resolver = new TracePathResolver(probe);
-        var policy = new TracePathAccessPolicy(
-            allowDirectLocalAccess: true,
+        var policy = TracePathAccessPolicy.ForPathMapping(
             new[] { TracePathMapping.Create("/u01/oracle/trace", @"Z:\trace") });
 
         TracePathResolutionResult noSession = resolver.Resolve(null, policy);
@@ -61,14 +60,14 @@ internal static class TracePathResolutionSuite
             @"C:/oracle/diag/trace\orcl_ora_10.trc",
             "DEDICATED");
 
-        // Disabled by default: never probes.
+        // Unselected by default: never probes.
         TracePathResolutionResult disabledResult = resolver.Resolve(windowsSession, TracePathAccessPolicy.Disabled);
         TestAssert.Equal(TracePathResolutionStatus.NotConfigured, disabledResult.Status);
         TestAssert.Equal(@"C:/oracle/diag/trace\orcl_ora_10.trc", disabledResult.OriginalPath);
         TestAssert.Equal(0, probe.CallCount);
 
-        // Explicit direct access normalizes mixed separators on local Windows paths.
-        var directPolicy = new TracePathAccessPolicy(allowDirectLocalAccess: true, null);
+        // Explicit local access normalizes mixed separators on local Windows paths.
+        var directPolicy = TracePathAccessPolicy.ForLocalAccess();
         TracePathResolutionResult directResult = resolver.Resolve(windowsSession, directPolicy);
         TestAssert.Equal(TracePathResolutionStatus.Resolved, directResult.Status);
         TestAssert.True(directResult.UsedDirectAccess, "Direct access flag should be set.");
@@ -77,7 +76,14 @@ internal static class TracePathResolutionSuite
         TestAssert.Equal(2048L, directResult.FileSizeBytes);
         TestAssert.Equal(1, probe.CallCount);
 
-        // Linux path in direct mode requires mapping and must never probe.
+        // Path mapping mode with no mappings never probes or falls back to local access.
+        TracePathResolutionResult emptyMappingWin = resolver.Resolve(
+            windowsSession,
+            TracePathAccessPolicy.ForPathMapping(null));
+        TestAssert.Equal(TracePathResolutionStatus.MappingRequired, emptyMappingWin.Status);
+        TestAssert.Equal(1, probe.CallCount);
+
+        // Linux path in local access mode requires mapping and must never probe.
         var linuxSession = new OracleSessionInfo(
             11, 101, "APP", "ws", "app.exe", "ACTIVE", null, "ENABLED",
             "/u01/oracle/diag/trace/orcl_ora_11.trc",
@@ -86,7 +92,7 @@ internal static class TracePathResolutionSuite
         TestAssert.Equal(TracePathResolutionStatus.MappingRequired, linuxResult.Status);
         TestAssert.Equal(1, probe.CallCount);
 
-        // Untrusted UNC paths (backslash or forward-slash) must never be probed automatically even in direct mode.
+        // Untrusted UNC paths (backslash or forward-slash) must never be probed automatically even in local access mode.
         var uncSession = new OracleSessionInfo(
             12, 102, "APP", "ws", "app.exe", "ACTIVE", null, "ENABLED",
             @"\\untrusted.example.test\diag\trace\orcl_ora_12.trc",
@@ -101,6 +107,14 @@ internal static class TracePathResolutionSuite
             "DEDICATED");
         TracePathResolutionResult forwardUncResult = resolver.Resolve(forwardUncSession, directPolicy);
         TestAssert.Equal(TracePathResolutionStatus.UntrustedUncRejected, forwardUncResult.Status);
+
+        // Administrative shares are always rejected without probing.
+        var adminShareSession = new OracleSessionInfo(
+            14, 104, "APP", "ws", "app.exe", "ACTIVE", null, "ENABLED",
+            @"\\server.example.test\C$\oracle\diag\ora_14.trc",
+            "DEDICATED");
+        TracePathResolutionResult adminShareResult = resolver.Resolve(adminShareSession, directPolicy);
+        TestAssert.Equal(TracePathResolutionStatus.InvalidSourcePath, adminShareResult.Status);
 
         TestAssert.Equal(1, probe.CallCount);
     }
@@ -164,13 +178,25 @@ internal static class TracePathResolutionSuite
     {
         var probe = new FakeTraceFileProbe();
         var resolver = new TracePathResolver(probe);
-        var policy = new TracePathAccessPolicy(
-            allowDirectLocalAccess: true,
+        var policy = TracePathAccessPolicy.ForPathMapping(
             new[]
             {
                 TracePathMapping.Create("/u01/oracle/trace", @"Z:\trace"),
                 TracePathMapping.Create(@"C:\oracle\trace", @"Y:\trace")
             });
+
+        // Mixing direct local access and mappings in one policy must be rejected.
+        bool mixedRejected = false;
+        try
+        {
+            _ = new TracePathAccessPolicy(true, new[] { TracePathMapping.Create("/u01/oracle/trace", @"Z:\trace") });
+        }
+        catch (ArgumentException)
+        {
+            mixedRejected = true;
+        }
+
+        TestAssert.True(mixedRejected, "Mixed local access and path mappings must be rejected.");
 
         // Similar folder names must NOT match prefix mappings.
         var similarLinux = new OracleSessionInfo(1, 1, "U", "ws", "p", "ACTIVE", null, "ENABLED", "/u01/oracle/trace2/ora_1.trc", "DEDICATED");
@@ -183,11 +209,23 @@ internal static class TracePathResolutionSuite
         var dirOnly = new OracleSessionInfo(3, 3, "U", "ws", "p", "ACTIVE", null, "ENABLED", "/u01/oracle/trace", "DEDICATED");
         TestAssert.Equal(TracePathResolutionStatus.MappingRequired, resolver.Resolve(dirOnly, policy).Status);
 
-        // Similar Windows folder must NOT match mapping C:\oracle\trace (falls back to direct, not Y:\trace).
+        // Similar Windows folder must NOT match mapping C:\oracle\trace and must NOT fall back to local access in PathMapping mode.
         var similarWin = new OracleSessionInfo(4, 4, "U", "ws", "p", "ACTIVE", null, "ENABLED", @"C:\oracle\trace_backup\ora_4.trc", "DEDICATED");
-        TracePathResolutionResult similarWinResult = resolver.Resolve(similarWin, policy);
-        TestAssert.True(similarWinResult.UsedDirectAccess, "Similar Windows folder must not match C:\\oracle\\trace mapping.");
-        TestAssert.Equal(@"C:\oracle\trace_backup\ora_4.trc", similarWinResult.ResolvedPath);
+        TracePathResolutionResult similarWinMapped = resolver.Resolve(similarWin, policy);
+        TestAssert.Equal(TracePathResolutionStatus.MappingRequired, similarWinMapped.Status);
+        TestAssert.True(
+            !similarWinMapped.UsedDirectAccess && similarWinMapped.ResolvedPath is null,
+            "PathMapping mode must never fall back to direct local access.");
+        TestAssert.Equal(0, probe.CallCount);
+
+        // In LocalAccess mode, local Windows paths resolve directly without using mappings.
+        var mappedWin = new OracleSessionInfo(5, 5, "U", "ws", "p", "ACTIVE", null, "ENABLED", @"C:\oracle\trace\ora_5.trc", "DEDICATED");
+        TracePathResolutionResult localAccessPolicyIgnore = resolver.Resolve(
+            mappedWin,
+            new TracePathAccessPolicy(TracePathAccessMode.LocalAccess, policy.Mappings));
+        TestAssert.Equal(TracePathResolutionStatus.Resolved, localAccessPolicyIgnore.Status);
+        TestAssert.True(localAccessPolicyIgnore.UsedDirectAccess, "LocalAccess mode must resolve directly.");
+        TestAssert.Equal(@"C:\oracle\trace\ora_5.trc", localAccessPolicyIgnore.ResolvedPath);
 
         string[] invalidSourcePaths =
         {
@@ -229,10 +267,15 @@ internal static class TracePathResolutionSuite
         // Only similarWin should have been probed once.
         TestAssert.Equal(1, probe.CallCount);
 
-        // Mapping configuration rejects Linux targets, relative targets, incomplete UNC, traversal, and device prefixes.
+        // Mapping configuration rejects Linux targets, relative targets, incomplete UNC, admin shares, traversal, and device prefixes.
         TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", "/mnt/trace", out _, out _, out bool serverBad1) && !serverBad1, "Linux target must be rejected.");
         TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"relative\trace", out _, out _, out _), "Relative target must be rejected.");
         TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"\\fileserver", out _, out _, out _), "UNC target without share must be rejected.");
+        TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"\\fileserver\C$\traces", out _, out _, out _), "Drive admin share target must be rejected.");
+        TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"\\fileserver\ADMIN$\traces", out _, out _, out _), "ADMIN$ share target must be rejected.");
+        TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"\\fileserver\IPC$\traces", out _, out _, out _), "IPC$ share target must be rejected.");
+        TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"\\fileserver\PRINT$\traces", out _, out _, out _), "PRINT$ share target must be rejected.");
+        TestAssert.True(!TracePathMapping.TryCreate(@"\\fileserver\c$\traces", @"Z:\trace", out _, out _, out _), "Admin share server directory must be rejected.");
         TestAssert.True(!TracePathMapping.TryCreate("/u01/trace/../other", @"Z:\trace", out _, out _, out bool serverBad2) && serverBad2, "Traversal in server directory must be rejected.");
         TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"Z:\trace\..", out _, out _, out _), "Traversal in target directory must be rejected.");
         TestAssert.True(!TracePathMapping.TryCreate("/u01/trace", @"\\?\Z:\trace", out _, out _, out _), "Device prefix in target must be rejected.");
@@ -260,8 +303,7 @@ internal static class TracePathResolutionSuite
         var resolver = new TracePathResolver(probe);
 
         // Conflicting normalized Windows mappings (case + slash differences) must be rejected without probing.
-        var ambiguousWinPolicy = new TracePathAccessPolicy(
-            allowDirectLocalAccess: true,
+        var ambiguousWinPolicy = TracePathAccessPolicy.ForPathMapping(
             new[]
             {
                 TracePathMapping.Create(@"C:\Diag\Trace", @"Z:\a"),

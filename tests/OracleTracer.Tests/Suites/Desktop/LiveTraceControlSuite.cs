@@ -107,8 +107,8 @@ internal static class LiveTraceControlSuite
             var connector = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(connection));
             using var vm = new MainViewModel(connector, probe, source);
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
             await TestWait.WithTimeout(vm.SessionsPanel.TracePathPanel.LastResolutionTask, 2000);
@@ -179,8 +179,8 @@ internal static class LiveTraceControlSuite
 
             var connector = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(connection));
             using var vm = new MainViewModel(connector, probe, source);
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -216,8 +216,8 @@ internal static class LiveTraceControlSuite
             var connector1 = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(conn1));
             using (var vm1 = new MainViewModel(connector1, probe, source))
             {
-                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.LastRefreshTask, 2000);
                 vm1.SessionsPanel.SelectedSession = vm1.Sessions[0];
                 TestAssert.True(!vm1.CanStartTrace, "Start trace must be disabled for already-traced session.");
@@ -236,8 +236,8 @@ internal static class LiveTraceControlSuite
             var connector2 = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(conn2));
             using (var vm2 = new MainViewModel(connector2, probe, source))
             {
-                await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm2.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm2.LastRefreshTask, 2000);
                 vm2.SessionsPanel.SelectedSession = vm2.Sessions[0];
 
@@ -258,8 +258,8 @@ internal static class LiveTraceControlSuite
             var connector3 = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(conn3));
             using (var vm3 = new MainViewModel(connector3, probe, source))
             {
-                await TestWait.WithTimeout(vm3.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm3.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm3.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm3.LastRefreshTask, 2000);
                 vm3.SessionsPanel.SelectedSession = vm3.Sessions[0];
 
@@ -302,8 +302,8 @@ internal static class LiveTraceControlSuite
                     (_, _) => Task.FromResult(bad));
                 var connector = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(conn));
                 using var vm = new MainViewModel(connector, probe, source);
-                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
                 vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -344,8 +344,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        new FakeTraceFileSource()))
             {
-                await TestWait.WithTimeout(vmUnc.ApplyTracePathPolicyAsync(new TracePathAccessPolicy(true, null)), 2000);
                 await TestWait.WithTimeout(vmUnc.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmUnc.ApplyTracePathPolicyAsync(new TracePathAccessPolicy(true, null)), 2000);
                 await TestWait.WithTimeout(vmUnc.LastRefreshTask, 2000);
                 vmUnc.SessionsPanel.SelectedSession = vmUnc.Sessions[0];
 
@@ -365,8 +365,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        deniedSource))
             {
-                await TestWait.WithTimeout(vmDenied.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmDenied.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmDenied.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmDenied.LastRefreshTask, 2000);
                 vmDenied.SessionsPanel.SelectedSession = vmDenied.Sessions[0];
 
@@ -404,8 +404,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        sourceA))
             {
-                await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmA.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmA.LastRefreshTask, 2000);
                 vmA.SessionsPanel.SelectedSession = vmA.Sessions[0];
 
@@ -433,8 +433,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        sourceA))
             {
-                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.LastRefreshTask, 2000);
                 vmB.SessionsPanel.SelectedSession = vmB.Sessions[0];
 
@@ -466,8 +466,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.LastRefreshTask, 2000);
                 vm1.SessionsPanel.SelectedSession = vm1.Sessions[0];
 
@@ -499,8 +499,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm2.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm2.LastRefreshTask, 2000);
                 vm2.SessionsPanel.SelectedSession = vm2.Sessions[0];
 
@@ -532,8 +532,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vm3.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm3.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm3.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm3.LastRefreshTask, 2000);
                 vm3.SessionsPanel.SelectedSession = vm3.Sessions[0];
 
@@ -583,8 +583,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.LastRefreshTask, 2000);
                 vm1.SessionsPanel.SelectedSession = vm1.Sessions[0];
                 await TestWait.WithTimeout(vm1.StartTraceAsync(), 2000);
@@ -622,8 +622,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm2.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm2.LastRefreshTask, 2000);
                 vm2.SessionsPanel.SelectedSession = vm2.Sessions[0];
                 await TestWait.WithTimeout(vm2.StartTraceAsync(), 2000);
@@ -721,8 +721,8 @@ internal static class LiveTraceControlSuite
                 }
             };
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -827,8 +827,8 @@ internal static class LiveTraceControlSuite
                        source,
                        traceCloseCleanupTimeout: TimeSpan.FromSeconds(3)))
             {
-                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm1.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vm1.LastRefreshTask, 2000);
                 vm1.SessionsPanel.SelectedSession = vm1.Sessions[0];
                 await TestWait.WithTimeout(vm1.StartTraceAsync(), 2000);
@@ -873,8 +873,8 @@ internal static class LiveTraceControlSuite
             {
                 try
                 {
-                    await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                     await TestWait.WithTimeout(vm2.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                    await TestWait.WithTimeout(vm2.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                     await TestWait.WithTimeout(vm2.LastRefreshTask, 2000);
                     vm2.SessionsPanel.SelectedSession = vm2.Sessions[0];
                     await TestWait.WithTimeout(vm2.StartTraceAsync(), 2000);
@@ -930,8 +930,8 @@ internal static class LiveTraceControlSuite
                 source,
                 traceCloseCleanupTimeout: TimeSpan.FromSeconds(2));
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -1010,8 +1010,8 @@ internal static class LiveTraceControlSuite
             TestAssert.Equal("offline_keep.trc", main.SelectedTraceFileName);
             TestAssert.Equal(1, main.TraceEvents.Count);
 
-            await TestWait.WithTimeout(main.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(main.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(main.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(main.LastRefreshTask, 2000);
             main.SessionsPanel.SelectedSession = main.Sessions[0];
             await TestWait.WithTimeout(main.StartTraceAsync(), 2000);
@@ -1170,8 +1170,8 @@ internal static class LiveTraceControlSuite
                 probe,
                 source);
 
-            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+            await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
             await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
             vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -1505,8 +1505,8 @@ internal static class LiveTraceControlSuite
 
                 try
                 {
-                    WaitOnDispatcher(vm1.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm1.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
+                    WaitOnDispatcher(vm1.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm1.LastRefreshTask);
                     vm1.SessionsPanel.SelectedSession = vm1.Sessions[0];
                     WaitOnDispatcher(vm1.StartTraceAsync());
@@ -1571,8 +1571,8 @@ internal static class LiveTraceControlSuite
 
                 try
                 {
-                    WaitOnDispatcher(vm2.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm2.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
+                    WaitOnDispatcher(vm2.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm2.LastRefreshTask);
                     vm2.SessionsPanel.SelectedSession = vm2.Sessions[0];
                     WaitOnDispatcher(vm2.StartTraceAsync());
@@ -1660,8 +1660,8 @@ internal static class LiveTraceControlSuite
 
                 try
                 {
-                    WaitOnDispatcher(vm2b.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm2b.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
+                    WaitOnDispatcher(vm2b.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm2b.LastRefreshTask);
                     vm2b.SessionsPanel.SelectedSession = vm2b.Sessions[0];
                     WaitOnDispatcher(vm2b.StartTraceAsync());
@@ -1754,8 +1754,8 @@ internal static class LiveTraceControlSuite
 
                 try
                 {
-                    WaitOnDispatcher(vm3.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm3.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
+                    WaitOnDispatcher(vm3.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm3.LastRefreshTask);
                     vm3.SessionsPanel.SelectedSession = vm3.Sessions[0];
 
@@ -1833,8 +1833,8 @@ internal static class LiveTraceControlSuite
 
                 try
                 {
-                    WaitOnDispatcher(vm4.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm4.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
+                    WaitOnDispatcher(vm4.ApplyTracePathPolicyAsync(MappedPolicy));
                     WaitOnDispatcher(vm4.LastRefreshTask);
                     vm4.SessionsPanel.SelectedSession = vm4.Sessions[0];
                     WaitOnDispatcher(vm4.StartTraceAsync());
@@ -1979,8 +1979,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmA.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmA.LastRefreshTask, 2000);
                 vmA.SessionsPanel.SelectedSession = vmA.Sessions[0];
 
@@ -2042,8 +2042,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.LastRefreshTask, 2000);
                 vmB.SessionsPanel.SelectedSession = vmB.Sessions[0];
 
@@ -2077,8 +2077,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vmC.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmC.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmC.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmC.LastRefreshTask, 2000);
                 vmC.SessionsPanel.SelectedSession = vmC.Sessions[0];
 
@@ -2118,8 +2118,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmA.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmA.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmA.LastRefreshTask, 2000);
                 vmA.SessionsPanel.SelectedSession = vmA.Sessions[0];
 
@@ -2182,8 +2182,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.LastRefreshTask, 2000);
                 vmB.SessionsPanel.SelectedSession = vmB.Sessions[0];
 
@@ -2385,8 +2385,8 @@ internal static class LiveTraceControlSuite
                        probe,
                        source))
             {
-                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vmB.ApplyTracePathPolicyAsync(MappedPolicy), 2000);
                 await TestWait.WithTimeout(vmB.LastRefreshTask, 2000);
                 vmB.SessionsPanel.SelectedSession = vmB.Sessions[0];
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using OracleTracer.Features.Shared;
@@ -7,18 +9,44 @@ using OracleTracer.Sessions;
 
 namespace OracleTracer.Features.TracePaths;
 
+public sealed class TraceAccessModeOption
+{
+    public TraceAccessModeOption(TracePathAccessMode mode, string label)
+    {
+        Mode = mode;
+        Label = label ?? string.Empty;
+    }
+
+    public TracePathAccessMode Mode { get; }
+    public string Label { get; }
+
+    public override string ToString() => Label;
+}
+
 public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
 {
     private const string DefaultLoadWarning =
-        "Could not read the saved direct local access setting. Direct local access is off until you enable it again.";
+        "Could not read saved trace access settings for this connection. Select Local access or Path mapping before accessing trace files.";
 
     private const string DefaultSaveWarning =
-        "Could not save the direct local access setting. This change applies only for this session and may not persist after restart.";
+        "Could not save trace access settings for this connection. This change applies only for this session and may not persist after restart.";
+
+    private static readonly TraceAccessModeOption LocalAccessOption =
+        new(TracePathAccessMode.LocalAccess, "Local access");
+
+    private static readonly TraceAccessModeOption PathMappingOption =
+        new(TracePathAccessMode.PathMapping, "Path mapping");
+
+    private static readonly IReadOnlyList<TracePathMapping> EmptyMappings =
+        Array.Empty<TracePathMapping>();
 
     private readonly TracePathResolver _resolver;
-    private readonly ITracePathLocalAccessStore _localAccessStore;
+    private readonly ITracePathAccessStore _accessStore;
     private readonly object _gate = new();
 
+    private TracePathConnectionEndpoint? _activeEndpoint;
+    private TracePathAccessMode _mode = TracePathAccessMode.Unselected;
+    private IReadOnlyList<TracePathMapping> _configuredMappings = EmptyMappings;
     private TracePathAccessPolicy _policy = TracePathAccessPolicy.Disabled;
     private SessionRow? _currentSession;
     private TracePathResolutionResult _result = TracePathResolutionResult.NoSessionSelected();
@@ -39,33 +67,106 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
 
     public SessionTracePathViewModel(
         ITraceFileProbe? traceFileProbe = null,
-        ITracePathLocalAccessStore? localAccessStore = null)
+        ITracePathAccessStore? accessStore = null)
     {
         _resolver = new TracePathResolver(traceFileProbe);
-        _localAccessStore = localAccessStore ?? new InMemoryTracePathLocalAccessStore();
+        _accessStore = accessStore ?? new InMemoryTracePathAccessStore();
+        TraceAccessOptions = new[] { LocalAccessOption, PathMappingOption };
+    }
 
-        bool loaded;
-        bool savedAllowDirectLocalAccess = false;
-        string? loadWarning = null;
-        try
-        {
-            loaded = _localAccessStore.TryLoad(out savedAllowDirectLocalAccess, out loadWarning);
-        }
-        catch (Exception)
-        {
-            loaded = false;
-        }
+    public IReadOnlyList<TraceAccessModeOption> TraceAccessOptions { get; }
 
-        if (loaded)
+    public TracePathConnectionEndpoint? ActiveEndpoint
+    {
+        get
         {
-            _policy = new TracePathAccessPolicy(savedAllowDirectLocalAccess, mappings: null);
+            lock (_gate)
+            {
+                return _activeEndpoint;
+            }
         }
-        else
+    }
+
+    public bool HasActiveEndpoint => ActiveEndpoint is not null;
+
+    public TracePathAccessMode AccessMode
+    {
+        get
         {
-            _policy = TracePathAccessPolicy.Disabled;
-            _accessPreferenceWarning = string.IsNullOrWhiteSpace(loadWarning)
-                ? DefaultLoadWarning
-                : loadWarning!.Trim();
+            lock (_gate)
+            {
+                return _mode;
+            }
+        }
+    }
+
+    public TraceAccessModeOption? SelectedTraceAccessOption
+    {
+        get
+        {
+            return AccessMode switch
+            {
+                TracePathAccessMode.LocalAccess => LocalAccessOption,
+                TracePathAccessMode.PathMapping => PathMappingOption,
+                _ => null
+            };
+        }
+        set
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            bool shouldUpdate;
+            lock (_gate)
+            {
+                shouldUpdate = !_disposed && _activeEndpoint is not null && _mode != value.Mode;
+            }
+
+            if (!shouldUpdate)
+            {
+                return;
+            }
+
+            _ = SelectAccessModeAsync(value.Mode);
+        }
+    }
+
+    public bool IsLocalAccessMode => AccessMode == TracePathAccessMode.LocalAccess;
+
+    public bool IsPathMappingMode => AccessMode == TracePathAccessMode.PathMapping;
+
+    public bool CanChangeTraceAccess
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return !_disposed && _activeEndpoint is not null;
+            }
+        }
+    }
+
+    public bool CanConfigureMappings
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return !_disposed && _activeEndpoint is not null && _mode == TracePathAccessMode.PathMapping;
+            }
+        }
+    }
+
+    public IReadOnlyList<TracePathMapping> ConfiguredMappings
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return CopyMappings(_configuredMappings);
+            }
         }
     }
 
@@ -80,36 +181,38 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool AllowDirectLocalAccess
+    public string TraceAccessToolTip
     {
         get
         {
+            TracePathConnectionEndpoint? endpoint;
+            TracePathAccessMode mode;
             lock (_gate)
             {
-                return _policy.AllowDirectLocalAccess;
+                endpoint = _activeEndpoint;
+                mode = _mode;
             }
-        }
-        set
-        {
-            bool current;
-            lock (_gate)
+
+            if (endpoint is null)
             {
-                if (_disposed)
-                {
-                    return;
-                }
-
-                current = _policy.AllowDirectLocalAccess;
+                return "Connect to an Oracle database to choose trace access for that endpoint.";
             }
 
-            if (current == value)
+            return mode switch
             {
-                return;
-            }
-
-            _ = SetDirectLocalAccessAsync(value);
+                TracePathAccessMode.LocalAccess =>
+                    "Local access: direct read-only access to local Windows drive paths only (no UNC or Linux paths). Saved for " + endpoint.DisplayLabel + ".",
+                TracePathAccessMode.PathMapping =>
+                    "Path mapping: uses only explicitly configured directory mappings with no fallback to local access. Click Configure to edit mappings for " + endpoint.DisplayLabel + ".",
+                _ =>
+                    "Select Local access (direct local Windows paths only, no UNC) or Path mapping (explicit mappings only, no local fallback) for " + endpoint.DisplayLabel + "."
+            };
         }
     }
+
+    public string ConfigureMappingsToolTip => CanConfigureMappings
+        ? "Configure explicit read-only directory mappings for this connection endpoint."
+        : "Select Path mapping while connected to configure directory mappings.";
 
     public Task<TracePathResolutionResult> LastPreferenceChangeTask =>
         Volatile.Read(ref _lastPreferenceChangeTask);
@@ -339,6 +442,101 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         ? "Copy the original V$PROCESS.TRACEFILE path to the clipboard."
         : "No original trace file path is available for the selected session.";
 
+    public void SetConnectionEndpoint(TracePathConnectionEndpoint? endpoint)
+    {
+        CancellationTokenSource? previousCts;
+        bool hadState;
+        long endpointVersion;
+        TracePathResolutionResult cleared = TracePathResolutionResult.NoSessionSelected();
+
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (endpoint is not null && Equals(_activeEndpoint, endpoint))
+            {
+                return;
+            }
+
+            hadState = _activeEndpoint is not null ||
+                       _mode != TracePathAccessMode.Unselected ||
+                       _configuredMappings.Count > 0 ||
+                       !string.IsNullOrEmpty(_accessPreferenceWarning) ||
+                       _isResolving ||
+                       _currentSession is not null ||
+                       _result.Status != TracePathResolutionStatus.NoSessionSelected;
+
+            if (endpoint is null && !hadState)
+            {
+                return;
+            }
+
+            previousCts = _activeCancellation;
+            _activeCancellation = null;
+            endpointVersion = ++_requestVersion;
+            _isResolving = false;
+            _currentSession = null;
+            _pendingOriginalPath = string.Empty;
+            _pendingServerMode = TraceServerMode.Unknown;
+            _result = cleared;
+            Volatile.Write(ref _lastResolutionTask, Task.FromResult(cleared));
+            Volatile.Write(ref _lastPreferenceChangeTask, Task.FromResult(cleared));
+
+            _activeEndpoint = endpoint;
+            _mode = TracePathAccessMode.Unselected;
+            _configuredMappings = EmptyMappings;
+            _policy = TracePathAccessPolicy.Disabled;
+            _accessPreferenceWarning = string.Empty;
+        }
+
+        SafeCancel(previousCts);
+
+        if (endpoint is not null)
+        {
+            bool loaded;
+            TracePathEndpointSettings loadedSettings = TracePathEndpointSettings.Unselected;
+            string? loadWarning = null;
+            try
+            {
+                loaded = _accessStore.TryLoad(endpoint, out loadedSettings, out loadWarning);
+            }
+            catch (Exception)
+            {
+                loaded = false;
+            }
+
+            lock (_gate)
+            {
+                if (!_disposed && _requestVersion == endpointVersion && Equals(_activeEndpoint, endpoint))
+                {
+                    if (loaded && loadedSettings is not null)
+                    {
+                        _mode = loadedSettings.Mode;
+                        _configuredMappings = CopyMappings(loadedSettings.Mappings);
+                        _policy = loadedSettings.ToPolicy();
+                        _accessPreferenceWarning = string.Empty;
+                    }
+                    else
+                    {
+                        _mode = TracePathAccessMode.Unselected;
+                        _configuredMappings = EmptyMappings;
+                        _policy = TracePathAccessPolicy.Disabled;
+                        _accessPreferenceWarning = string.IsNullOrWhiteSpace(loadWarning)
+                            ? DefaultLoadWarning
+                            : loadWarning!.Trim();
+                    }
+                }
+            }
+        }
+
+        NotifyAccessSettingsChanged();
+        NotifyStateChanged();
+        PolicyChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public Task<TracePathResolutionResult> UpdateSelectedSessionAsync(
         SessionRow? session,
         CancellationToken externalCancellation = default)
@@ -396,75 +594,143 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         return StartResolution(sessionSnapshot, policySnapshot, externalCancellation);
     }
 
-    public Task<TracePathResolutionResult> SetDirectLocalAccessAsync(
-        bool allowDirectLocalAccess,
+    public Task<TracePathResolutionResult> SelectAccessModeAsync(
+        TracePathAccessMode mode,
         CancellationToken externalCancellation = default)
     {
-        TracePathAccessPolicy policySnapshot;
-        lock (_gate)
+        if (mode != TracePathAccessMode.Unselected &&
+            mode != TracePathAccessMode.LocalAccess &&
+            mode != TracePathAccessMode.PathMapping)
         {
-            if (_disposed)
-            {
-                return Task.FromResult(TracePathResolutionResult.NoSessionSelected());
-            }
-
-            policySnapshot = new TracePathAccessPolicy(allowDirectLocalAccess, _policy.Mappings);
+            throw new ArgumentOutOfRangeException(nameof(mode), "Unsupported trace access mode.");
         }
 
-        Task<TracePathResolutionResult> task = ApplyPolicyAsync(policySnapshot, externalCancellation);
-        Volatile.Write(ref _lastPreferenceChangeTask, task);
-        return task;
+        return ApplyAccessStateAsync(
+            mode,
+            replaceMappings: false,
+            mappings: null,
+            externalCancellation);
+    }
+
+    public Task<TracePathResolutionResult> ApplyMappingsAsync(
+        IEnumerable<TracePathMapping>? mappings,
+        CancellationToken externalCancellation = default)
+    {
+        return ApplyAccessStateAsync(
+            TracePathAccessMode.PathMapping,
+            replaceMappings: true,
+            mappings: mappings,
+            externalCancellation);
     }
 
     public Task<TracePathResolutionResult> ApplyPolicyAsync(
         TracePathAccessPolicy? policy,
         CancellationToken externalCancellation = default)
     {
-        SessionRow? sessionSnapshot;
         TracePathAccessPolicy effectivePolicy = policy ?? TracePathAccessPolicy.Disabled;
+        return effectivePolicy.Mode switch
+        {
+            TracePathAccessMode.LocalAccess => ApplyAccessStateAsync(
+                TracePathAccessMode.LocalAccess,
+                replaceMappings: false,
+                mappings: null,
+                externalCancellation),
+            TracePathAccessMode.PathMapping => ApplyAccessStateAsync(
+                TracePathAccessMode.PathMapping,
+                replaceMappings: true,
+                mappings: effectivePolicy.Mappings,
+                externalCancellation),
+            _ => ApplyAccessStateAsync(
+                TracePathAccessMode.Unselected,
+                replaceMappings: true,
+                mappings: EmptyMappings,
+                externalCancellation)
+        };
+    }
+
+    private Task<TracePathResolutionResult> ApplyAccessStateAsync(
+        TracePathAccessMode mode,
+        bool replaceMappings,
+        IEnumerable<TracePathMapping>? mappings,
+        CancellationToken externalCancellation)
+    {
+        CancellationTokenSource? previousCts;
+        TracePathConnectionEndpoint? endpointSnapshot;
+        TracePathEndpointSettings settingsSnapshot;
+        TracePathAccessPolicy effectivePolicy;
+        SessionRow? sessionSnapshot;
+        long changeVersion;
+        TracePathResolutionResult cleared = TracePathResolutionResult.NoSessionSelected();
+
         lock (_gate)
         {
             if (_disposed)
             {
-                return Task.FromResult(TracePathResolutionResult.NoSessionSelected());
+                return Task.FromResult(cleared);
             }
 
+            IReadOnlyList<TracePathMapping> nextMappings = replaceMappings
+                ? new TracePathEndpointSettings(mode, mappings).Mappings
+                : _configuredMappings;
+
+            settingsSnapshot = new TracePathEndpointSettings(mode, nextMappings);
+            effectivePolicy = settingsSnapshot.ToPolicy();
+
+            previousCts = _activeCancellation;
+            _activeCancellation = null;
+            changeVersion = ++_requestVersion;
+            _isResolving = false;
+            _pendingOriginalPath = string.Empty;
+            _pendingServerMode = TraceServerMode.Unknown;
+            _result = cleared;
+            Volatile.Write(ref _lastResolutionTask, Task.FromResult(cleared));
+
+            _mode = mode;
+            _configuredMappings = settingsSnapshot.Mappings;
             _policy = effectivePolicy;
+            endpointSnapshot = _activeEndpoint;
             sessionSnapshot = _currentSession;
         }
 
-        bool saved = TrySavePreference(effectivePolicy.AllowDirectLocalAccess, out string preferenceWarning);
+        SafeCancel(previousCts);
+
+        string nextWarning = string.Empty;
+        if (endpointSnapshot is not null)
+        {
+            if (!TrySaveSettings(endpointSnapshot, settingsSnapshot, out string saveWarning))
+            {
+                nextWarning = saveWarning;
+            }
+        }
+
         lock (_gate)
         {
-            if (_disposed)
+            if (!_disposed && _requestVersion == changeVersion)
             {
-                return Task.FromResult(TracePathResolutionResult.NoSessionSelected());
+                _accessPreferenceWarning = nextWarning;
             }
-
-            _accessPreferenceWarning = saved ? string.Empty : preferenceWarning;
         }
 
-        OnPropertyChanged(nameof(Policy));
-        OnPropertyChanged(nameof(AllowDirectLocalAccess));
-        OnPropertyChanged(nameof(AccessPreferenceWarning));
-        OnPropertyChanged(nameof(HasAccessPreferenceWarning));
-        OnPropertyChanged(nameof(AccessPreferenceWarningToolTip));
+        NotifyAccessSettingsChanged();
+        NotifyStateChanged();
         PolicyChanged?.Invoke(this, EventArgs.Empty);
 
-        if (sessionSnapshot is null)
-        {
-            return Task.FromResult(TracePathResolutionResult.NoSessionSelected());
-        }
-
-        return StartResolution(sessionSnapshot, effectivePolicy, externalCancellation);
+        Task<TracePathResolutionResult> task = sessionSnapshot is null
+            ? Task.FromResult(cleared)
+            : StartResolution(sessionSnapshot, effectivePolicy, externalCancellation);
+        Volatile.Write(ref _lastPreferenceChangeTask, task);
+        return task;
     }
 
-    private bool TrySavePreference(bool allowDirectLocalAccess, out string warning)
+    private bool TrySaveSettings(
+        TracePathConnectionEndpoint endpoint,
+        TracePathEndpointSettings settings,
+        out string warning)
     {
         string? storeWarning = null;
         try
         {
-            if (_localAccessStore.TrySave(allowDirectLocalAccess, out storeWarning) &&
+            if (_accessStore.TrySave(endpoint, settings, out storeWarning) &&
                 string.IsNullOrWhiteSpace(storeWarning))
             {
                 warning = string.Empty;
@@ -537,6 +803,7 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             _requestVersion++;
             _isResolving = false;
             _currentSession = null;
+            _activeEndpoint = null;
             previousCts = _activeCancellation;
             _activeCancellation = null;
         }
@@ -697,6 +964,25 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static IReadOnlyList<TracePathMapping> CopyMappings(IReadOnlyList<TracePathMapping>? mappings)
+    {
+        if (mappings is null || mappings.Count == 0)
+        {
+            return EmptyMappings;
+        }
+
+        var copy = new List<TracePathMapping>(mappings.Count);
+        for (int i = 0; i < mappings.Count; i++)
+        {
+            if (mappings[i] is not null)
+            {
+                copy.Add(mappings[i]);
+            }
+        }
+
+        return copy.Count == 0 ? EmptyMappings : new ReadOnlyCollection<TracePathMapping>(copy);
+    }
+
     private static TracePathResolutionResult SafeExtractResult(
         Task<TracePathResolutionResult> completedTask,
         TraceServerMode serverMode,
@@ -745,6 +1031,25 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         catch (ObjectDisposedException)
         {
         }
+    }
+
+    private void NotifyAccessSettingsChanged()
+    {
+        OnPropertyChanged(nameof(ActiveEndpoint));
+        OnPropertyChanged(nameof(HasActiveEndpoint));
+        OnPropertyChanged(nameof(AccessMode));
+        OnPropertyChanged(nameof(SelectedTraceAccessOption));
+        OnPropertyChanged(nameof(IsLocalAccessMode));
+        OnPropertyChanged(nameof(IsPathMappingMode));
+        OnPropertyChanged(nameof(CanChangeTraceAccess));
+        OnPropertyChanged(nameof(CanConfigureMappings));
+        OnPropertyChanged(nameof(ConfiguredMappings));
+        OnPropertyChanged(nameof(Policy));
+        OnPropertyChanged(nameof(TraceAccessToolTip));
+        OnPropertyChanged(nameof(ConfigureMappingsToolTip));
+        OnPropertyChanged(nameof(AccessPreferenceWarning));
+        OnPropertyChanged(nameof(HasAccessPreferenceWarning));
+        OnPropertyChanged(nameof(AccessPreferenceWarningToolTip));
     }
 
     private void NotifyStateChanged()

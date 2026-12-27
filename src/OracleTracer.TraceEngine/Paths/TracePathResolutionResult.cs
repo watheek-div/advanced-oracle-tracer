@@ -125,7 +125,7 @@ public sealed class TracePathResolutionResult
             null,
             false,
             null,
-            "Untrusted UNC trace path was not probed automatically. Add an explicit mapping if this share is trusted.");
+            "Untrusted UNC trace path was not probed automatically. Choose Path mapping and click Configure to add an explicit mapping if this share is trusted.");
 
     public static TracePathResolutionResult NotConfigured(string originalPath) =>
         new(
@@ -136,7 +136,7 @@ public sealed class TracePathResolutionResult
             null,
             false,
             null,
-            "Direct local access is off and no path mappings are configured. Turn on Allow direct local access or configure Path mapping for this local Windows trace path.");
+            "Trace access is not selected for this connection. Choose Local access or Path mapping for this local Windows trace path.");
 
     public static TracePathResolutionResult MappingRequired(string originalPath, string message) =>
         new(

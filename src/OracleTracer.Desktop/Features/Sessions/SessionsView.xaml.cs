@@ -55,7 +55,7 @@ public partial class SessionsView : UserControl
     private void RetryTracePathButton_Click(object sender, RoutedEventArgs e) =>
         RetryTracePathRequested?.Invoke(this, EventArgs.Empty);
 
-    private void PathMappingButton_Click(object sender, RoutedEventArgs e) =>
+    private void ConfigureTraceAccessButton_Click(object sender, RoutedEventArgs e) =>
         ConfigureTracePathMappingsRequested?.Invoke(this, EventArgs.Empty);
 
     private void CheckTraceStatusButton_Click(object sender, RoutedEventArgs e) =>

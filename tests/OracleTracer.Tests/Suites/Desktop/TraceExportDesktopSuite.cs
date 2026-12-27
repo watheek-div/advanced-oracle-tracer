@@ -181,8 +181,8 @@ internal static class TraceExportDesktopSuite
                     livePollDelayAsync: (_, ct) => pollGate.WaitNextAsync(ct),
                     livePollInterval: TimeSpan.FromMilliseconds(5));
 
-                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(localPolicy), 2000);
                 await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(localPolicy), 2000);
                 await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
                 vm.SessionsPanel.SelectedSession = vm.Sessions[0];
 
@@ -266,8 +266,8 @@ internal static class TraceExportDesktopSuite
                     livePollDelayAsync: (_, ct) => pollGate.WaitNextAsync(ct),
                     livePollInterval: TimeSpan.FromMilliseconds(5));
 
-                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(policy), 2000);
                 await TestWait.WithTimeout(vm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)), 2000);
+                await TestWait.WithTimeout(vm.ApplyTracePathPolicyAsync(policy), 2000);
                 await TestWait.WithTimeout(vm.LastRefreshTask, 2000);
                 vm.SessionsPanel.SelectedSession = vm.Sessions[0];
                 await TestWait.WithTimeout(vm.StartTraceAsync(), 2000);

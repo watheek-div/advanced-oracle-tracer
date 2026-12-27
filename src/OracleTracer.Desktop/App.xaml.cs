@@ -15,10 +15,10 @@ public partial class App : Application
         {
             using var connection = new OracleConnection();
             using var command = connection.CreateCommand();
-            ITracePathLocalAccessStore localAccessStore = check
-                ? new InMemoryTracePathLocalAccessStore()
-                : new FileTracePathLocalAccessStore();
-            var window = new MainWindow(new MainViewModel(tracePathLocalAccessStore: localAccessStore));
+            ITracePathAccessStore accessStore = check
+                ? new InMemoryTracePathAccessStore()
+                : new FileTracePathAccessStore();
+            var window = new MainWindow(new MainViewModel(tracePathAccessStore: accessStore));
             if (check)
             {
                 window.Measure(new Size(640, 360));
