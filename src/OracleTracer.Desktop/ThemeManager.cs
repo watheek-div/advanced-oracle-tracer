@@ -1,6 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 
 namespace OracleTracer;
 
@@ -21,10 +26,18 @@ public static class ThemeManager
     private static readonly Uri DarkThemeUri =
         new("pack://application:,,,/OracleTracer;component/Resources/Themes/Dark.xaml", UriKind.Absolute);
 
+    public static event EventHandler<AppTheme>? ThemeChanged;
+
     public static AppTheme CurrentTheme =>
         Application.Current is { Resources: { } resources }
             ? GetActiveTheme(resources)
             : AppTheme.Light;
+
+    public static string GetToggleActionText(AppTheme theme) =>
+        theme == AppTheme.Dark ? "Switch to light mode" : "Switch to dark mode";
+
+    public static string GetToggleIconKey(AppTheme theme) =>
+        theme == AppTheme.Dark ? "IconSun" : "IconMoon";
 
     public static Uri GetThemeUri(AppTheme theme) => theme switch
     {
@@ -133,6 +146,13 @@ public static class ThemeManager
         {
             merged.Insert(0, replacement);
         }
+
+        Application? application = Application.Current;
+        if (application is not null && ReferenceEquals(targetResources, application.Resources))
+        {
+            RefreshAttachedPopups(application, themeUri);
+            ThemeChanged?.Invoke(null, theme);
+        }
     }
 
     public static bool IsThemeDictionary(ResourceDictionary dictionary)
@@ -146,6 +166,100 @@ public static class ThemeManager
                IsThemeSource(dictionary.Source, DarkThemeSuffix);
     }
 
+    private static void RefreshAttachedPopups(Application application, Uri themeUri)
+    {
+        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var refreshedPopups = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        ResourceDictionary appResources = application.Resources;
+        foreach (Window? window in application.Windows)
+        {
+            if (window is not null)
+            {
+                WalkAndRefreshAttachedPopups(window, appResources, themeUri, visited, refreshedPopups);
+            }
+        }
+    }
+
+    private static void WalkAndRefreshAttachedPopups(
+        DependencyObject node,
+        ResourceDictionary appResources,
+        Uri themeUri,
+        HashSet<object> visited,
+        HashSet<object> refreshedPopups)
+    {
+        if (!visited.Add(node))
+        {
+            return;
+        }
+
+        if (node is FrameworkElement || node is FrameworkContentElement)
+        {
+            if (ContextMenuService.GetContextMenu(node) is FrameworkElement contextMenu &&
+                refreshedPopups.Add(contextMenu))
+            {
+                RefreshElementResources(contextMenu, appResources, themeUri);
+                WalkAndRefreshAttachedPopups(contextMenu, appResources, themeUri, visited, refreshedPopups);
+            }
+
+            if (ToolTipService.GetToolTip(node) is FrameworkElement toolTip &&
+                refreshedPopups.Add(toolTip))
+            {
+                RefreshElementResources(toolTip, appResources, themeUri);
+                WalkAndRefreshAttachedPopups(toolTip, appResources, themeUri, visited, refreshedPopups);
+            }
+        }
+
+        foreach (object child in LogicalTreeHelper.GetChildren(node))
+        {
+            if (child is DependencyObject logicalChild)
+            {
+                WalkAndRefreshAttachedPopups(logicalChild, appResources, themeUri, visited, refreshedPopups);
+            }
+        }
+
+        if (node is Visual || node is Visual3D)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+            {
+                DependencyObject visualChild = VisualTreeHelper.GetChild(node, i);
+                if (visualChild is not null)
+                {
+                    WalkAndRefreshAttachedPopups(visualChild, appResources, themeUri, visited, refreshedPopups);
+                }
+            }
+        }
+    }
+
+    private static void RefreshElementResources(
+        FrameworkElement element,
+        ResourceDictionary appResources,
+        Uri themeUri)
+    {
+        ResourceDictionary elementResources = element.Resources;
+        if (ReferenceEquals(elementResources, appResources))
+        {
+            return;
+        }
+
+        // ContextMenu and ToolTip live outside Window visual/logical trees; briefly
+        // merging and removing the target theme dictionary invalidates DynamicResource
+        // expressions and template triggers so they re-resolve against Application.Resources.
+        ResourceDictionary? refreshDictionary = null;
+        try
+        {
+            refreshDictionary = new ResourceDictionary { Source = themeUri };
+            elementResources.MergedDictionaries.Add(refreshDictionary);
+        }
+        finally
+        {
+            if (refreshDictionary is not null)
+            {
+                elementResources.MergedDictionaries.Remove(refreshDictionary);
+            }
+        }
+    }
+
     private static bool IsThemeSource(Uri? source, string suffix)
     {
         if (source is null)
@@ -156,5 +270,14 @@ public static class ThemeManager
         string normalized = source.OriginalString.Replace('\\', '/');
         return string.Equals(normalized, suffix, StringComparison.OrdinalIgnoreCase) ||
                normalized.EndsWith("/" + suffix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class ReferenceEqualityComparer : IEqualityComparer<object>
+    {
+        public static readonly ReferenceEqualityComparer Instance = new();
+
+        public new bool Equals(object? x, object? y) => ReferenceEquals(x, y);
+
+        public int GetHashCode(object obj) => RuntimeHelpers.GetHashCode(obj);
     }
 }

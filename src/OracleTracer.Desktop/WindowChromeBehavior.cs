@@ -28,9 +28,9 @@ public static class WindowChromeBehavior
             typeof(WindowChromeBehavior),
             new PropertyMetadata(false, OnEnableCustomChromeChanged));
 
-    public static readonly DependencyProperty ReserveThemeToggleSlotProperty =
+    public static readonly DependencyProperty ShowThemeToggleProperty =
         DependencyProperty.RegisterAttached(
-            "ReserveThemeToggleSlot",
+            "ShowThemeToggle",
             typeof(bool),
             typeof(WindowChromeBehavior),
             new PropertyMetadata(false));
@@ -62,24 +62,24 @@ public static class WindowChromeBehavior
         element.SetValue(EnableCustomChromeProperty, value);
     }
 
-    public static bool GetReserveThemeToggleSlot(DependencyObject element)
+    public static bool GetShowThemeToggle(DependencyObject element)
     {
         if (element is null)
         {
             throw new ArgumentNullException(nameof(element));
         }
 
-        return (bool)element.GetValue(ReserveThemeToggleSlotProperty);
+        return (bool)element.GetValue(ShowThemeToggleProperty);
     }
 
-    public static void SetReserveThemeToggleSlot(DependencyObject element, bool value)
+    public static void SetShowThemeToggle(DependencyObject element, bool value)
     {
         if (element is null)
         {
             throw new ArgumentNullException(nameof(element));
         }
 
-        element.SetValue(ReserveThemeToggleSlotProperty, value);
+        element.SetValue(ShowThemeToggleProperty, value);
     }
 
     public static WindowChrome CreateWindowChrome(ResizeMode resizeMode, WindowState windowState = WindowState.Normal) =>

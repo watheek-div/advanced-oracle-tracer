@@ -23,6 +23,8 @@
             <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource BlueSelectBarBrush}" />
+            <Setter Property="SelectionOpacity" Value="0.35" />
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderInputBrush}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -54,6 +56,7 @@
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderRowBrush}" />
                                 <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>

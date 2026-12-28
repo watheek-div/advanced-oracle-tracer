@@ -4,7 +4,10 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OracleTracer.Connection;
@@ -22,6 +25,8 @@ public partial class MainWindow : Window
     private long _traceLoadNoticeVersion;
     private bool _closeCleanupInFlight;
     private long _acknowledgedFailedCleanupTraceInstanceId;
+    private Button? _themeToggleButton;
+    private System.Windows.Shapes.Path? _themeToggleGlyphPath;
 
     public MainWindow()
         : this(new MainViewModel())
@@ -34,7 +39,22 @@ public partial class MainWindow : Window
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _viewModel.SessionRefreshCompleted += SessionRefreshCompleted_Handler;
         _viewModel.TraceController.StateChanged += TraceControlStateChanged_Handler;
+        ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
         DataContext = _viewModel;
+    }
+
+    public override void OnApplyTemplate()
+    {
+        DetachThemeToggleButton();
+        base.OnApplyTemplate();
+        _themeToggleButton = GetTemplateChild("PART_ThemeToggleButton") as Button;
+        _themeToggleGlyphPath = GetTemplateChild("ThemeToggleGlyphPath") as System.Windows.Shapes.Path;
+        if (_themeToggleButton is not null)
+        {
+            _themeToggleButton.Click += ThemeToggleButton_Click;
+        }
+
+        UpdateThemeToggleVisuals(ThemeManager.CurrentTheme);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -156,10 +176,60 @@ public partial class MainWindow : Window
             _noticeTimer = null;
         }
 
+        DetachThemeToggleButton();
+        ThemeManager.ThemeChanged -= ThemeManager_ThemeChanged;
         _viewModel.TraceController.StateChanged -= TraceControlStateChanged_Handler;
         _viewModel.SessionRefreshCompleted -= SessionRefreshCompleted_Handler;
         _viewModel.Dispose();
         base.OnClosed(e);
+    }
+
+    private void DetachThemeToggleButton()
+    {
+        if (_themeToggleButton is not null)
+        {
+            _themeToggleButton.Click -= ThemeToggleButton_Click;
+            _themeToggleButton = null;
+        }
+
+        _themeToggleGlyphPath = null;
+    }
+
+    private void ThemeToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.ToggleTheme();
+        if (_viewModel.HasThemeSaveWarning)
+        {
+            ShowNotice(_viewModel.ThemeSaveWarning);
+        }
+    }
+
+    private void ThemeManager_ThemeChanged(object? sender, AppTheme theme)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => UpdateThemeToggleVisuals(theme)));
+            return;
+        }
+
+        UpdateThemeToggleVisuals(theme);
+    }
+
+    private void UpdateThemeToggleVisuals(AppTheme theme)
+    {
+        if (_themeToggleButton is null)
+        {
+            return;
+        }
+
+        string actionText = ThemeManager.GetToggleActionText(theme);
+        _themeToggleButton.ToolTip = actionText;
+        AutomationProperties.SetName(_themeToggleButton, actionText);
+        if (_themeToggleGlyphPath is not null &&
+            TryFindResource(ThemeManager.GetToggleIconKey(theme)) is Geometry geometry)
+        {
+            _themeToggleGlyphPath.Data = geometry;
+        }
     }
 
     private void ClampToWorkArea()

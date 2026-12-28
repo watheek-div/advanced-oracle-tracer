@@ -22,9 +22,14 @@ public partial class App : Application
             ILastConnectionProfileStore lastConnectionStore = check
                 ? new InMemoryLastConnectionProfileStore()
                 : new FileLastConnectionProfileStore();
+            IThemePreferenceStore themeStore = check
+                ? new InMemoryThemePreferenceStore()
+                : new FileThemePreferenceStore();
+            ThemeManager.Apply(themeStore.Load());
             var window = new MainWindow(new MainViewModel(
                 tracePathAccessStore: accessStore,
-                lastConnectionProfileStore: lastConnectionStore));
+                lastConnectionProfileStore: lastConnectionStore,
+                themePreferenceStore: themeStore));
             if (check)
             {
                 window.Measure(new Size(640, 360));

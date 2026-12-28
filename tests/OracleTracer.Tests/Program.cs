@@ -186,6 +186,11 @@ internal static class Program
         runner.Add("Theme dictionaries have matching semantic keys and expected palettes", ThemeSuite.TestThemeDictionariesHaveMatchingKeysAndPalettes);
         runner.Add("Default theme is Light and switching preserves unrelated resources", ThemeSuite.TestDefaultThemeIsLightAndSwitchPreservesUnrelatedResources);
         runner.Add("Live theme switching updates open windows, controls, and templates on STA", ThemeSuite.TestLiveThemeSwitchUpdatesOpenWindowsAndControlsOnSta);
+        runner.Add("Theme preference store defaults Light, validates strictly, isolates defaults, and handles failures", ThemeSuite.TestThemePreferenceStoreDefaultsValidationAndIsolation);
+        runner.Add("Title bar theme toggle button is accessible, keyboard-activatable, synced, and restores on restart on STA", ThemeSuite.TestThemeToggleButtonAccessibilityAndKeyboardOnSta);
+        runner.Add("Theme toggle failed write still applies for session and warns gracefully on STA", ThemeSuite.TestThemeToggleFailedWriteAppliesForSessionAndWarnsGracefullyOnSta);
+        runner.Add("Theme toggle preserves active connection, live capture, filters, and selections on STA", ThemeSuite.TestThemeTogglePreservesActiveConnectionLiveCaptureFiltersAndSelectionsOnSta);
+        runner.Add("Menus, popups, tooltips, inputs, selection, and focus styles update across Light and Dark on STA", ThemeSuite.TestThemeMenusPopupsInputsAndFocusStylesUpdateOnSta);
         runner.Add("MainWindow custom WindowChrome configures 36 DIP title bar, icon, caption controls, and reserved slot on STA", WindowChromeSuite.TestMainWindowChromeConfigurationAndTitleBarLayoutOnSta);
         runner.Add("WindowChrome commands, ResizeMode rules, maximize/restore state, and monitor work-area math behave accurately on STA", WindowChromeSuite.TestWindowChromeCommandsResizeModeAndStateTransitionsOnSta);
         runner.Add("MainWindow custom Close button preserves WM_CLOSE cleanup and failed-cleanup confirmation on STA", WindowChromeSuite.TestMainWindowCloseCommandPreservesCloseCleanupAndConfirmationOnSta);

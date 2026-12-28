@@ -16,6 +16,8 @@
     <Geometry x:Key="IconDownload">M12,3 v12 m-5,-5 l5,5 l5,-5 M3,16 v5 h18 v-5</Geometry>
     <Geometry x:Key="IconChevronDown">M6,9 L12,15 L18,9</Geometry>
     <Geometry x:Key="IconClose">M6,6 L18,18 M6,18 L18,6</Geometry>
+    <Geometry x:Key="IconMoon">M21,12.79 A9,9 0 1,1 11.21,3 A7,7 0 0,0 21,12.79 Z</Geometry>
+    <Geometry x:Key="IconSun">M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 Z M12,2 L12,4.5 M12,19.5 L12,22 M2,12 L4.5,12 M19.5,12 L22,12 M4.93,4.93 L6.7,6.7 M19.07,4.93 L17.3,6.7 M19.07,19.07 L17.3,17.3 M4.93,19.07 L6.7,17.3</Geometry>
 
     <!-- Window Caption Button Geometries (10x10 coordinate space, 1px stroke) -->
     <Geometry x:Key="IconWindowMinimize">M0,5.5 L10,5.5</Geometry>

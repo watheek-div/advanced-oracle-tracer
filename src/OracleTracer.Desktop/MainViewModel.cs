@@ -29,10 +29,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly LiveTraceController _traceController;
     private readonly TraceExporter _traceExporter;
     private readonly ILastConnectionProfileStore _lastConnectionProfileStore;
+    private readonly IThemePreferenceStore _themePreferenceStore;
     private readonly SynchronizationContext? _uiContext;
     private readonly object _stateGate = new();
 
     private TraceOptions _traceOptions = new TraceOptions();
+    private string _themeSaveWarning = string.Empty;
     private TracePathConnectionEndpoint? _activeEndpoint;
     private Task<SessionQueryResult> _lastRefreshTask = Task.FromResult(SessionQueryResult.NotConnected());
     private TraceControlOperationResult? _lastDisconnectTraceResult;
@@ -61,13 +63,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         TimeSpan? finalDrainTimeout = null,
         Func<DateTimeOffset>? traceUtcNow = null,
         ITraceExportFileSystem? exportFileSystem = null,
-        ILastConnectionProfileStore? lastConnectionProfileStore = null)
+        ILastConnectionProfileStore? lastConnectionProfileStore = null,
+        IThemePreferenceStore? themePreferenceStore = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
         _connectionCoordinator.RefreshStateChanged += OnCoordinatorRefreshStateChanged;
         _traceExporter = new TraceExporter(traceFileSource, exportFileSystem);
         _lastConnectionProfileStore = lastConnectionProfileStore ?? new InMemoryLastConnectionProfileStore();
+        _themePreferenceStore = themePreferenceStore ?? new InMemoryThemePreferenceStore();
 
         TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
@@ -292,6 +296,61 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         return result;
+    }
+
+    public string ThemeSaveWarning
+    {
+        get => _themeSaveWarning;
+        private set
+        {
+            if (SetProperty(ref _themeSaveWarning, value))
+            {
+                OnPropertyChanged(nameof(HasThemeSaveWarning));
+            }
+        }
+    }
+
+    public bool HasThemeSaveWarning => !string.IsNullOrEmpty(_themeSaveWarning);
+
+    public AppTheme LoadThemePreference()
+    {
+        try
+        {
+            AppTheme loaded = _themePreferenceStore.Load();
+            return InMemoryThemePreferenceStore.IsSupportedTheme(loaded) ? loaded : AppTheme.Light;
+        }
+        catch (Exception)
+        {
+            return AppTheme.Light;
+        }
+    }
+
+    public AppTheme ToggleTheme()
+    {
+        AppTheme next = ThemeManager.CurrentTheme == AppTheme.Dark
+            ? AppTheme.Light
+            : AppTheme.Dark;
+        return SetTheme(next);
+    }
+
+    public AppTheme SetTheme(AppTheme theme)
+    {
+        AppTheme effective = InMemoryThemePreferenceStore.IsSupportedTheme(theme) ? theme : AppTheme.Light;
+        ThemeManager.Apply(effective);
+        bool saved;
+        try
+        {
+            saved = _themePreferenceStore.TrySave(effective);
+        }
+        catch (Exception)
+        {
+            saved = false;
+        }
+
+        ThemeSaveWarning = saved
+            ? string.Empty
+            : "Could not save theme preference. The theme change applies for this session only.";
+        return effective;
     }
 
     public LastConnectionProfile? LoadLastConnectionProfile()
