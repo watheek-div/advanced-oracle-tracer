@@ -22,6 +22,7 @@
                 <ResourceDictionary Source="Resources/Tabs.xaml" />
                 <ResourceDictionary Source="Resources/DataGrid.xaml" />
                 <ResourceDictionary Source="Resources/Splitters.xaml" />
+                <ResourceDictionary Source="Resources/WindowChrome.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
