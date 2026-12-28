@@ -180,7 +180,7 @@ public sealed class SessionsViewModel : ObservableObject
 
             if (!_isConnected)
             {
-                return "Connect to an Oracle 11g R2 database, or open a local .trc file offline using Open .trc.";
+                return "Connect to an Oracle database, or open a local .trc file offline using Open .trc.";
             }
 
             if (Sessions.Count > 0)
@@ -331,6 +331,29 @@ public sealed class SessionsViewModel : ObservableObject
         OnPropertyChanged(nameof(ErrorMessage));
         OnPropertyChanged(nameof(HasError));
         NotifyDerivedState();
+    }
+
+    public bool ApplyAuthoritativeSqlTrace(SessionSelectionKey targetKey, string sqlTrace)
+    {
+        if (targetKey is null || string.IsNullOrWhiteSpace(sqlTrace))
+        {
+            return false;
+        }
+
+        bool updated = false;
+        for (int i = 0; i < Sessions.Count; i++)
+        {
+            SessionRow row = Sessions[i];
+            if (row is not null && row.SelectionKey.Equals(targetKey))
+            {
+                if (row.ApplyAuthoritativeSqlTrace(sqlTrace))
+                {
+                    updated = true;
+                }
+            }
+        }
+
+        return updated;
     }
 
     public void ClearForDisconnect()

@@ -39,6 +39,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _activeExportCts;
     private DispatcherTimer? _liveElapsedTimer;
     private long _sessionRequestVersion;
+    private long _lastAppliedSessionTraceSequence;
+    private long _lastQueuedReconcileCaptureId;
+    private LiveTraceFileAccessState _lastQueuedReconcileAccessState;
+    private LiveCapturePathGuard? _activeLivePathGuard;
     private bool _isRefreshingSessions;
     private bool _disposed;
 
@@ -86,6 +90,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _traceController.StateChanged += OnTraceControlStateChanged;
         _traceController.LiveStreamStateChanged += OnLiveStreamStateChanged;
         _traceController.LiveEventsReceived += OnLiveEventsReceived;
+        _traceController.SessionTraceStateObserved += OnSessionTraceStateObserved;
         SessionsPanel.TracePathPanel.PolicyChanged += OnTracePathChanged;
         SessionsPanel.TracePathPanel.ResolutionCompleted += OnTracePathChanged;
 
@@ -414,24 +419,70 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             selected.Program,
             selected.Status,
             selected.SqlId,
-            selected.SqlTrace,
+            selected.RefreshedSqlTrace,
             selected.TraceFile,
             selected.Server);
+        LiveCapturePathGuard? pathGuard = null;
+        long policyVersion = SessionsPanel.TracePathPanel.PolicyVersion;
+        lock (_stateGate)
+        {
+            if (_activeEndpoint is not null && _traceController.Phase == TraceControlPhase.Idle)
+            {
+                pathGuard = new LiveCapturePathGuard(
+                    generation,
+                    target.SelectionKey,
+                    _activeEndpoint,
+                    policyVersion);
+            }
+        }
+
         TraceStartOptions startOptions = optionsOverride ?? _traceOptions.ToTraceStartOptions();
-        return StartTraceAndSyncAsync(target, sessionSnapshot, startOptions, cancellationToken);
+        return StartTraceAndSyncAsync(target, sessionSnapshot, startOptions, pathGuard, cancellationToken);
     }
 
     private async Task<TraceControlOperationResult> StartTraceAndSyncAsync(
         TraceTargetPin target,
         OracleSessionInfo sessionSnapshot,
         TraceStartOptions startOptions,
+        LiveCapturePathGuard? pathGuard,
         CancellationToken cancellationToken)
     {
+        if (pathGuard is not null)
+        {
+            lock (_stateGate)
+            {
+                if (!_disposed && _traceController.Phase == TraceControlPhase.Idle)
+                {
+                    _activeLivePathGuard = pathGuard;
+                    _lastQueuedReconcileCaptureId = 0;
+                    _lastQueuedReconcileAccessState = LiveTraceFileAccessState.Unknown;
+                }
+                else
+                {
+                    pathGuard = null;
+                }
+            }
+        }
+
         TraceControlOperationResult result = await _traceController.StartTraceAsync(
             target,
             sessionSnapshot,
             startOptions,
             cancellationToken);
+        if (pathGuard is not null &&
+            result.Status != TraceControlOperationStatus.Started &&
+            _traceController.Phase != TraceControlPhase.Tracing &&
+            _traceController.LiveStreamSnapshot is null)
+        {
+            lock (_stateGate)
+            {
+                if (ReferenceEquals(_activeLivePathGuard, pathGuard))
+                {
+                    _activeLivePathGuard = null;
+                }
+            }
+        }
+
         SyncLiveStreamNowIfOnUi();
         return result;
     }
@@ -464,6 +515,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public TraceControlOperationResult ClearTraceWarning()
     {
         TraceControlOperationResult result = _traceController.ClearWarning();
+        if (result.Status == TraceControlOperationStatus.Cleared)
+        {
+            lock (_stateGate)
+            {
+                _activeLivePathGuard = null;
+                _lastQueuedReconcileCaptureId = 0;
+                _lastQueuedReconcileAccessState = LiveTraceFileAccessState.Unknown;
+            }
+        }
+
         SyncLiveStreamNowIfOnUi();
         return result;
     }
@@ -491,9 +552,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _traceController.CloseCleanupTimeout);
         }
 
+        long controllerSeq = _traceController.SessionTraceStateSequence;
         lock (_stateGate)
         {
             _activeEndpoint = null;
+            _activeLivePathGuard = null;
+            _lastQueuedReconcileCaptureId = 0;
+            _lastQueuedReconcileAccessState = LiveTraceFileAccessState.Unknown;
+            if (controllerSeq > _lastAppliedSessionTraceSequence)
+            {
+                _lastAppliedSessionTraceSequence = controllerSeq;
+            }
+
             _sessionRequestVersion++;
             _isRefreshingSessions = false;
         }
@@ -517,6 +587,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             _disposed = true;
             _activeEndpoint = null;
+            _activeLivePathGuard = null;
+            _lastQueuedReconcileCaptureId = 0;
+            _lastQueuedReconcileAccessState = LiveTraceFileAccessState.Unknown;
             _sessionRequestVersion++;
             _isRefreshingSessions = false;
         }
@@ -527,6 +600,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _traceController.StateChanged -= OnTraceControlStateChanged;
         _traceController.LiveStreamStateChanged -= OnLiveStreamStateChanged;
         _traceController.LiveEventsReceived -= OnLiveEventsReceived;
+        _traceController.SessionTraceStateObserved -= OnSessionTraceStateObserved;
         SessionsPanel.TracePathPanel.PolicyChanged -= OnTracePathChanged;
         SessionsPanel.TracePathPanel.ResolutionCompleted -= OnTracePathChanged;
         _traceController.Dispose();
@@ -849,6 +923,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CancellationToken cancellationToken)
     {
         UpdateRefreshState(true);
+        long sequenceBeforeRefresh = _traceController.SessionTraceStateSequence;
 
         SessionQueryResult result;
         try
@@ -925,6 +1000,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 DatabaseIdentity identity =
                     result.Identity ?? _connectionCoordinator.Identity ?? new DatabaseIdentity(null, null);
                 SessionsPanel.ApplySessions(identity, result.Sessions);
+                ReapplyNewerObservedTraceStateAfterRefresh(sequenceBeforeRefresh);
                 UpdateToolbarSelectedSessionEligibility();
                 OnPropertyChanged(nameof(CanFilterSessions));
                 OnPropertyChanged(nameof(CanStartTrace));
@@ -1041,6 +1117,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        MaybePostTracePathReconciliation(snapshot);
         TraceEventsPanel.ApplyLiveStreamState(snapshot);
 
         if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
@@ -1065,7 +1142,177 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        MaybePostTracePathReconciliation(batch.Snapshot);
         TraceEventsPanel.EnqueueLiveBatch(batch);
+    }
+
+    private void OnSessionTraceStateObserved(object? sender, SessionTraceStateObservation observation)
+    {
+        if (IsDisposed || observation is null)
+        {
+            return;
+        }
+
+        if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+        {
+            _uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<MainViewModel, SessionTraceStateObservation>)state!;
+                    tuple.Item1.ApplyObservedSessionTraceState(tuple.Item2);
+                },
+                Tuple.Create(this, observation));
+            return;
+        }
+
+        ApplyObservedSessionTraceState(observation);
+    }
+
+    private void ApplyObservedSessionTraceState(SessionTraceStateObservation observation)
+    {
+        if (observation is null)
+        {
+            return;
+        }
+
+        lock (_stateGate)
+        {
+            if (_disposed ||
+                !_connectionCoordinator.IsConnected ||
+                _connectionCoordinator.IsDisconnecting ||
+                _connectionCoordinator.ConnectionGeneration != observation.Target.ConnectionGeneration ||
+                observation.Sequence <= _lastAppliedSessionTraceSequence)
+            {
+                return;
+            }
+
+            _lastAppliedSessionTraceSequence = observation.Sequence;
+        }
+
+        if (SessionsPanel.ApplyAuthoritativeSqlTrace(observation.Target.SelectionKey, observation.SqlTraceDisplay) &&
+            SessionsPanel.SelectedSession is not null &&
+            SessionsPanel.SelectedSession.SelectionKey.Equals(observation.Target.SelectionKey))
+        {
+            UpdateToolbarSelectedSessionEligibility();
+            OnPropertyChanged(nameof(CanStartTrace));
+        }
+    }
+
+    private void ReapplyNewerObservedTraceStateAfterRefresh(long sequenceBeforeRefresh)
+    {
+        SessionTraceStateObservation? newerObservation = null;
+        SessionTraceStateObservation? latest = _traceController.LatestSessionTraceState;
+        lock (_stateGate)
+        {
+            if (sequenceBeforeRefresh > _lastAppliedSessionTraceSequence)
+            {
+                _lastAppliedSessionTraceSequence = sequenceBeforeRefresh;
+            }
+
+            if (!_disposed &&
+                latest is not null &&
+                latest.Sequence > sequenceBeforeRefresh &&
+                _connectionCoordinator.IsConnected &&
+                !_connectionCoordinator.IsDisconnecting &&
+                _connectionCoordinator.ConnectionGeneration == latest.Target.ConnectionGeneration)
+            {
+                newerObservation = latest;
+                if (latest.Sequence > _lastAppliedSessionTraceSequence)
+                {
+                    _lastAppliedSessionTraceSequence = latest.Sequence;
+                }
+            }
+        }
+
+        if (newerObservation is not null)
+        {
+            SessionsPanel.ApplyAuthoritativeSqlTrace(
+                newerObservation.Target.SelectionKey,
+                newerObservation.SqlTraceDisplay);
+        }
+    }
+
+    private void MaybePostTracePathReconciliation(LiveTraceStreamSnapshot snapshot)
+    {
+        if (snapshot is null || IsDisposed)
+        {
+            return;
+        }
+
+        LiveTraceFileAccessState accessState = snapshot.FileAccessState;
+        if (accessState != LiveTraceFileAccessState.Accessible &&
+            accessState != LiveTraceFileAccessState.AccessDenied &&
+            accessState != LiveTraceFileAccessState.Missing)
+        {
+            return;
+        }
+
+        lock (_stateGate)
+        {
+            if (_disposed ||
+                (snapshot.CaptureId == _lastQueuedReconcileCaptureId &&
+                 accessState == _lastQueuedReconcileAccessState))
+            {
+                return;
+            }
+
+            _lastQueuedReconcileCaptureId = snapshot.CaptureId;
+            _lastQueuedReconcileAccessState = accessState;
+        }
+
+        if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+        {
+            _uiContext.Post(
+                static state =>
+                {
+                    var tuple = (Tuple<MainViewModel, LiveTraceStreamSnapshot>)state!;
+                    tuple.Item1.ReconcileTracePathFromLiveStream(tuple.Item2);
+                },
+                Tuple.Create(this, snapshot));
+            return;
+        }
+
+        ReconcileTracePathFromLiveStream(snapshot);
+    }
+
+    private void ReconcileTracePathFromLiveStream(LiveTraceStreamSnapshot snapshot)
+    {
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        LiveCapturePathGuard? guard;
+        long activeTraceInstanceId = _traceController.TraceInstanceId;
+        lock (_stateGate)
+        {
+            if (_disposed ||
+                !_connectionCoordinator.IsConnected ||
+                _connectionCoordinator.IsDisconnecting ||
+                _connectionCoordinator.ConnectionGeneration != snapshot.Target.ConnectionGeneration ||
+                snapshot.CaptureId != activeTraceInstanceId)
+            {
+                return;
+            }
+
+            guard = _activeLivePathGuard;
+        }
+
+        if (guard is null || !guard.Matches(snapshot))
+        {
+            return;
+        }
+
+        long? fileSizeBytes = snapshot.CurrentOffset >= 0 ? snapshot.CurrentOffset : (long?)null;
+        SessionsPanel.TracePathPanel.TryReconcileLiveFileAccess(
+            guard.Endpoint,
+            guard.PolicyVersion,
+            snapshot.Target.SelectionKey,
+            snapshot.Baseline.OriginalTracePath,
+            snapshot.Baseline.ResolvedTracePath,
+            snapshot.Baseline.UsedDirectAccess,
+            snapshot.FileAccessState,
+            fileSizeBytes);
     }
 
     private void ApplyLiveStreamUiState(LiveTraceStreamSnapshot snapshot)
@@ -1101,13 +1348,44 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        SessionTraceStateObservation? latestTraceState = _traceController.LatestSessionTraceState;
+        if (latestTraceState is not null)
+        {
+            ApplyObservedSessionTraceState(latestTraceState);
+        }
+
         TraceEventsPanel.FlushPendingLiveNowIfOnUi();
         LiveTraceStreamSnapshot? latest = _traceController.LiveStreamSnapshot;
         if (latest is not null)
         {
+            ReconcileTracePathFromLiveStream(latest);
             TraceEventsPanel.ApplyLiveStreamState(latest);
             ApplyLiveStreamUiState(latest);
         }
+    }
+
+    private sealed class LiveCapturePathGuard
+    {
+        public LiveCapturePathGuard(
+            long connectionGeneration,
+            SessionSelectionKey targetKey,
+            TracePathConnectionEndpoint endpoint,
+            long policyVersion)
+        {
+            ConnectionGeneration = connectionGeneration;
+            TargetKey = targetKey;
+            Endpoint = endpoint;
+            PolicyVersion = policyVersion;
+        }
+
+        public long ConnectionGeneration { get; }
+        public SessionSelectionKey TargetKey { get; }
+        public TracePathConnectionEndpoint Endpoint { get; }
+        public long PolicyVersion { get; }
+
+        public bool Matches(LiveTraceStreamSnapshot snapshot) =>
+            snapshot.Target.ConnectionGeneration == ConnectionGeneration &&
+            TargetKey.Equals(snapshot.Target.SelectionKey);
     }
 
     private void EnsureLiveElapsedTimerStarted()

@@ -21,7 +21,7 @@
                    FontSize="16"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource TextPrimaryBrush}" />
-        <TextBlock Text="Configure explicit read-only directory mappings for dedicated Oracle 11g V$PROCESS.TRACEFILE paths. Path mapping uses only configured mappings with no fallback to local access; untrusted UNC paths and administrative shares are not probed automatically. Confirmed mappings are saved for this Windows user and connection endpoint only."
+        <TextBlock Text="Configure explicit read-only directory mappings for dedicated Oracle V$PROCESS.TRACEFILE paths. Path mapping uses only configured mappings with no fallback to local access; untrusted UNC paths and administrative shares are not probed automatically. Confirmed mappings are saved for this Windows user and connection endpoint only."
                    Margin="0,5,0,14"
                    FontSize="{StaticResource FontSizeMeta}"
                    Foreground="{StaticResource TextMutedBrush}"

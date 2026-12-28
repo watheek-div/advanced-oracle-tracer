@@ -3,14 +3,18 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using OracleTracer.Connection;
+using OracleTracer.Features.Shared;
 using OracleTracer.Parsing;
 using OracleTracer.Sessions;
 using OracleTracer.Tracing;
 
 namespace OracleTracer;
 
-public sealed class SessionRow
+public sealed class SessionRow : ObservableObject
 {
+    private string _sqlTrace = string.Empty;
+    private string _refreshedSqlTrace = string.Empty;
+
     public string DatabaseName { get; set; } = string.Empty;
     public string InstanceName { get; set; } = string.Empty;
     public int Sid { get; set; }
@@ -20,9 +24,33 @@ public sealed class SessionRow
     public string Program { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public string SqlId { get; set; } = string.Empty;
-    public string SqlTrace { get; set; } = string.Empty;
+
+    public string SqlTrace
+    {
+        get => _sqlTrace;
+        set
+        {
+            string normalized = value ?? string.Empty;
+            _refreshedSqlTrace = normalized;
+            SetProperty(ref _sqlTrace, normalized);
+        }
+    }
+
     public string TraceFile { get; set; } = string.Empty;
     public string Server { get; set; } = OracleSessionInfo.UnknownValue;
+
+    internal string RefreshedSqlTrace => _refreshedSqlTrace;
+
+    public bool ApplyAuthoritativeSqlTrace(string sqlTrace)
+    {
+        string normalized = sqlTrace ?? string.Empty;
+        if (string.Equals(normalized, "Disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            _refreshedSqlTrace = normalized;
+        }
+
+        return SetProperty(ref _sqlTrace, normalized, nameof(SqlTrace));
+    }
 
     public SessionSelectionKey SelectionKey =>
         new(DatabaseName, InstanceName, Sid, SerialNumber);

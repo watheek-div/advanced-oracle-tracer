@@ -16,6 +16,16 @@ public enum LiveTraceStreamStatus
     Incomplete = 7
 }
 
+public enum LiveTraceFileAccessState
+{
+    Unknown = 0,
+    WaitingForFile = 1,
+    Accessible = 2,
+    AccessDenied = 3,
+    Missing = 4,
+    Unavailable = 5
+}
+
 public sealed class LiveTraceStreamSnapshot
 {
     public LiveTraceStreamSnapshot(
@@ -33,7 +43,8 @@ public sealed class LiveTraceStreamSnapshot
         bool isWarning,
         bool isFinalized,
         string statusText,
-        TraceExportSourceMetadata? exportMetadata = null)
+        TraceExportSourceMetadata? exportMetadata = null,
+        LiveTraceFileAccessState fileAccessState = LiveTraceFileAccessState.Unknown)
     {
         CaptureId = captureId;
         Status = status;
@@ -50,6 +61,7 @@ public sealed class LiveTraceStreamSnapshot
         IsFinalized = isFinalized;
         StatusText = statusText ?? string.Empty;
         ExportMetadata = exportMetadata;
+        FileAccessState = fileAccessState;
         SourceFileName = ExtractFileName(baseline.ResolvedTracePath, baseline.OriginalTracePath);
     }
 
@@ -68,6 +80,7 @@ public sealed class LiveTraceStreamSnapshot
     public bool IsFinalized { get; }
     public string StatusText { get; }
     public TraceExportSourceMetadata? ExportMetadata { get; }
+    public LiveTraceFileAccessState FileAccessState { get; }
     public string SourceFileName { get; }
 
     public bool IsActive =>

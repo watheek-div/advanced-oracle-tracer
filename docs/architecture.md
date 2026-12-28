@@ -90,7 +90,7 @@ The Desktop layer contains no SQL or Oracle driver calls outside `App.xaml.cs`'s
 
 ### `tests/OracleTracer.Tests`
 
-A dependency-free console runner preserving the existing pass/fail output and nonzero exit code on failure. `Program.cs` registers 159 checks (including the 6 last-connection profile checks for #50 and endpoint-isolation checks for #45); suites and doubles are grouped by responsibility:
+A dependency-free console runner preserving the existing pass/fail output and nonzero exit code on failure. `Program.cs` registers 169 checks (including the 6 last-connection profile checks for #50 and endpoint-isolation checks for #45); suites and doubles are grouped by responsibility:
 
 - `Suites/Core` - input/injection and port validation, settings text safety.
 - `Suites/Oracle` - service/SID descriptors, connection-string data safety, safe error mapping (connection, session queries, trace control), coordinator lifecycle, session refresh safety, bound `DBMS_MONITOR` command specs without interpolation/direct `BOOLEAN` binding, and exclusive command serialization.

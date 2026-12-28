@@ -43,6 +43,8 @@ public sealed class LiveTraceController : IDisposable
     private TraceControlStateSnapshot _snapshot = TraceControlStateSnapshot.Idle();
 
     private long _traceInstanceId;
+    private long _sessionTraceStateSequence;
+    private SessionTraceStateObservation? _latestSessionTraceState;
     private bool _enableInvocationStarted;
     private bool _enableConfirmed;
     private bool _allowDisable;
@@ -59,6 +61,7 @@ public sealed class LiveTraceController : IDisposable
     public event EventHandler<TraceControlStateSnapshot>? StateChanged;
     public event EventHandler<LiveTraceStreamSnapshot>? LiveStreamStateChanged;
     public event EventHandler<LiveTraceBatch>? LiveEventsReceived;
+    public event EventHandler<SessionTraceStateObservation>? SessionTraceStateObserved;
 
     public LiveTraceController(
         ConnectionCoordinator coordinator,
@@ -163,6 +166,28 @@ public sealed class LiveTraceController : IDisposable
             lock (_gate)
             {
                 return _traceInstanceId;
+            }
+        }
+    }
+
+    public long SessionTraceStateSequence
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _sessionTraceStateSequence;
+            }
+        }
+    }
+
+    public SessionTraceStateObservation? LatestSessionTraceState
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _latestSessionTraceState;
             }
         }
     }
@@ -810,6 +835,8 @@ public sealed class LiveTraceController : IDisposable
                     target);
             }
 
+            TryEmitObservedTraceStateFromSnapshot(instanceId, target, initialQuery.Value);
+
             string? initialRejection = ValidateServerSnapshotForEnable(
                 target,
                 initialQuery.Value,
@@ -1015,6 +1042,11 @@ public sealed class LiveTraceController : IDisposable
 
             if (!sequence.EnableInvoked)
             {
+                if (sequence.PreSnapshot is not null)
+                {
+                    TryEmitObservedTraceStateFromSnapshot(instanceId, resolvedTarget, sequence.PreSnapshot);
+                }
+
                 if (sequence.CanceledBeforeEnable)
                 {
                     return FinishStartFailureBeforeEnable(
@@ -1073,6 +1105,11 @@ public sealed class LiveTraceController : IDisposable
 
             if (sequence.EnableException is not null)
             {
+                if (sequence.PostSnapshot is not null)
+                {
+                    TryEmitObservedTraceStateFromSnapshot(instanceId, resolvedTarget, sequence.PostSnapshot);
+                }
+
                 Exception enableEx = sequence.EnableException;
                 string safeMessage = OracleConnectionErrorMapper.ToSafeTraceControlMessage(enableEx, "start trace");
 
@@ -1206,6 +1243,14 @@ public sealed class LiveTraceController : IDisposable
                 resolvedTarget,
                 sequence.PostSnapshot,
                 out OracleSessionStateRow? postRow);
+            if (verified == PostStateClassification.Enabled)
+            {
+                RecordAndRaiseObservedTraceState(instanceId, resolvedTarget, isTraceEnabled: true);
+            }
+            else if (verified == PostStateClassification.Disabled)
+            {
+                RecordAndRaiseObservedTraceState(instanceId, resolvedTarget, isTraceEnabled: false);
+            }
 
             switch (verified)
             {
@@ -1850,11 +1895,13 @@ public sealed class LiveTraceController : IDisposable
                 TraceControlOperationStatus.SessionAlreadyGone,
                 target,
                 sequence.DetailMessage ?? ("Target session " + target.DisplayLabel + " is no longer present."),
+                observedTraceEnabled: null,
                 drainedStream: drained);
         }
 
         if (sequence.AlreadyDisabled)
         {
+            RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: false);
             LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
                 instanceId,
                 ComputeDrainBudget(remainingTimeout, stopwatch),
@@ -1881,6 +1928,7 @@ public sealed class LiveTraceController : IDisposable
         if (sequence.DisableException is not null)
         {
             string safeError = OracleConnectionErrorMapper.ToSafeTraceControlMessage(sequence.DisableException, "stop trace");
+            bool? observedAfterDisableError = null;
             if (sequence.PostSnapshot is not null)
             {
                 PostStateClassification postClass = ClassifyPostSnapshot(target, sequence.PostSnapshot, out _);
@@ -1895,11 +1943,13 @@ public sealed class LiveTraceController : IDisposable
                         TraceControlOperationStatus.SessionAlreadyGone,
                         target,
                         "Target session " + target.DisplayLabel + " exited or its SID was reused during stop.",
+                        observedTraceEnabled: null,
                         drainedStream: drained);
                 }
 
                 if (postClass == PostStateClassification.Disabled)
                 {
+                    RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: false);
                     LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
                         instanceId,
                         ComputeDrainBudget(remainingTimeout, stopwatch),
@@ -1911,6 +1961,12 @@ public sealed class LiveTraceController : IDisposable
                         "Server confirmed SQL trace is Disabled for " + target.DisplayLabel + ".",
                         drainedStream: drained);
                 }
+
+                if (postClass == PostStateClassification.Enabled)
+                {
+                    observedAfterDisableError = true;
+                    RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: true);
+                }
             }
 
             return FinishStopUnconfirmed(
@@ -1918,7 +1974,7 @@ public sealed class LiveTraceController : IDisposable
                 target,
                 options,
                 sequence.DisableInvoked,
-                observedEnabled: null,
+                observedEnabled: observedAfterDisableError,
                 safeError + " Trace stop could not be confirmed.");
         }
 
@@ -1945,6 +2001,7 @@ public sealed class LiveTraceController : IDisposable
         {
             case PostStateClassification.Disabled:
             {
+                RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: false);
                 LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
                     instanceId,
                     ComputeDrainBudget(remainingTimeout, stopwatch),
@@ -1968,10 +2025,12 @@ public sealed class LiveTraceController : IDisposable
                     TraceControlOperationStatus.SessionAlreadyGone,
                     target,
                     "Target session " + target.DisplayLabel + " exited or its SID was reused after disable.",
+                    observedTraceEnabled: null,
                     drainedStream: drained);
             }
 
             case PostStateClassification.Enabled:
+                RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: true);
                 return FinishStopUnconfirmed(
                     instanceId,
                     target,
@@ -2057,11 +2116,13 @@ public sealed class LiveTraceController : IDisposable
                     TraceControlOperationStatus.SessionAlreadyGone,
                     target,
                     "Target session " + target.DisplayLabel + " exited or its SID was reused. No active trace remains for that target.",
+                    observedTraceEnabled: null,
                     drainedStream: drained);
             }
 
             case PostStateClassification.Disabled:
             {
+                RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: false);
                 LiveTraceStreamSnapshot? drained = await StopAndDrainActiveStreamAsync(
                     instanceId,
                     _finalDrainTimeout,
@@ -2076,6 +2137,7 @@ public sealed class LiveTraceController : IDisposable
             }
 
             case PostStateClassification.Enabled:
+                RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: true);
                 bool confirmedOwnedOnEnabled;
                 TraceStartOptions? optionsOnEnabled;
                 lock (_gate)
@@ -2737,6 +2799,54 @@ public sealed class LiveTraceController : IDisposable
         CancellationTokenSource? timer = _timerCts;
         _timerCts = null;
         SafeCancel(timer);
+    }
+
+    private void TryEmitObservedTraceStateFromSnapshot(
+        long instanceId,
+        TraceTargetPin target,
+        SessionServerSnapshot? snapshot)
+    {
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        PostStateClassification classification = ClassifyPostSnapshot(target, snapshot, out _);
+        if (classification == PostStateClassification.Enabled)
+        {
+            RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: true);
+        }
+        else if (classification == PostStateClassification.Disabled)
+        {
+            RecordAndRaiseObservedTraceState(instanceId, target, isTraceEnabled: false);
+        }
+    }
+
+    private void RecordAndRaiseObservedTraceState(long instanceId, TraceTargetPin target, bool isTraceEnabled)
+    {
+        SessionTraceStateObservation? observation;
+        lock (_gate)
+        {
+            if (_disposed ||
+                _traceInstanceId != instanceId ||
+                _coordinator.ConnectionGeneration != target.ConnectionGeneration)
+            {
+                return;
+            }
+
+            long sequence = ++_sessionTraceStateSequence;
+            observation = new SessionTraceStateObservation(sequence, target, isTraceEnabled);
+            _latestSessionTraceState = observation;
+        }
+
+        try
+        {
+            SessionTraceStateObserved?.Invoke(this, observation);
+        }
+        catch
+        {
+            // Keep server trace control isolated from UI subscriber errors.
+        }
     }
 
     private void RaiseStateChanged(TraceControlStateSnapshot snapshot) =>
