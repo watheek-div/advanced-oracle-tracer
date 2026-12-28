@@ -171,6 +171,12 @@ internal static class Program
         runner.Add("Fixed Oracle version mentions are removed from runtime UI and error guidance", ServerVersionSuite.TestFixedVersionMentionsRemovedFromRuntimeUiAndErrorGuidance);
         runner.Add("Connection transitions clear and replace server version without leaking stale metadata", ServerVersionSuite.TestConnectionTransitionsClearAndReplaceServerVersion);
         runner.Add("Toolbar server version visibility and plain-text UI bind cleanly on STA", ServerVersionSuite.TestToolbarVersionVisibilityAndPlainTextUiOnSta);
+        runner.Add("Live trace reconciles initially missing trace path on bytes without Retry or per-event probes on STA", LiveTraceStatusReconciliationSuite.TestInitiallyMissingFileReconcilesOnBytesWithoutRetryOrPerEventProbesOnSta);
+        runner.Add("Live trace reconciles missing probe on access and keeps later file loss and access denied visible", LiveTraceStatusReconciliationSuite.TestMissingInitialProbeReconcilesOnAccessAndLaterFileLossAndAccessDeniedStayVisible);
+        runner.Add("Live trace updates SQL trace cell authoritatively for auto-stop and uncertain or failed states", LiveTraceStatusReconciliationSuite.TestAuthoritativeSqlTraceUpdatesForAutoStopAndUncertainOrFailedStates);
+        runner.Add("Live trace preserves selection, filters, and other sessions across SID reuse, access changes, and reconnect", LiveTraceStatusReconciliationSuite.TestPreservesSelectionFiltersOtherSessionsAndGuardsSidReuseChangedAccessAndReconnect);
+        runner.Add("SessionRow raises PropertyChanged for authoritative SqlTrace and refresh supersedes older observations", LiveTraceStatusReconciliationSuite.TestSessionRowPropertyChangedAndRefreshSupersedesStaleSequence);
+        runner.Add("Live trace restarts after refresh while enabled and confirmed stop without another refresh", LiveTraceStatusReconciliationSuite.TestRestartAfterRefreshWhileTracingAndConfirmedStopWithoutAnotherRefresh);
 
         return runner.RunAll();
     }

@@ -333,6 +333,29 @@ public sealed class SessionsViewModel : ObservableObject
         NotifyDerivedState();
     }
 
+    public bool ApplyAuthoritativeSqlTrace(SessionSelectionKey targetKey, string sqlTrace)
+    {
+        if (targetKey is null || string.IsNullOrWhiteSpace(sqlTrace))
+        {
+            return false;
+        }
+
+        bool updated = false;
+        for (int i = 0; i < Sessions.Count; i++)
+        {
+            SessionRow row = Sessions[i];
+            if (row is not null && row.SelectionKey.Equals(targetKey))
+            {
+                if (row.ApplyAuthoritativeSqlTrace(sqlTrace))
+                {
+                    updated = true;
+                }
+            }
+        }
+
+        return updated;
+    }
+
     public void ClearForDisconnect()
     {
         ClearSessionsAndState();

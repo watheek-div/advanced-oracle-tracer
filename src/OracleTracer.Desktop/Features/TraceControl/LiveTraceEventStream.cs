@@ -69,6 +69,7 @@ internal sealed class LiveTraceEventStream
     private bool _terminalDiscontinuity;
     private bool _finalized;
     private bool _parserFlushed;
+    private LiveTraceFileAccessState _fileAccessState;
     private DateTimeOffset? _stoppedAtUtc;
 
     public LiveTraceEventStream(
@@ -103,6 +104,9 @@ internal sealed class LiveTraceEventStream
         _currentOffset = baseline.Reader.CurrentOffset;
         bool waitingForFile = baseline.Info.FileWasAbsent ||
                               baseline.Reader.State == TraceReaderState.WaitingForFile;
+        _fileAccessState = waitingForFile
+            ? LiveTraceFileAccessState.WaitingForFile
+            : LiveTraceFileAccessState.Accessible;
 
         LiveTraceStreamStatus initialStatus = waitingForFile
             ? LiveTraceStreamStatus.WaitingForFile
@@ -386,6 +390,7 @@ internal sealed class LiveTraceEventStream
 
                     _consecutiveUnavailable = 0;
                     _lastIssue = null;
+                    _fileAccessState = LiveTraceFileAccessState.Accessible;
                     _bytesRead += read.BytesRead;
                     _currentOffset = read.Offset;
 
@@ -397,7 +402,10 @@ internal sealed class LiveTraceEventStream
                         string message = _eventsParsed == 0
                             ? "Reading live trace data (waiting for complete SQL record)…"
                             : "Reading live trace events…";
-                        if (_snapshot.Status != status || _snapshot.IsWarning || _snapshot.IsError)
+                        if (_snapshot.Status != status ||
+                            _snapshot.IsWarning ||
+                            _snapshot.IsError ||
+                            _snapshot.FileAccessState != _fileAccessState)
                         {
                             stateUpdate = BuildSnapshotLocked(status, isError: false, isWarning: false, isFinalized: false, message);
                             _snapshot = stateUpdate;
@@ -428,6 +436,7 @@ internal sealed class LiveTraceEventStream
                 nextDelay = _pollInterval;
                 UpdatePollState(
                     LiveTraceStreamStatus.WaitingForFile,
+                    LiveTraceFileAccessState.WaitingForFile,
                     read.Offset,
                     isError: false,
                     isWarning: false,
@@ -445,7 +454,8 @@ internal sealed class LiveTraceEventStream
                 UpdatePollRetryState(
                     read.Offset,
                     read.Message,
-                    isAccessError: false);
+                    isAccessError: false,
+                    LiveTraceFileAccessState.Unavailable);
                 return true;
 
             case TraceReadStatus.AccessDenied:
@@ -453,7 +463,8 @@ internal sealed class LiveTraceEventStream
                 UpdatePollRetryState(
                     read.Offset,
                     read.Message,
-                    isAccessError: true);
+                    isAccessError: true,
+                    LiveTraceFileAccessState.AccessDenied);
                 return true;
 
             case TraceReadStatus.Busy:
@@ -473,19 +484,35 @@ internal sealed class LiveTraceEventStream
                 if (attempts <= MaxConsecutiveUnavailableRetries)
                 {
                     nextDelay = _errorRetryInterval;
-                    UpdatePollRetryState(read.Offset, read.Message, isAccessError: true);
+                    UpdatePollRetryState(
+                        read.Offset,
+                        read.Message,
+                        isAccessError: true,
+                        LiveTraceFileAccessState.Unavailable);
                     return true;
                 }
 
-                HandleTerminalPollFailure(read.Message, isDiscontinuity: false);
+                HandleTerminalPollFailure(
+                    read.Message,
+                    isDiscontinuity: false,
+                    LiveTraceFileAccessState.Unavailable);
                 return false;
             }
 
+            case TraceReadStatus.Missing:
+                HandleTerminalPollFailure(
+                    read.Message,
+                    isDiscontinuity: true,
+                    LiveTraceFileAccessState.Missing);
+                return false;
+
             case TraceReadStatus.Truncated:
             case TraceReadStatus.Replaced:
-            case TraceReadStatus.Missing:
             case TraceReadStatus.InvalidPath:
-                HandleTerminalPollFailure(read.Message, isDiscontinuity: true);
+                HandleTerminalPollFailure(
+                    read.Message,
+                    isDiscontinuity: true,
+                    LiveTraceFileAccessState.Unknown);
                 return false;
 
             case TraceReadStatus.Canceled:
@@ -509,6 +536,7 @@ internal sealed class LiveTraceEventStream
 
             _consecutiveUnavailable = 0;
             _lastIssue = null;
+            _fileAccessState = LiveTraceFileAccessState.Accessible;
             _currentOffset = offset;
 
             LiveTraceStreamStatus desired = _eventsParsed == 0
@@ -519,7 +547,10 @@ internal sealed class LiveTraceEventStream
                   ByteSizeFormatter.Format(_baseline.Info.InitialOffset) + "."
                 : "Reading live trace events…";
 
-            if (_snapshot.Status != desired || _snapshot.IsWarning || _snapshot.IsError)
+            if (_snapshot.Status != desired ||
+                _snapshot.IsWarning ||
+                _snapshot.IsError ||
+                _snapshot.FileAccessState != _fileAccessState)
             {
                 snapshot = BuildSnapshotLocked(desired, isError: false, isWarning: false, isFinalized: false, message);
                 _snapshot = snapshot;
@@ -534,6 +565,7 @@ internal sealed class LiveTraceEventStream
 
     private void UpdatePollState(
         LiveTraceStreamStatus status,
+        LiveTraceFileAccessState fileAccessState,
         long offset,
         bool isError,
         bool isWarning,
@@ -554,8 +586,10 @@ internal sealed class LiveTraceEventStream
                 _lastIssue = null;
             }
 
+            _fileAccessState = fileAccessState;
             _currentOffset = offset;
             if (_snapshot.Status != status ||
+                _snapshot.FileAccessState != fileAccessState ||
                 _snapshot.IsError != isError ||
                 _snapshot.IsWarning != isWarning ||
                 !string.Equals(_snapshot.StatusText, message, StringComparison.Ordinal))
@@ -571,7 +605,11 @@ internal sealed class LiveTraceEventStream
         }
     }
 
-    private void UpdatePollRetryState(long offset, string issue, bool isAccessError)
+    private void UpdatePollRetryState(
+        long offset,
+        string issue,
+        bool isAccessError,
+        LiveTraceFileAccessState fileAccessState)
     {
         string safeIssue = string.IsNullOrWhiteSpace(issue)
             ? "Temporary error while reading trace file."
@@ -589,8 +627,10 @@ internal sealed class LiveTraceEventStream
             }
 
             _lastIssue = safeIssue;
+            _fileAccessState = fileAccessState;
             _currentOffset = offset;
             if (_snapshot.Status != LiveTraceStreamStatus.RetryingRead ||
+                _snapshot.FileAccessState != fileAccessState ||
                 _snapshot.IsError != isAccessError ||
                 !string.Equals(_snapshot.StatusText, message, StringComparison.Ordinal))
             {
@@ -610,7 +650,10 @@ internal sealed class LiveTraceEventStream
         }
     }
 
-    private void HandleTerminalPollFailure(string reason, bool isDiscontinuity)
+    private void HandleTerminalPollFailure(
+        string reason,
+        bool isDiscontinuity,
+        LiveTraceFileAccessState? fileAccessState = null)
     {
         string safeReason = string.IsNullOrWhiteSpace(reason)
             ? (isDiscontinuity
@@ -627,6 +670,10 @@ internal sealed class LiveTraceEventStream
 
             _terminalDiscontinuity = true;
             _lastIssue = safeReason;
+            if (fileAccessState.HasValue)
+            {
+                _fileAccessState = fileAccessState.Value;
+            }
         }
 
         IReadOnlyList<TraceEvent> flushed = FlushParserOnce();
@@ -740,6 +787,18 @@ internal sealed class LiveTraceEventStream
 
         if (drained.ReadResult.IsFinalized)
         {
+            bool neverCreated =
+                drained.ReadResult.Message.IndexOf("never created", StringComparison.OrdinalIgnoreCase) >= 0;
+            lock (_gate)
+            {
+                if (!_disposed)
+                {
+                    _fileAccessState = neverCreated
+                        ? LiveTraceFileAccessState.WaitingForFile
+                        : LiveTraceFileAccessState.Accessible;
+                }
+            }
+
             lock (_parserGate)
             {
                 _parserFlushed = true;
@@ -763,7 +822,7 @@ internal sealed class LiveTraceEventStream
             {
                 _finalized = true;
                 _stoppedAtUtc ??= _utcNow();
-                string message = drained.ReadResult.Message.IndexOf("never created", StringComparison.OrdinalIgnoreCase) >= 0
+                string message = neverCreated
                     ? "Final drain completed; trace file was never created (0 events)."
                     : "Final drain completed; " + FormatRetainedCount(_eventsParsed, _truncatedEventCount) + " for inspection.";
                 completedSnapshot = BuildSnapshotLocked(
@@ -794,6 +853,28 @@ internal sealed class LiveTraceEventStream
             }
 
             SafeCancel(_readCts);
+        }
+
+        LiveTraceFileAccessState? drainFailureAccessState = drained.ReadResult.Status switch
+        {
+            TraceReadStatus.Missing => LiveTraceFileAccessState.Missing,
+            TraceReadStatus.AccessDenied => LiveTraceFileAccessState.AccessDenied,
+            TraceReadStatus.Unavailable => LiveTraceFileAccessState.Unavailable,
+            TraceReadStatus.TransientError => LiveTraceFileAccessState.Unavailable,
+            TraceReadStatus.Truncated => LiveTraceFileAccessState.Unknown,
+            TraceReadStatus.Replaced => LiveTraceFileAccessState.Unknown,
+            TraceReadStatus.InvalidPath => LiveTraceFileAccessState.Unknown,
+            _ => null
+        };
+        if (drainFailureAccessState.HasValue)
+        {
+            lock (_gate)
+            {
+                if (!_disposed)
+                {
+                    _fileAccessState = drainFailureAccessState.Value;
+                }
+            }
         }
 
         string failureReason = timedOut
@@ -1067,7 +1148,8 @@ internal sealed class LiveTraceEventStream
             isWarning,
             isFinalized,
             statusText,
-            exportMetadata);
+            exportMetadata,
+            _fileAccessState);
     }
 
     private void RaiseStateChangedSafely(LiveTraceStreamSnapshot snapshot)

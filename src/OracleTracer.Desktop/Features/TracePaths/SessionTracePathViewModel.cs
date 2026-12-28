@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using OracleTracer.Features.Shared;
 using OracleTracer.Paths;
 using OracleTracer.Sessions;
+using OracleTracer.Tracing;
 
 namespace OracleTracer.Features.TracePaths;
 
@@ -56,7 +57,9 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
     private Task<TracePathResolutionResult> _lastPreferenceChangeTask =
         Task.FromResult(TracePathResolutionResult.NoSessionSelected());
     private long _requestVersion;
+    private long _policyVersion;
     private bool _isResolving;
+    private bool _liveOverrideWasAccessDenied;
     private string _pendingOriginalPath = string.Empty;
     private TraceServerMode _pendingServerMode = TraceServerMode.Unknown;
     private string _accessPreferenceWarning = string.Empty;
@@ -177,6 +180,17 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             lock (_gate)
             {
                 return _policy;
+            }
+        }
+    }
+
+    public long PolicyVersion
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _policyVersion;
             }
         }
     }
@@ -477,7 +491,9 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             previousCts = _activeCancellation;
             _activeCancellation = null;
             endpointVersion = ++_requestVersion;
+            _policyVersion++;
             _isResolving = false;
+            _liveOverrideWasAccessDenied = false;
             _currentSession = null;
             _pendingOriginalPath = string.Empty;
             _pendingServerMode = TraceServerMode.Unknown;
@@ -679,7 +695,9 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             previousCts = _activeCancellation;
             _activeCancellation = null;
             changeVersion = ++_requestVersion;
+            _policyVersion++;
             _isResolving = false;
+            _liveOverrideWasAccessDenied = false;
             _pendingOriginalPath = string.Empty;
             _pendingServerMode = TraceServerMode.Unknown;
             _result = cleared;
@@ -763,6 +781,7 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
                       _currentSession is not null ||
                       _result.Status != TracePathResolutionStatus.NoSessionSelected;
             _isResolving = false;
+            _liveOverrideWasAccessDenied = false;
             _currentSession = null;
             _pendingOriginalPath = string.Empty;
             _pendingServerMode = TraceServerMode.Unknown;
@@ -789,6 +808,113 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
         SafeCancel(active);
     }
 
+    public bool TryReconcileLiveFileAccess(
+        TracePathConnectionEndpoint expectedEndpoint,
+        long expectedPolicyVersion,
+        SessionSelectionKey targetSessionKey,
+        string originalTracePath,
+        string resolvedTracePath,
+        bool usedDirectAccess,
+        LiveTraceFileAccessState accessState,
+        long? fileSizeBytes)
+    {
+        if (expectedEndpoint is null ||
+            targetSessionKey is null ||
+            string.IsNullOrWhiteSpace(originalTracePath) ||
+            string.IsNullOrWhiteSpace(resolvedTracePath))
+        {
+            return false;
+        }
+
+        TracePathResolutionResult? updated = null;
+        lock (_gate)
+        {
+            if (_disposed ||
+                _isResolving ||
+                _currentSession is null ||
+                !Equals(_activeEndpoint, expectedEndpoint) ||
+                _policyVersion != expectedPolicyVersion ||
+                !_currentSession.SelectionKey.Equals(targetSessionKey) ||
+                !string.Equals(_currentSession.TraceFile, originalTracePath, StringComparison.Ordinal) ||
+                !string.Equals(_result.OriginalPath, originalTracePath, StringComparison.Ordinal) ||
+                string.IsNullOrWhiteSpace(_result.ResolvedPath) ||
+                !string.Equals(_result.ResolvedPath, resolvedTracePath, StringComparison.OrdinalIgnoreCase) ||
+                _result.UsedDirectAccess != usedDirectAccess)
+            {
+                return false;
+            }
+
+            switch (accessState)
+            {
+                case LiveTraceFileAccessState.Accessible:
+                    if (_result.Status == TracePathResolutionStatus.NotYetCreated ||
+                        _result.Status == TracePathResolutionStatus.Missing ||
+                        (_result.Status == TracePathResolutionStatus.AccessDenied && _liveOverrideWasAccessDenied))
+                    {
+                        _liveOverrideWasAccessDenied = false;
+                        updated = TracePathResolutionResult.FromProbe(
+                            _result.ServerMode,
+                            _result.OriginalPath,
+                            _result.ResolvedPath!,
+                            _result.MatchedMapping,
+                            _result.UsedDirectAccess,
+                            TraceFileProbeResult.Accessible(fileSizeBytes));
+                    }
+
+                    break;
+
+                case LiveTraceFileAccessState.AccessDenied:
+                    if (_result.Status == TracePathResolutionStatus.Resolved ||
+                        _result.Status == TracePathResolutionStatus.NotYetCreated ||
+                        _result.Status == TracePathResolutionStatus.Missing)
+                    {
+                        _liveOverrideWasAccessDenied = true;
+                        updated = TracePathResolutionResult.FromProbe(
+                            _result.ServerMode,
+                            _result.OriginalPath,
+                            _result.ResolvedPath!,
+                            _result.MatchedMapping,
+                            _result.UsedDirectAccess,
+                            TraceFileProbeResult.AccessDenied(
+                                "Access denied while reading the live trace file. Verify directory and file permissions, then try Retry."));
+                    }
+
+                    break;
+
+                case LiveTraceFileAccessState.Missing:
+                    if (_result.Status == TracePathResolutionStatus.Resolved ||
+                        _result.Status == TracePathResolutionStatus.NotYetCreated ||
+                        (_result.Status == TracePathResolutionStatus.AccessDenied && _liveOverrideWasAccessDenied))
+                    {
+                        _liveOverrideWasAccessDenied = false;
+                        updated = TracePathResolutionResult.FromProbe(
+                            _result.ServerMode,
+                            _result.OriginalPath,
+                            _result.ResolvedPath!,
+                            _result.MatchedMapping,
+                            _result.UsedDirectAccess,
+                            TraceFileProbeResult.Missing(
+                                "Trace file is no longer present at the resolved path. Verify access and try Retry."));
+                    }
+
+                    break;
+            }
+
+            if (updated is null)
+            {
+                return false;
+            }
+
+            _result = updated;
+            _pendingOriginalPath = updated.OriginalPath;
+            _pendingServerMode = updated.ServerMode;
+            Volatile.Write(ref _lastResolutionTask, Task.FromResult(updated));
+        }
+
+        NotifyStateChanged();
+        return true;
+    }
+
     public void Dispose()
     {
         CancellationTokenSource? previousCts;
@@ -801,7 +927,9 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
 
             _disposed = true;
             _requestVersion++;
+            _policyVersion++;
             _isResolving = false;
+            _liveOverrideWasAccessDenied = false;
             _currentSession = null;
             _activeEndpoint = null;
             previousCts = _activeCancellation;
@@ -957,6 +1085,7 @@ public sealed class SessionTracePathViewModel : ObservableObject, IDisposable
             }
 
             _isResolving = false;
+            _liveOverrideWasAccessDenied = false;
             _result = result;
             _pendingOriginalPath = result.OriginalPath;
             _pendingServerMode = result.ServerMode;

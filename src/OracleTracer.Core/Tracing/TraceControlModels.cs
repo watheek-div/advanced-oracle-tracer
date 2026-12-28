@@ -299,3 +299,21 @@ public sealed class TraceControlStateSnapshot
             isPending: false,
             autoStopDeadlineUtc: null);
 }
+
+public sealed class SessionTraceStateObservation
+{
+    public SessionTraceStateObservation(
+        long sequence,
+        TraceTargetPin target,
+        bool isTraceEnabled)
+    {
+        Sequence = sequence;
+        Target = target ?? throw new ArgumentNullException(nameof(target));
+        IsTraceEnabled = isTraceEnabled;
+    }
+
+    public long Sequence { get; }
+    public TraceTargetPin Target { get; }
+    public bool IsTraceEnabled { get; }
+    public string SqlTraceDisplay => IsTraceEnabled ? "Enabled" : "Disabled";
+}
