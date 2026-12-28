@@ -65,7 +65,7 @@
                    FontSize="16"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource TextPrimaryBrush}" />
-        <TextBlock Text="Oracle 11g R2 using the bundled managed driver. Credentials are used for this connection only and are not saved."
+        <TextBlock Text="Connect using the bundled managed Oracle driver. Credentials are used for this connection only and are not saved."
                    Margin="0,5,0,16"
                    FontSize="12"
                    Foreground="{StaticResource TextMutedBrush}"

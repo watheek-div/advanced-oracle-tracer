@@ -180,7 +180,7 @@ public sealed class SessionsViewModel : ObservableObject
 
             if (!_isConnected)
             {
-                return "Connect to an Oracle 11g R2 database, or open a local .trc file offline using Open .trc.";
+                return "Connect to an Oracle database, or open a local .trc file offline using Open .trc.";
             }
 
             if (Sessions.Count > 0)

@@ -97,7 +97,7 @@ public static class OracleConnectionErrorMapper
             3113 => "The Oracle connection was lost during " + action + " (ORA-03113).",
             3114 => "Not connected to Oracle during " + action + " (ORA-03114).",
             3135 => "The Oracle connection lost contact during " + action + " (ORA-03135).",
-            6550 => "Oracle could not execute DBMS_MONITOR during " + action + " (ORA-06550). Verify Oracle 11g R2 compatibility and that EXECUTE on SYS.DBMS_MONITOR is granted.",
+            6550 => "Oracle could not execute DBMS_MONITOR during " + action + " (ORA-06550). Verify database compatibility and that EXECUTE on SYS.DBMS_MONITOR is granted.",
             12170 => "The " + action + " operation timed out (ORA-12170).",
             12203 or 12541 or 12543 or 12545 or 12560 => MapOracleNumber(number),
             _ => "Oracle reported an error during " + action + " (ORA-" + number.ToString("D5", CultureInfo.InvariantCulture) + ")."

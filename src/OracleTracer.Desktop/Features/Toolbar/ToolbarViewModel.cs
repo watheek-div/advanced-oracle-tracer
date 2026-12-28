@@ -227,9 +227,18 @@ public sealed class ToolbarViewModel : ObservableObject
                 ? (IsTracing
                     ? "Stop the active trace (bounded cleanup) and disconnect from Oracle."
                     : "Disconnect from the current Oracle database.")
-                : "Connect to an Oracle 11g R2 database."));
+                : "Connect to an Oracle database."));
 
-    public string EnvironmentBadgeText => "Oracle 11g R2";
+    public string ServerVersionText =>
+        IsConnected && !IsConnectionBusy && !IsDisconnecting && _identity?.ServerVersion is { Length: > 0 } version
+            ? version
+            : string.Empty;
+
+    public bool HasServerVersion => !string.IsNullOrEmpty(ServerVersionText);
+
+    public string? ServerVersionToolTip => HasServerVersion
+        ? "Database server version: " + ServerVersionText
+        : null;
 
     public string TraceOptionsToolTip
     {
@@ -254,7 +263,7 @@ public sealed class ToolbarViewModel : ObservableObject
         _isConnected = isConnected;
         _isConnectionBusy = isConnectionBusy;
         _isDisconnecting = isDisconnecting;
-        _identity = identity;
+        _identity = isConnected && !isConnectionBusy && !isDisconnecting ? identity : null;
         if (!isConnected || isConnectionBusy || isDisconnecting)
         {
             _isRefreshingSessions = false;
@@ -262,6 +271,9 @@ public sealed class ToolbarViewModel : ObservableObject
 
         NotifyAllActionStates();
         OnPropertyChanged(nameof(ConnectionStatusText));
+        OnPropertyChanged(nameof(ServerVersionText));
+        OnPropertyChanged(nameof(HasServerVersion));
+        OnPropertyChanged(nameof(ServerVersionToolTip));
         OnPropertyChanged(nameof(ConnectButtonText));
         OnPropertyChanged(nameof(ConnectButtonToolTip));
     }

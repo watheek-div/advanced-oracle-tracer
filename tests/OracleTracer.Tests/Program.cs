@@ -167,6 +167,10 @@ internal static class Program
         runner.Add("Stale trace-control path failures clear after path resolution or mode changes", TracePathLocalAccessSuite.TestStalePathFailureClearsAfterResolutionOrPolicyChange);
         runner.Add("Trace access selector, placeholder, and conditional Configure button bind on STA", TracePathLocalAccessSuite.TestInlineCheckboxBindingOnSta);
         runner.Add("Unselected trace access start shows no duplicate toast or trace-control warning on STA", TracePathLocalAccessSuite.TestDisabledStartShowsNoDuplicateToastOnSta);
+        runner.Add("Database identity accepts reported numeric server versions and omits missing or invalid metadata", ServerVersionSuite.TestDatabaseIdentityVersionsAndMissingMetadata);
+        runner.Add("Fixed Oracle version mentions are removed from runtime UI and error guidance", ServerVersionSuite.TestFixedVersionMentionsRemovedFromRuntimeUiAndErrorGuidance);
+        runner.Add("Connection transitions clear and replace server version without leaking stale metadata", ServerVersionSuite.TestConnectionTransitionsClearAndReplaceServerVersion);
+        runner.Add("Toolbar server version visibility and plain-text UI bind cleanly on STA", ServerVersionSuite.TestToolbarVersionVisibilityAndPlainTextUiOnSta);
         runner.Add("Live trace reconciles initially missing trace path on bytes without Retry or per-event probes on STA", LiveTraceStatusReconciliationSuite.TestInitiallyMissingFileReconcilesOnBytesWithoutRetryOrPerEventProbesOnSta);
         runner.Add("Live trace reconciles missing probe on access and keeps later file loss and access denied visible", LiveTraceStatusReconciliationSuite.TestMissingInitialProbeReconcilesOnAccessAndLaterFileLossAndAccessDeniedStayVisible);
         runner.Add("Live trace updates SQL trace cell authoritatively for auto-stop and uncertain or failed states", LiveTraceStatusReconciliationSuite.TestAuthoritativeSqlTraceUpdatesForAutoStopAndUncertainOrFailedStates);
