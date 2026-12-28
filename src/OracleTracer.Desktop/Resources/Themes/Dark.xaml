@@ -106,4 +106,5 @@
     <SolidColorBrush x:Key="TitleBarCloseHoverBgBrush" Color="#C42B1C" />
     <SolidColorBrush x:Key="TitleBarClosePressedBgBrush" Color="#B1281B" />
     <SolidColorBrush x:Key="TitleBarCloseHoverFgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#1E293B" />
 </ResourceDictionary>

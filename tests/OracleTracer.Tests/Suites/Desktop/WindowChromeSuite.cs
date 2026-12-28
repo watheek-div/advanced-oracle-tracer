@@ -55,7 +55,7 @@ internal static class WindowChromeSuite
             TestAssert.Equal(WindowStyle.SingleBorderWindow, window.WindowStyle);
             TestAssert.True(!window.AllowsTransparency, "AllowsTransparency must remain false for Snap, DPI, and rendering.");
             TestAssert.Equal(ResizeMode.CanResize, window.ResizeMode);
-            TestAssert.True(WindowChromeBehavior.GetReserveThemeToggleSlot(window), "MainWindow must reserve the future theme toggle slot.");
+            TestAssert.True(WindowChromeBehavior.GetShowThemeToggle(window), "MainWindow must enable the title bar theme toggle button.");
 
             LayoutWindowTemplate(window, 1280, 760);
 
@@ -64,7 +64,8 @@ internal static class WindowChromeSuite
             Button systemMenuBtn = RequireTemplatePart<Button>(window, "PART_SystemMenuButton");
             System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(window, "TitleBarAppIconPath");
             TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
-            FrameworkElement themeSlot = RequireTemplatePart<FrameworkElement>(window, "PART_ThemeToggleSlot");
+            Button themeToggleBtn = RequireTemplatePart<Button>(window, "PART_ThemeToggleButton");
+            System.Windows.Shapes.Path themeGlyph = RequireTemplatePart<System.Windows.Shapes.Path>(window, "ThemeToggleGlyphPath");
             Button minimizeBtn = RequireTemplatePart<Button>(window, "PART_MinimizeButton");
             Button maximizeRestoreBtn = RequireTemplatePart<Button>(window, "PART_MaximizeRestoreButton");
             Button closeBtn = RequireTemplatePart<Button>(window, "PART_CloseButton");
@@ -82,12 +83,17 @@ internal static class WindowChromeSuite
             TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(titleText), "Title text must stay caption hit-testable for native dragging, double-click, and system menu.");
             TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), "Title bar icon must reuse IconPulse artwork.");
 
-            // Reserved room for future theme toggle (#56) without any visible placeholder.
-            TestAssert.Equal(Visibility.Visible, themeSlot.Visibility);
-            AssertActualWidth(themeSlot, 36.0, "PART_ThemeToggleSlot");
-            TestAssert.True(!themeSlot.IsHitTestVisible, "Reserved theme slot must not intercept title bar dragging.");
-            TestAssert.True(!themeSlot.Focusable, "Reserved theme slot must not create a tab stop.");
-            TestAssert.Equal(typeof(FrameworkElement), themeSlot.GetType());
+            // Theme toggle button before window caption buttons (#56).
+            TestAssert.Equal(Visibility.Visible, themeToggleBtn.Visibility);
+            AssertActualWidth(themeToggleBtn, 36.0, "PART_ThemeToggleButton");
+            TestAssert.True(WindowChrome.GetIsHitTestVisibleInChrome(themeToggleBtn), "Theme toggle button must be hit-testable in chrome.");
+            TestAssert.True(themeToggleBtn.Focusable && themeToggleBtn.IsTabStop, "Theme toggle button must be keyboard focusable.");
+            TestAssert.True(themeToggleBtn.FocusVisualStyle is not null, "Theme toggle button must define a visible FocusVisualStyle.");
+            TestAssert.Equal("Switch to dark mode", themeToggleBtn.ToolTip as string);
+            TestAssert.Equal("Switch to dark mode", AutomationProperties.GetName(themeToggleBtn));
+            TestAssert.True(!string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(themeToggleBtn)), "Theme toggle button must define HelpText.");
+            TestAssert.True(ReferenceEquals(themeGlyph.Data, Application.Current.Resources["IconMoon"]), "Light theme must show IconMoon on theme toggle button.");
+            TestAssert.Equal(2, Grid.GetColumn(themeToggleBtn));
 
             // System menu icon button.
             TestAssert.True(WindowChrome.GetIsHitTestVisibleInChrome(systemMenuBtn), "System menu button must be hit-testable in chrome.");
@@ -107,6 +113,7 @@ internal static class WindowChromeSuite
             // Verify minimum-size layout preserves full title bar branding while duplicate toolbar branding is removed (#55).
             LayoutWindowTemplate(window, 760, 460);
             AssertActualHeight(titleBar, 36.0, "TitleBarBorder at minimum window size");
+            AssertActualWidth(themeToggleBtn, 36.0, "PART_ThemeToggleButton at minimum window size");
             AssertActualWidth(minimizeBtn, 46.0, "PART_MinimizeButton at minimum window size");
             AssertActualWidth(maximizeRestoreBtn, 46.0, "PART_MaximizeRestoreButton at minimum window size");
             AssertActualWidth(closeBtn, 46.0, "PART_CloseButton at minimum window size");
@@ -542,14 +549,14 @@ internal static class WindowChromeSuite
         TestAssert.Equal(SizeToContent.Height, dialog.SizeToContent);
         TestAssert.Equal(WindowStartupLocation.CenterOwner, dialog.WindowStartupLocation);
         TestAssert.Equal(expectedTitle, dialog.Title);
-        TestAssert.True(!WindowChromeBehavior.GetReserveThemeToggleSlot(dialog), expectedTitle + " must not reserve MainWindow's theme toggle slot.");
+        TestAssert.True(!WindowChromeBehavior.GetShowThemeToggle(dialog), expectedTitle + " must not show MainWindow's theme toggle button.");
 
         LayoutWindowTemplate(dialog, width, double.PositiveInfinity);
 
         Border titleBar = RequireTemplatePart<Border>(dialog, "TitleBarBorder");
         TextBlock titleText = RequireTemplatePart<TextBlock>(dialog, "PART_TitleTextBlock");
         System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(dialog, "TitleBarAppIconPath");
-        FrameworkElement themeSlot = RequireTemplatePart<FrameworkElement>(dialog, "PART_ThemeToggleSlot");
+        Button themeToggleBtn = RequireTemplatePart<Button>(dialog, "PART_ThemeToggleButton");
         Button minimizeBtn = RequireTemplatePart<Button>(dialog, "PART_MinimizeButton");
         Button maximizeRestoreBtn = RequireTemplatePart<Button>(dialog, "PART_MaximizeRestoreButton");
         Button closeBtn = RequireTemplatePart<Button>(dialog, "PART_CloseButton");
@@ -557,7 +564,7 @@ internal static class WindowChromeSuite
         AssertActualHeight(titleBar, 36.0, expectedTitle + " TitleBarBorder");
         TestAssert.Equal(expectedTitle, titleText.Text);
         TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), expectedTitle + " must reuse IconPulse.");
-        TestAssert.Equal(Visibility.Collapsed, themeSlot.Visibility);
+        TestAssert.Equal(Visibility.Collapsed, themeToggleBtn.Visibility);
         TestAssert.Equal(Visibility.Collapsed, minimizeBtn.Visibility);
         TestAssert.Equal(Visibility.Collapsed, maximizeRestoreBtn.Visibility);
         TestAssert.Equal(Visibility.Visible, closeBtn.Visibility);

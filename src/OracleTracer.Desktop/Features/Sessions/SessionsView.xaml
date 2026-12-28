@@ -502,6 +502,9 @@
                             <TextBox.Style>
                                 <Style TargetType="TextBox">
                                     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                    <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
+                                    <Setter Property="SelectionBrush" Value="{DynamicResource BlueSelectBarBrush}" />
+                                    <Setter Property="SelectionOpacity" Value="0.35" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsStatusResolved}" Value="True">
                                             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -565,6 +568,9 @@
                                     <TextBox.Style>
                                         <Style TargetType="TextBox">
                                             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                            <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
+                                            <Setter Property="SelectionBrush" Value="{DynamicResource BlueSelectBarBrush}" />
+                                            <Setter Property="SelectionOpacity" Value="0.35" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsStatusActive}" Value="True">
                                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />

@@ -209,6 +209,9 @@
                                             <TextBox.Style>
                                                 <Style TargetType="TextBox">
                                                     <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
+                                                    <Setter Property="SelectionBrush" Value="{DynamicResource BlueSelectBarBrush}" />
+                                                    <Setter Property="SelectionOpacity" Value="0.35" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding SelectedEventHasSqlText}" Value="True">
                                                             <Setter Property="Visibility" Value="Visible" />
@@ -608,6 +611,9 @@
                             <TextBox.Style>
                                 <Style TargetType="TextBox">
                                     <Setter Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
+                                    <Setter Property="SelectionBrush" Value="{DynamicResource BlueSelectBarBrush}" />
+                                    <Setter Property="SelectionOpacity" Value="0.35" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SelectedEventHasBinds}" Value="True">
                                             <Setter Property="Visibility" Value="Visible" />

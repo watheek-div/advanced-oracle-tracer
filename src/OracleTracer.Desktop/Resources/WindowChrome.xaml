@@ -67,6 +67,16 @@
         <Setter Property="Margin" Value="6,0,2,0" />
     </Style>
 
+    <Style x:Key="TitleBarThemeToggleButtonStyle"
+           TargetType="Button"
+           BasedOn="{StaticResource TitleBarCaptionButtonStyle}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="ToolTip" Value="Switch to dark mode" />
+        <Setter Property="AutomationProperties.Name" Value="Switch to dark mode" />
+        <Setter Property="AutomationProperties.HelpText" Value="Toggle between light and dark color themes." />
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
     <Style x:Key="TitleBarMaximizeRestoreButtonStyle"
            TargetType="Button"
            BasedOn="{StaticResource TitleBarCaptionButtonStyle}">
@@ -193,14 +203,27 @@
                                                    Margin="4,0,12,0"
                                                    TextTrimming="CharacterEllipsis" />
 
-                                        <!-- Reserved room for future theme toggle (#56) with no visible placeholder -->
-                                        <FrameworkElement x:Name="PART_ThemeToggleSlot"
-                                                          Grid.Column="2"
-                                                          Width="36"
-                                                          Height="35"
-                                                          IsHitTestVisible="False"
-                                                          Focusable="False"
-                                                          Visibility="Collapsed" />
+                                        <!-- Theme toggle button (main window only; collapsed on secondary dialogs) -->
+                                        <Button x:Name="PART_ThemeToggleButton"
+                                                Grid.Column="2"
+                                                Style="{StaticResource TitleBarThemeToggleButtonStyle}"
+                                                WindowChrome.IsHitTestVisibleInChrome="True">
+                                            <Viewbox Width="15"
+                                                     Height="15"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center"
+                                                     SnapsToDevicePixels="True">
+                                                <Canvas Width="24" Height="24">
+                                                    <Path x:Name="ThemeToggleGlyphPath"
+                                                          Data="{StaticResource IconMoon}"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          StrokeThickness="1.9"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round" />
+                                                </Canvas>
+                                            </Viewbox>
+                                        </Button>
 
                                         <!-- Window Caption Buttons -->
                                         <StackPanel Grid.Column="3"
@@ -276,8 +299,8 @@
                         <Trigger Property="ResizeMode" Value="CanMinimize">
                             <Setter TargetName="PART_MaximizeRestoreButton" Property="Visibility" Value="Collapsed" />
                         </Trigger>
-                        <Trigger Property="local:WindowChromeBehavior.ReserveThemeToggleSlot" Value="True">
-                            <Setter TargetName="PART_ThemeToggleSlot" Property="Visibility" Value="Visible" />
+                        <Trigger Property="local:WindowChromeBehavior.ShowThemeToggle" Value="True">
+                            <Setter TargetName="PART_ThemeToggleButton" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
