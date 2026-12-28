@@ -5,12 +5,12 @@
         <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeControl}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource NavyButtonFgBrush}" />
-        <Setter Property="Background" Value="{DynamicResource NavyButtonBgBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource NavyButtonBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ToolbarButtonFgBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ToolbarButtonBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ToolbarButtonBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="11,6" />
-        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingStyle}" />
         <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
@@ -32,16 +32,17 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavyButtonHoverBgBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NavyButtonHoverBorderBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ToolbarButtonHoverBgBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ToolbarButtonHoverBorderBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavyButtonPressedBgBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ToolbarButtonPressedBgBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ToolbarButtonPressedBorderBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavyButtonDisabledBgBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NavyButtonDisabledBorderBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource NavyButtonDisabledFgBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ToolbarButtonDisabledBgBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ToolbarButtonDisabledBorderBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ToolbarButtonDisabledFgBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -51,8 +52,8 @@
     </Style>
 
     <Style x:Key="ToolbarIconButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
-        <Setter Property="Padding" Value="8,6" />
-        <Setter Property="MinWidth" Value="34" />
+        <Setter Property="Padding" Value="7,5" />
+        <Setter Property="MinWidth" Value="32" />
     </Style>
 
     <Style x:Key="ToolbarPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
@@ -117,10 +118,14 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource StopHoverBrush}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource StopHoverBrush}" />
                         </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource StopPressedBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource StopPressedBrush}" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavyButtonDisabledBgBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NavyButtonDisabledBorderBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource NavyButtonDisabledFgBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource StopDisabledBgBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource StopDisabledBorderBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource StopDisabledFgBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
                         </Trigger>
                     </ControlTemplate.Triggers>

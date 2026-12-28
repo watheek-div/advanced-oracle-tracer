@@ -191,6 +191,9 @@ internal static class Program
         runner.Add("MainWindow custom Close button preserves WM_CLOSE cleanup and failed-cleanup confirmation on STA", WindowChromeSuite.TestMainWindowCloseCommandPreservesCloseCleanupAndConfirmationOnSta);
         runner.Add("Secondary dialogs apply consistent custom chrome, allowed controls, modal settings, and Escape/default keys on STA", WindowChromeSuite.TestSecondaryDialogsChromeControlsModalBehaviorAndKeysOnSta);
         runner.Add("Custom WindowChrome maintains Light and Dark theme parity, hover triggers, and badge-free visuals on STA", WindowChromeSuite.TestChromeThemeParityLightAndDarkAndHoverStatesOnSta);
+        runner.Add("Toolbar removes duplicate branding while preserving title bar branding, actions, tooltips, and export menu on STA", ToolbarSuite.TestToolbarRemovesDuplicateBrandingAndKeepsActionsTooltipsAndMenuOnSta);
+        runner.Add("Toolbar handles wide, minimum-width, long-identity, narrow wrapping, and 150% DPI scaling without overlap or orphan dividers on STA", ToolbarSuite.TestToolbarResponsiveLayoutMinimumWidthLongIdentityAndDpiOnSta);
+        runner.Add("Toolbar states, Light/Dark theme switching, and WCAG contrast parity stay valid on STA", ToolbarSuite.TestToolbarStatesThemeSwitchingAndContrastParityOnSta);
 
         return runner.RunAll();
     }

@@ -104,17 +104,20 @@ internal static class WindowChromeSuite
             TestAssert.True(ReferenceEquals(maxGlyph!.Data, Application.Current.Resources["IconWindowMaximize"]), "Maximize button must use IconWindowMaximize geometry.");
             TestAssert.True(ReferenceEquals(closeGlyph.Data, Application.Current.Resources["IconWindowClose"]), "Close button must use IconWindowClose geometry.");
 
-            // Verify minimum-size layout preserves full title bar and toolbar branding (#55 out of scope).
+            // Verify minimum-size layout preserves full title bar branding while duplicate toolbar branding is removed (#55).
             LayoutWindowTemplate(window, 760, 460);
             AssertActualHeight(titleBar, 36.0, "TitleBarBorder at minimum window size");
             AssertActualWidth(minimizeBtn, 46.0, "PART_MinimizeButton at minimum window size");
             AssertActualWidth(maximizeRestoreBtn, 46.0, "PART_MaximizeRestoreButton at minimum window size");
             AssertActualWidth(closeBtn, 46.0, "PART_CloseButton at minimum window size");
             TestAssert.True(titleText.ActualWidth > 0, "Title text must remain visible at minimum window width.");
+            TestAssert.Equal("Oracle Tracer", titleText.Text);
+            TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), "Title bar must retain IconPulse at minimum window width.");
 
             ToolbarView? toolbar = FindLogicalDescendant<ToolbarView>(window);
             TestAssert.True(toolbar is not null, "MainWindow must keep ToolbarView.");
-            TestAssert.True(ContainsLogicalText(toolbar!, "Oracle Tracer"), "Toolbar branding must remain unchanged for #54 (#55 owns toolbar changes).");
+            TestAssert.True(!ContainsLogicalText(toolbar!, "Oracle Tracer"), "Duplicate Oracle Tracer name must be removed from ToolbarView for #55.");
+            TestAssert.True(!ContainsPathData(toolbar!, Application.Current.Resources["IconPulse"]), "Duplicate IconPulse icon must be removed from ToolbarView for #55.");
         }
         finally
         {
@@ -816,6 +819,21 @@ internal static class WindowChromeSuite
         foreach (TextBlock tb in texts)
         {
             if (string.Equals(tb.Text, expected, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsPathData(DependencyObject root, object? expectedGeometry)
+    {
+        var paths = new List<System.Windows.Shapes.Path>();
+        CollectLogicalDescendants(root, paths);
+        foreach (System.Windows.Shapes.Path path in paths)
+        {
+            if (ReferenceEquals(path.Data, expectedGeometry))
             {
                 return true;
             }

@@ -6,30 +6,37 @@
 
     <SolidColorBrush x:Key="WindowBgBrush" Color="#EDF1F6" />
     <SolidColorBrush x:Key="NavyBrush" Color="#102339" />
-    <SolidColorBrush x:Key="ToolbarBrandTextBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="NavyButtonFgBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="NavyButtonBgBrush" Color="#20364E" />
-    <SolidColorBrush x:Key="NavyButtonBorderBrush" Color="#39506A" />
-    <SolidColorBrush x:Key="NavyButtonHoverBgBrush" Color="#304D6C" />
-    <SolidColorBrush x:Key="NavyButtonHoverBorderBrush" Color="#4C6886" />
-    <SolidColorBrush x:Key="NavyButtonPressedBgBrush" Color="#192D42" />
-    <SolidColorBrush x:Key="NavyButtonDisabledBgBrush" Color="#182B41" />
-    <SolidColorBrush x:Key="NavyButtonDisabledBorderBrush" Color="#2C4159" />
-    <SolidColorBrush x:Key="NavyButtonDisabledFgBrush" Color="#8EA3BA" />
-    <SolidColorBrush x:Key="NavyDividerBrush" Color="#405065" />
+
+    <SolidColorBrush x:Key="ToolbarBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToolbarBorderBrush" Color="#D6DFEA" />
+    <SolidColorBrush x:Key="ToolbarDividerBrush" Color="#DCE3EC" />
+    <SolidColorBrush x:Key="ToolbarButtonFgBrush" Color="#182D44" />
+    <SolidColorBrush x:Key="ToolbarButtonBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToolbarButtonBorderBrush" Color="#D3DCE7" />
+    <SolidColorBrush x:Key="ToolbarButtonHoverBgBrush" Color="#EDF4FD" />
+    <SolidColorBrush x:Key="ToolbarButtonHoverBorderBrush" Color="#AFC1D6" />
+    <SolidColorBrush x:Key="ToolbarButtonPressedBgBrush" Color="#DFECFC" />
+    <SolidColorBrush x:Key="ToolbarButtonPressedBorderBrush" Color="#8EB2DB" />
+    <SolidColorBrush x:Key="ToolbarButtonDisabledBgBrush" Color="#F5F7FB" />
+    <SolidColorBrush x:Key="ToolbarButtonDisabledBorderBrush" Color="#E4EAF2" />
+    <SolidColorBrush x:Key="ToolbarButtonDisabledFgBrush" Color="#7A8CA0" />
 
     <SolidColorBrush x:Key="TealAccentBrush" Color="#4DE0BB" />
     <SolidColorBrush x:Key="PrimaryBrush" Color="#15BD94" />
     <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#45D7AE" />
     <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#10A480" />
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#062E2A" />
-    <SolidColorBrush x:Key="PrimaryDisabledBgBrush" Color="#194346" />
-    <SolidColorBrush x:Key="PrimaryDisabledBorderBrush" Color="#275D5C" />
-    <SolidColorBrush x:Key="PrimaryDisabledFgBrush" Color="#95C7BF" />
+    <SolidColorBrush x:Key="PrimaryDisabledBgBrush" Color="#EAF6F2" />
+    <SolidColorBrush x:Key="PrimaryDisabledBorderBrush" Color="#C7E2DA" />
+    <SolidColorBrush x:Key="PrimaryDisabledFgBrush" Color="#688F86" />
 
-    <SolidColorBrush x:Key="StopBrush" Color="#DE4852" />
-    <SolidColorBrush x:Key="StopHoverBrush" Color="#E96069" />
+    <SolidColorBrush x:Key="StopBrush" Color="#C9333E" />
+    <SolidColorBrush x:Key="StopHoverBrush" Color="#B52A34" />
+    <SolidColorBrush x:Key="StopPressedBrush" Color="#9E222B" />
     <SolidColorBrush x:Key="StopTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="StopDisabledBgBrush" Color="#F5F7FB" />
+    <SolidColorBrush x:Key="StopDisabledBorderBrush" Color="#E4EAF2" />
+    <SolidColorBrush x:Key="StopDisabledFgBrush" Color="#7A8CA0" />
 
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#F5F7FB" />
@@ -64,8 +71,8 @@
 
     <SolidColorBrush x:Key="PendingTextBrush" Color="#8A570C" />
 
-    <SolidColorBrush x:Key="StatusToolbarTextBrush" Color="#DDE6F0" />
-    <SolidColorBrush x:Key="StatusToolbarMutedTextBrush" Color="#C2D0E0" />
+    <SolidColorBrush x:Key="StatusToolbarTextBrush" Color="#182D44" />
+    <SolidColorBrush x:Key="StatusToolbarMutedTextBrush" Color="#50647F" />
     <SolidColorBrush x:Key="RadioBorderBrush" Color="#B9C6D6" />
     <SolidColorBrush x:Key="SplitterRestBrush" Color="#C8D3E1" />
     <SolidColorBrush x:Key="ScrollbarThumbBrush" Color="#C4CFDD" />
