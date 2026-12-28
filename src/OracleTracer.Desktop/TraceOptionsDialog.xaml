@@ -8,10 +8,10 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="White"
+        Background="{DynamicResource SurfaceBrush}"
         FontFamily="Segoe UI"
         FontSize="13"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
@@ -20,11 +20,11 @@
         <TextBlock Text="Trace options"
                    FontSize="16"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextPrimaryBrush}" />
+                   Foreground="{DynamicResource TextPrimaryBrush}" />
         <TextBlock Text="Options apply when enabling session tracing via Oracle DBMS_MONITOR.SESSION_TRACE_ENABLE."
                    Margin="0,5,0,14"
                    FontSize="12"
-                   Foreground="{StaticResource TextMutedBrush}"
+                   Foreground="{DynamicResource TextMutedBrush}"
                    TextWrapping="Wrap" />
 
         <CheckBox x:Name="CaptureWaitsCheckBox"
@@ -43,7 +43,7 @@
         <TextBlock x:Name="BindsWarningTextBlock"
                    Margin="25,0,0,14"
                    FontSize="11.5"
-                   Foreground="{StaticResource PendingTextBrush}"
+                   Foreground="{DynamicResource PendingTextBrush}"
                    TextWrapping="Wrap"
                    AutomationProperties.Name="Bind values sensitive data warning" />
 
@@ -58,7 +58,7 @@
         <TextBlock Text="Time limit in minutes (1–60)"
                    FontSize="12.5"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="25,0,0,5" />
         <TextBox x:Name="AutoStopMinutesTextBox"
                  Style="{StaticResource DialogTextBoxStyle}"
@@ -69,11 +69,11 @@
         <TextBlock x:Name="ClientTimerDisclaimerTextBlock"
                    Margin="25,5,0,0"
                    FontSize="11.5"
-                   Foreground="{StaticResource TextMutedBrush}"
+                   Foreground="{DynamicResource TextMutedBrush}"
                    TextWrapping="Wrap"
                    AutomationProperties.Name="Client-side timer limitation" />
         <TextBlock x:Name="ValidationErrorTextBlock"
-                   Foreground="{StaticResource ErrorTextBrush}"
+                   Foreground="{DynamicResource ErrorTextBrush}"
                    FontSize="11.5"
                    Margin="25,6,0,0"
                    TextWrapping="Wrap"

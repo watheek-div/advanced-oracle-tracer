@@ -20,17 +20,20 @@ public sealed class EventKindToForegroundConverter : IValueConverter
         string kind = (value as string ?? string.Empty).Trim().ToUpperInvariant();
         return kind switch
         {
-            "SELECT" or "FETCH" => SelectBrush,
-            "UPDATE" or "WAIT" => UpdateBrush,
-            "INSERT" or "COMMIT" => InsertBrush,
-            "BEGIN" or "EXEC" => BeginBrush,
-            "ERROR" => ErrorBrush,
-            _ => DefaultBrush
+            "SELECT" or "FETCH" => ResolveBrush("EventKindSelectBrush", SelectBrush),
+            "UPDATE" or "WAIT" => ResolveBrush("EventKindUpdateBrush", UpdateBrush),
+            "INSERT" or "COMMIT" => ResolveBrush("EventKindInsertBrush", InsertBrush),
+            "BEGIN" or "EXEC" => ResolveBrush("EventKindBeginBrush", BeginBrush),
+            "ERROR" => ResolveBrush("EventKindErrorBrush", ErrorBrush),
+            _ => ResolveBrush("EventKindDefaultBrush", DefaultBrush)
         };
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
+
+    private static Brush ResolveBrush(string resourceKey, SolidColorBrush fallback) =>
+        Application.Current?.TryFindResource(resourceKey) is Brush brush ? brush : fallback;
 
     private static SolidColorBrush CreateFrozen(byte r, byte g, byte b)
     {
@@ -51,14 +54,17 @@ public sealed class SessionStatusToBrushConverter : IValueConverter
         string status = (value as string ?? string.Empty).Trim().ToUpperInvariant();
         return status switch
         {
-            "ACTIVE" or "TRACING" => ActiveBrush,
-            "BLOCKED" or "ERROR" => AlertBrush,
-            _ => DefaultBrush
+            "ACTIVE" or "TRACING" => ResolveBrush("SessionStatusActiveBrush", ActiveBrush),
+            "BLOCKED" or "ERROR" => ResolveBrush("SessionStatusAlertBrush", AlertBrush),
+            _ => ResolveBrush("SessionStatusDefaultBrush", DefaultBrush)
         };
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
+
+    private static Brush ResolveBrush(string resourceKey, SolidColorBrush fallback) =>
+        Application.Current?.TryFindResource(resourceKey) is Brush brush ? brush : fallback;
 
     private static SolidColorBrush CreateFrozen(byte r, byte g, byte b)
     {
@@ -66,6 +72,15 @@ public sealed class SessionStatusToBrushConverter : IValueConverter
         brush.Freeze();
         return brush;
     }
+}
+
+public sealed class NormalizedTokenConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        (value as string ?? string.Empty).Trim().ToUpperInvariant();
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
 }
 
 public sealed class NullOrEmptyToVisibilityConverter : IValueConverter

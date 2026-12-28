@@ -4,16 +4,18 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- Active theme brushes (Light by default; swapped at runtime by ThemeManager) -->
+                <ResourceDictionary Source="Resources/Themes/Light.xaml" />
+
                 <!-- Base tokens and helpers (no cross-dictionary dependencies) -->
-                <ResourceDictionary Source="Resources/Colors.xaml" />
                 <ResourceDictionary Source="Resources/Typography.xaml" />
                 <ResourceDictionary Source="Resources/Icons.xaml" />
                 <ResourceDictionary Source="Resources/Converters.xaml" />
 
-                <!-- Shared focus visuals (depends on Colors) -->
+                <!-- Shared focus visuals (depends on theme brushes) -->
                 <ResourceDictionary Source="Resources/FocusStyles.xaml" />
 
-                <!-- Control styles (depend on Colors, Typography, Icons, FocusStyles) -->
+                <!-- Control styles (depend on theme brushes, Typography, Icons, FocusStyles) -->
                 <ResourceDictionary Source="Resources/Buttons.xaml" />
                 <ResourceDictionary Source="Resources/Inputs.xaml" />
                 <ResourceDictionary Source="Resources/ScrollBars.xaml" />

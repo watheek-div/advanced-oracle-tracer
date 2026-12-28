@@ -44,10 +44,7 @@ public partial class TraceOptionsDialog : Window
     private void UpdateBindsWarningBrush()
     {
         string key = CaptureBindsCheckBox.IsChecked == true ? "ErrorTextBrush" : "PendingTextBrush";
-        if (TryFindResource(key) is Brush brush)
-        {
-            BindsWarningTextBlock.Foreground = brush;
-        }
+        BindsWarningTextBlock.SetResourceReference(TextBlock.ForegroundProperty, key);
     }
 
     private void UpdateTimeLimitEnabled() =>

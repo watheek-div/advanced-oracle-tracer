@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              SnapsToDevicePixels="True">
     <!-- Trace Events Header Bar -->
-    <Border Background="{StaticResource SurfaceBrush}"
-            BorderBrush="{StaticResource BorderSubtleBrush}"
+    <Border Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
             BorderThickness="0,0,0,1"
             CornerRadius="8,8,0,0"
             SnapsToDevicePixels="True">
@@ -27,7 +27,7 @@
                     <Viewbox Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
                         <Canvas Width="24" Height="24">
                             <Path Data="{StaticResource IconList}"
-                                  Stroke="{StaticResource BlueIconBrush}"
+                                  Stroke="{DynamicResource BlueIconBrush}"
                                   StrokeThickness="1.9"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -37,11 +37,11 @@
                     <TextBlock Text="Trace events"
                                FontSize="{StaticResource FontSizeCardTitle}"
                                FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center" />
                     <TextBlock x:Name="VisibleEventCountTextBlock"
                                Text="{Binding VisibleEventCount, StringFormat='({0})'}"
-                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                FontSize="{StaticResource FontSizeSectionHeading}"
                                FontWeight="Normal"
                                Margin="6,0,0,0"
@@ -51,7 +51,7 @@
                 <!-- Selected Offline File or Live Capture Source -->
                 <Grid Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                     <TextBlock Text="No trace selected"
-                               Foreground="{StaticResource TextMutedBrush}"
+                               Foreground="{DynamicResource TextMutedBrush}"
                                FontSize="{StaticResource FontSizeMeta}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
@@ -109,7 +109,7 @@
                                    Text="{Binding HeaderSourceDisplayName}"
                                    FontFamily="{StaticResource MonoFontFamily}"
                                    FontSize="{StaticResource FontSizeMeta}"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"
                                    ToolTip="{Binding HeaderSourceToolTip}" />
@@ -137,7 +137,7 @@
                                      IsHitTestVisible="False">
                                 <Canvas Width="24" Height="24">
                                     <Path Data="{StaticResource IconSearch}"
-                                          Stroke="{StaticResource TextPlaceholderBrush}"
+                                          Stroke="{DynamicResource TextPlaceholderBrush}"
                                           StrokeThickness="2"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
@@ -146,7 +146,7 @@
                             </Viewbox>
                             <TextBlock Grid.Column="1"
                                        Text="Search trace…"
-                                       Foreground="{StaticResource TextPlaceholderBrush}"
+                                       Foreground="{DynamicResource TextPlaceholderBrush}"
                                        FontSize="{StaticResource FontSizeControl}"
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
@@ -158,7 +158,8 @@
                                      BorderThickness="0"
                                      Padding="0,5"
                                      FontSize="{StaticResource FontSizeControl}"
-                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     CaretBrush="{DynamicResource TextPrimaryBrush}"
                                      VerticalContentAlignment="Center"
                                      AutomationProperties.Name="Search trace events"
                                      KeyDown="EventsSearchTextBox_KeyDown" />
@@ -174,7 +175,7 @@
                                 <Viewbox Width="11" Height="11">
                                     <Canvas Width="24" Height="24">
                                         <Path Data="{StaticResource IconClose}"
-                                              Stroke="{StaticResource TextMutedBrush}"
+                                              Stroke="{DynamicResource TextMutedBrush}"
                                               StrokeThickness="2.4"
                                               StrokeStartLineCap="Round" />
                                     </Canvas>
@@ -196,8 +197,8 @@
 
             <!-- Plain-Text Trace Load Progress / Status Strip -->
             <Border Grid.Row="1"
-                    Background="{StaticResource SurfaceSubtleBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    Background="{DynamicResource SurfaceSubtleBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,1,0,0"
                     Padding="14,3"
                     Visibility="{Binding SelectedTraceFileName, Converter={StaticResource NullOrEmptyToVisConverter}}">
@@ -209,13 +210,13 @@
                            AutomationProperties.Name="Trace file status">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsTraceFilePending}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource PendingTextBrush}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsTraceFileError}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -224,8 +225,8 @@
             </Border>
             <!-- Plain-Text Live Capture Pinned Target / Waiting / Elapsed / Status Strip -->
             <Border Grid.Row="2"
-                    Background="{StaticResource SurfaceSubtleBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    Background="{DynamicResource SurfaceSubtleBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,1,0,0"
                     Padding="14,4">
                 <Border.Style>
@@ -254,7 +255,7 @@
                                    Text="Live capture"
                                    FontSize="{StaticResource FontSizeCaption}"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0" />
 
@@ -270,7 +271,7 @@
                                  HorizontalScrollBarVisibility="Disabled"
                                  FontFamily="{StaticResource MonoFontFamily}"
                                  FontSize="{StaticResource FontSizeCaption}"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextWrapping="Wrap"
                                  FocusVisualStyle="{StaticResource FocusRingTightStyle}"
                                  ToolTip="{Binding LiveCaptureToolTip}"
@@ -295,13 +296,13 @@
                              AutomationProperties.Name="Live trace capture status">
                         <TextBox.Style>
                             <Style TargetType="TextBox">
-                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsLiveCapturePending}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource PendingTextBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsLiveCaptureError}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -312,8 +313,8 @@
             <!-- Plain-Text Export Progress / Cancel Strip -->
             <Border x:Name="ExportStatusStripBorder"
                     Grid.Row="3"
-                    Background="{StaticResource SurfaceSubtleBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    Background="{DynamicResource SurfaceSubtleBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,1,0,0"
                     Padding="14,3">
                 <Border.Style>
@@ -341,7 +342,7 @@
                     <TextBlock x:Name="ExportStatusTextBlock"
                                Text="{Binding ExportStatusText}"
                                FontSize="{StaticResource FontSizeCaption}"
-                               Foreground="{StaticResource PendingTextBrush}"
+                               Foreground="{DynamicResource PendingTextBrush}"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding ExportStatusText}"

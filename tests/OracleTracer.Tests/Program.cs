@@ -183,6 +183,9 @@ internal static class Program
         runner.Add("Live trace preserves selection, filters, and other sessions across SID reuse, access changes, and reconnect", LiveTraceStatusReconciliationSuite.TestPreservesSelectionFiltersOtherSessionsAndGuardsSidReuseChangedAccessAndReconnect);
         runner.Add("SessionRow raises PropertyChanged for authoritative SqlTrace and refresh supersedes older observations", LiveTraceStatusReconciliationSuite.TestSessionRowPropertyChangedAndRefreshSupersedesStaleSequence);
         runner.Add("Live trace restarts after refresh while enabled and confirmed stop without another refresh", LiveTraceStatusReconciliationSuite.TestRestartAfterRefreshWhileTracingAndConfirmedStopWithoutAnotherRefresh);
+        runner.Add("Theme dictionaries have matching semantic keys and expected palettes", ThemeSuite.TestThemeDictionariesHaveMatchingKeysAndPalettes);
+        runner.Add("Default theme is Light and switching preserves unrelated resources", ThemeSuite.TestDefaultThemeIsLightAndSwitchPreservesUnrelatedResources);
+        runner.Add("Live theme switching updates open windows, controls, and templates on STA", ThemeSuite.TestLiveThemeSwitchUpdatesOpenWindowsAndControlsOnSta);
 
         return runner.RunAll();
     }

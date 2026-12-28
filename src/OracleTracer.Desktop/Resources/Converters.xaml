@@ -4,6 +4,7 @@
     <!-- Shared Value Converters -->
     <local:EventKindToForegroundConverter x:Key="EventKindFgConverter" />
     <local:SessionStatusToBrushConverter x:Key="SessionStatusBrushConverter" />
+    <local:NormalizedTokenConverter x:Key="NormalizedTokenConverter" />
     <local:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVisConverter" />
     <local:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisConverter" />
 </ResourceDictionary>

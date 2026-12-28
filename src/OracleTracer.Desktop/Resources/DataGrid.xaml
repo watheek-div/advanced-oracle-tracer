@@ -18,9 +18,9 @@
         <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource ColumnHeaderTextBrush}" />
-        <Setter Property="Background" Value="{StaticResource SurfaceSubtleBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColumnHeaderTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="MinHeight" Value="32" />
@@ -43,7 +43,7 @@
                                       Margin="6,0,0,0"
                                       VerticalAlignment="Center"
                                       Stretch="Fill"
-                                      Fill="{StaticResource TextSecondaryBrush}"
+                                      Fill="{DynamicResource TextSecondaryBrush}"
                                       Visibility="Collapsed"
                                       Data="M0,5 L4,0 L8,5 Z" />
                                 <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -60,7 +60,7 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="HeaderBorder" Property="Background" Value="{StaticResource ColumnHeaderHoverBgBrush}" />
+                            <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource ColumnHeaderHoverBgBrush}" />
                         </Trigger>
                         <Trigger Property="SortDirection" Value="Ascending">
                             <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
@@ -103,8 +103,8 @@
     </Style>
 
     <Style x:Key="WorkspaceDataGridRowStyle" TargetType="DataGridRow">
-        <Setter Property="Background" Value="White" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="3,0,0,0" />
         <Setter Property="MinHeight" Value="35" />
@@ -113,24 +113,24 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{StaticResource BlueHoverRowBrush}" />
+                <Setter Property="Background" Value="{DynamicResource BlueHoverRowBrush}" />
             </Trigger>
             <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="{StaticResource BlueSelectBgBrush}" />
-                <Setter Property="Foreground" Value="{StaticResource BlueSelectTextBrush}" />
-                <Setter Property="BorderBrush" Value="{StaticResource BlueSelectBarBrush}" />
+                <Setter Property="Background" Value="{DynamicResource BlueSelectBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource BlueSelectTextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BlueSelectBarBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <Style x:Key="WorkspaceDataGridStyle" TargetType="DataGrid">
-        <Setter Property="Background" Value="White" />
-        <Setter Property="RowBackground" Value="White" />
-        <Setter Property="AlternatingRowBackground" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="RowBackground" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="AlternatingRowBackground" Value="{DynamicResource SurfaceBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeControl}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="IsReadOnly" Value="True" />
         <Setter Property="AutoGenerateColumns" Value="False" />
         <Setter Property="CanUserAddRows" Value="False" />
@@ -141,7 +141,7 @@
         <Setter Property="HeadersVisibility" Value="Column" />
         <Setter Property="RowHeaderWidth" Value="0" />
         <Setter Property="GridLinesVisibility" Value="Horizontal" />
-        <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource BorderRowBrush}" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BorderRowBrush}" />
         <Setter Property="SelectionMode" Value="Single" />
         <Setter Property="SelectionUnit" Value="FullRow" />
         <Setter Property="EnableRowVirtualization" Value="True" />
