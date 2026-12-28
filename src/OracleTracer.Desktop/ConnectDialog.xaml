@@ -1,6 +1,7 @@
 <Window x:Class="OracleTracer.ConnectDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource CustomChromeWindowStyle}"
         Title="Connect to Oracle"
         Width="430"
         MinWidth="390"

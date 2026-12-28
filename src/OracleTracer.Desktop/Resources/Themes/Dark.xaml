@@ -85,4 +85,18 @@
     <SolidColorBrush x:Key="SessionStatusActiveBrush" Color="#34D399" />
     <SolidColorBrush x:Key="SessionStatusAlertBrush" Color="#FB7185" />
     <SolidColorBrush x:Key="SessionStatusDefaultBrush" Color="#94A3B8" />
+
+    <SolidColorBrush x:Key="TitleBarBgBrush" Color="#1E293B" />
+    <SolidColorBrush x:Key="TitleBarFgBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="TitleBarInactiveFgBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="TitleBarBorderBrush" Color="#334155" />
+    <SolidColorBrush x:Key="TitleBarWindowBorderBrush" Color="#334155" />
+    <SolidColorBrush x:Key="TitleBarAccentBrush" Color="#4DE0BB" />
+    <SolidColorBrush x:Key="TitleBarButtonFgBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="TitleBarButtonInactiveFgBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="TitleBarButtonHoverBgBrush" Color="#2A3A50" />
+    <SolidColorBrush x:Key="TitleBarButtonPressedBgBrush" Color="#334155" />
+    <SolidColorBrush x:Key="TitleBarCloseHoverBgBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="TitleBarClosePressedBgBrush" Color="#B1281B" />
+    <SolidColorBrush x:Key="TitleBarCloseHoverFgBrush" Color="#FFFFFF" />
 </ResourceDictionary>

@@ -16,4 +16,10 @@
     <Geometry x:Key="IconDownload">M12,3 v12 m-5,-5 l5,5 l5,-5 M3,16 v5 h18 v-5</Geometry>
     <Geometry x:Key="IconChevronDown">M6,9 L12,15 L18,9</Geometry>
     <Geometry x:Key="IconClose">M6,6 L18,18 M6,18 L18,6</Geometry>
+
+    <!-- Window Caption Button Geometries (10x10 coordinate space, 1px stroke) -->
+    <Geometry x:Key="IconWindowMinimize">M0,5.5 L10,5.5</Geometry>
+    <Geometry x:Key="IconWindowMaximize">M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z</Geometry>
+    <Geometry x:Key="IconWindowRestore">M0.5,2.5 L7.5,2.5 L7.5,9.5 L0.5,9.5 Z M2.5,2.5 L2.5,0.5 L9.5,0.5 L9.5,7.5 L7.5,7.5</Geometry>
+    <Geometry x:Key="IconWindowClose">M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5</Geometry>
 </ResourceDictionary>

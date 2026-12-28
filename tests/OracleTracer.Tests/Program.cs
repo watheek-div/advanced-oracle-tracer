@@ -186,6 +186,11 @@ internal static class Program
         runner.Add("Theme dictionaries have matching semantic keys and expected palettes", ThemeSuite.TestThemeDictionariesHaveMatchingKeysAndPalettes);
         runner.Add("Default theme is Light and switching preserves unrelated resources", ThemeSuite.TestDefaultThemeIsLightAndSwitchPreservesUnrelatedResources);
         runner.Add("Live theme switching updates open windows, controls, and templates on STA", ThemeSuite.TestLiveThemeSwitchUpdatesOpenWindowsAndControlsOnSta);
+        runner.Add("MainWindow custom WindowChrome configures 36 DIP title bar, icon, caption controls, and reserved slot on STA", WindowChromeSuite.TestMainWindowChromeConfigurationAndTitleBarLayoutOnSta);
+        runner.Add("WindowChrome commands, ResizeMode rules, maximize/restore state, and monitor work-area math behave accurately on STA", WindowChromeSuite.TestWindowChromeCommandsResizeModeAndStateTransitionsOnSta);
+        runner.Add("MainWindow custom Close button preserves WM_CLOSE cleanup and failed-cleanup confirmation on STA", WindowChromeSuite.TestMainWindowCloseCommandPreservesCloseCleanupAndConfirmationOnSta);
+        runner.Add("Secondary dialogs apply consistent custom chrome, allowed controls, modal settings, and Escape/default keys on STA", WindowChromeSuite.TestSecondaryDialogsChromeControlsModalBehaviorAndKeysOnSta);
+        runner.Add("Custom WindowChrome maintains Light and Dark theme parity, hover triggers, and badge-free visuals on STA", WindowChromeSuite.TestChromeThemeParityLightAndDarkAndHoverStatesOnSta);
 
         return runner.RunAll();
     }
