@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Threading;
 using OracleTracer.Connection;
 using OracleTracer.Export;
+using OracleTracer.Features.Connection;
 using OracleTracer.Features.EventDetails;
 using OracleTracer.Features.Sessions;
 using OracleTracer.Features.Shared;
@@ -27,6 +28,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly ConnectionCoordinator _connectionCoordinator;
     private readonly LiveTraceController _traceController;
     private readonly TraceExporter _traceExporter;
+    private readonly ILastConnectionProfileStore _lastConnectionProfileStore;
     private readonly SynchronizationContext? _uiContext;
     private readonly object _stateGate = new();
 
@@ -54,12 +56,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         TimeSpan? livePollInterval = null,
         TimeSpan? finalDrainTimeout = null,
         Func<DateTimeOffset>? traceUtcNow = null,
-        ITraceExportFileSystem? exportFileSystem = null)
+        ITraceExportFileSystem? exportFileSystem = null,
+        ILastConnectionProfileStore? lastConnectionProfileStore = null)
     {
         _uiContext = SynchronizationContext.Current;
         _connectionCoordinator = new ConnectionCoordinator(connector ?? new OracleConnector());
         _connectionCoordinator.RefreshStateChanged += OnCoordinatorRefreshStateChanged;
         _traceExporter = new TraceExporter(traceFileSource, exportFileSystem);
+        _lastConnectionProfileStore = lastConnectionProfileStore ?? new InMemoryLastConnectionProfileStore();
 
         TraceControlPanel = new TraceControlViewModel(_uiContext);
         Toolbar = new ToolbarViewModel();
@@ -260,15 +264,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         NotifyConnectionState();
 
         ConnectionAttemptResult result = await connectTask;
+        bool connected =
+            result.IsSuccess &&
+            _connectionCoordinator.IsConnected &&
+            !_connectionCoordinator.IsDisconnecting &&
+            !_disposed;
         lock (_stateGate)
         {
-            _activeEndpoint =
-                result.IsSuccess &&
-                _connectionCoordinator.IsConnected &&
-                !_connectionCoordinator.IsDisconnecting &&
-                !_disposed
-                    ? endpoint
-                    : null;
+            _activeEndpoint = connected ? endpoint : null;
+        }
+
+        if (connected)
+        {
+            SaveLastConnectionProfile(settings);
         }
 
         NotifyConnectionState();
@@ -279,6 +287,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         return result;
+    }
+
+    public LastConnectionProfile? LoadLastConnectionProfile()
+    {
+        try
+        {
+            return _lastConnectionProfileStore.Load();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private void SaveLastConnectionProfile(OracleConnectionSettings settings)
+    {
+        try
+        {
+            _lastConnectionProfileStore.TrySave(LastConnectionProfile.FromConnectionSettings(settings));
+        }
+        catch (Exception)
+        {
+        }
     }
 
     public Task<SessionQueryResult> RefreshSessionsAsync() =>

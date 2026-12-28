@@ -58,6 +58,12 @@ internal static class Program
         runner.Add("Unexpected errors do not echo their message", ErrorMappingSuite.TestUnexpectedErrorIsSafe);
         runner.Add("Connect dialog creates and validates on STA", ConnectDialogStaSuite.TestConnectDialogCreationAndValidation);
         runner.Add("Connect dialog matches input heights and templates in both modes on STA", ConnectDialogStaSuite.TestConnectDialogInputLayoutAndTemplatesInBothModes);
+        runner.Add("Last connection profile defaults, validation, and model surface stay password-free", LastConnectionProfileSuite.TestFirstUseDefaultsAndProfileValidation);
+        runner.Add("Last connection profile file store round-trips Service name and SID without secrets", LastConnectionProfileSuite.TestFileStoreRoundTripsBothIdentifierTypesWithoutSecrets);
+        runner.Add("Last connection profile file store tolerates corrupt, invalid, and unwritable storage", LastConnectionProfileSuite.TestFileStoreToleratesCorruptInvalidAndUnwritableStorage);
+        runner.Add("MainViewModel replaces last connection profile only on success and restores on restart", LastConnectionProfileSuite.TestMainViewModelSuccessOnlyReplacementAndRestartPersistence);
+        runner.Add("Unwritable or throwing last connection profile store does not block connections", LastConnectionProfileSuite.TestUnwritableOrThrowingStoreDoesNotBlockConnections);
+        runner.Add("Connect dialog prefills saved profiles, keeps password empty and focused, and updates hint on STA", LastConnectionProfileSuite.TestConnectDialogPrefillPasswordFocusAndHintOnSta);
         runner.AddAsync("Connect success exposes identity and disconnect disposes", ConnectionLifecycleSuite.TestConnectSuccess);
         runner.AddAsync("Connection failure stays safe", ConnectionLifecycleSuite.TestConnectionFailure);
         runner.AddAsync("Cancel during pending open disposes late connection", ConnectionLifecycleSuite.TestCancelDuringPendingOpen);

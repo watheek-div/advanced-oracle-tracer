@@ -255,7 +255,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new ConnectDialog
+        var dialog = new ConnectDialog(_viewModel.LoadLastConnectionProfile())
         {
             Owner = this
         };
