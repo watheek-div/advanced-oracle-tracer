@@ -167,6 +167,10 @@ internal static class Program
         runner.Add("Stale trace-control path failures clear after path resolution or mode changes", TracePathLocalAccessSuite.TestStalePathFailureClearsAfterResolutionOrPolicyChange);
         runner.Add("Trace access selector, placeholder, and conditional Configure button bind on STA", TracePathLocalAccessSuite.TestInlineCheckboxBindingOnSta);
         runner.Add("Unselected trace access start shows no duplicate toast or trace-control warning on STA", TracePathLocalAccessSuite.TestDisabledStartShowsNoDuplicateToastOnSta);
+        runner.Add("Database identity accepts reported numeric server versions and omits missing or invalid metadata", ServerVersionSuite.TestDatabaseIdentityVersionsAndMissingMetadata);
+        runner.Add("Fixed Oracle version mentions are removed from runtime UI and error guidance", ServerVersionSuite.TestFixedVersionMentionsRemovedFromRuntimeUiAndErrorGuidance);
+        runner.Add("Connection transitions clear and replace server version without leaking stale metadata", ServerVersionSuite.TestConnectionTransitionsClearAndReplaceServerVersion);
+        runner.Add("Toolbar server version visibility and plain-text UI bind cleanly on STA", ServerVersionSuite.TestToolbarVersionVisibilityAndPlainTextUiOnSta);
 
         return runner.RunAll();
     }

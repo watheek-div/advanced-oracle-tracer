@@ -252,18 +252,24 @@
                         Orientation="Horizontal"
                         VerticalAlignment="Center"
                         Margin="10,2,0,2">
-                <TextBlock Text="{Binding EnvironmentBadgeText}"
+                <TextBlock x:Name="ServerVersionTextBlock"
+                           Text="{Binding ServerVersionText}"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
-                           ToolTip="Bundled Oracle.ManagedDataAccess driver. Offline .trc parsing, live session trace control, live SQL event capture, and export (.trc/.csv/.sql) are available." />
-                <TextBlock Text="·"
+                           ToolTip="{Binding ServerVersionToolTip}"
+                           AutomationProperties.Name="Database server version"
+                           Visibility="{Binding ServerVersionText, Converter={StaticResource NullOrEmptyToVisConverter}}" />
+                <TextBlock x:Name="ServerVersionSeparatorTextBlock"
+                           Text="·"
                            Foreground="{StaticResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"
                            Margin="8,0"
-                           VerticalAlignment="Center" />
-                <TextBlock Text="{Binding ConnectionStatusText}"
+                           VerticalAlignment="Center"
+                           Visibility="{Binding ServerVersionText, Converter={StaticResource NullOrEmptyToVisConverter}}" />
+                <TextBlock x:Name="ConnectionStatusTextBlock"
+                           Text="{Binding ConnectionStatusText}"
                            Foreground="{StaticResource StatusToolbarTextBrush}"
                            FontSize="{StaticResource FontSizeControl}"
                            FontWeight="SemiBold"

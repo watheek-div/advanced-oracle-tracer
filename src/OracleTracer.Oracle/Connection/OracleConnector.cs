@@ -54,15 +54,31 @@ public sealed class OracleConnector : IOracleConnector
         command.CommandText = IdentityQuery;
         command.CommandTimeout = OracleConnectionSettings.DefaultConnectionTimeoutSeconds;
 
-        using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        string? databaseName = null;
+        string? instanceName = null;
+        using (DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
-            string? databaseName = reader.IsDBNull(0) ? null : reader.GetString(0);
-            string? instanceName = reader.IsDBNull(1) ? null : reader.GetString(1);
-            return new DatabaseIdentity(databaseName, instanceName);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                databaseName = reader.IsDBNull(0) ? null : reader.GetString(0);
+                instanceName = reader.IsDBNull(1) ? null : reader.GetString(1);
+            }
         }
 
-        return new DatabaseIdentity(null, null);
+        string? serverVersion = TryReadServerVersion(connection);
+        return new DatabaseIdentity(databaseName, instanceName, serverVersion);
+    }
+
+    private static string? TryReadServerVersion(OracleConnection connection)
+    {
+        try
+        {
+            return connection.ServerVersion;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private sealed class OracleDatabaseConnection : IOracleDatabaseConnection
