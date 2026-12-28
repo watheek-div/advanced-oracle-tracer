@@ -339,7 +339,7 @@ internal static class ServerVersionSuite
             TestAssert.Equal(Visibility.Collapsed, separatorBlock.Visibility);
             TestAssert.Equal("Disconnected", statusBlock.Text);
 
-            // Branding retained and fixed version mentions absent from ToolbarView.
+            // Duplicate branding removed from ToolbarView (#55) and fixed version mentions absent from ToolbarView.
             var toolbarTexts = new List<TextBlock>();
             CollectLogicalDescendants(toolbarView, toolbarTexts);
             bool foundBrand = false;
@@ -354,7 +354,7 @@ internal static class ServerVersionSuite
                 AssertNoFixedVersion(tb.ToolTip as string, "ToolbarView tooltip");
             }
 
-            TestAssert.True(foundBrand, "ToolbarView must retain Oracle Tracer branding.");
+            TestAssert.True(!foundBrand, "ToolbarView must not duplicate Oracle Tracer branding (#55).");
 
             // ConnectDialog and TracePathMappingDialog contain no fixed version mentions.
             var connectDialog = new ConnectDialog();

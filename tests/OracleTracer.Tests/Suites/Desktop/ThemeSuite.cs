@@ -45,18 +45,36 @@ internal static class ThemeSuite
             TestAssert.True(light.Contains(key), "Light theme is missing key '" + key + "'.");
         }
 
-        // Preserve existing Light appearance.
+        // Preserve existing Light appearance and #55 Light toolbar palette.
         AssertDictionaryBrushHex(light, "WindowBgBrush", "#EDF1F6");
         AssertDictionaryBrushHex(light, "NavyBrush", "#102339");
+        AssertDictionaryBrushHex(light, "ToolbarBgBrush", "#FFFFFF");
+        AssertDictionaryBrushHex(light, "ToolbarBorderBrush", "#D6DFEA");
+        AssertDictionaryBrushHex(light, "ToolbarDividerBrush", "#DCE3EC");
+        AssertDictionaryBrushHex(light, "ToolbarButtonFgBrush", "#182D44");
+        AssertDictionaryBrushHex(light, "ToolbarButtonBgBrush", "#FFFFFF");
+        AssertDictionaryBrushHex(light, "ToolbarButtonBorderBrush", "#D3DCE7");
+        AssertDictionaryBrushHex(light, "StopBrush", "#C9333E");
+        AssertDictionaryBrushHex(light, "StatusToolbarTextBrush", "#182D44");
+        AssertDictionaryBrushHex(light, "StatusToolbarMutedTextBrush", "#50647F");
         AssertDictionaryBrushHex(light, "SurfaceBrush", "#FFFFFF");
         AssertDictionaryBrushHex(light, "BorderCardBrush", "#D6DFEA");
         AssertDictionaryBrushHex(light, "TextPrimaryBrush", "#182D44");
         AssertDictionaryBrushHex(light, "EventKindSelectBrush", "#135DBB");
         AssertDictionaryBrushHex(light, "SessionStatusActiveBrush", "#066D49");
 
-        // Enforce requested Dark palette anchors.
+        // Enforce requested Dark palette anchors and #55 Dark toolbar parity.
         AssertDictionaryBrushHex(dark, "WindowBgBrush", "#0F172A");
         AssertDictionaryBrushHex(dark, "NavyBrush", "#0F172A");
+        AssertDictionaryBrushHex(dark, "ToolbarBgBrush", "#1E293B");
+        AssertDictionaryBrushHex(dark, "ToolbarBorderBrush", "#334155");
+        AssertDictionaryBrushHex(dark, "ToolbarDividerBrush", "#475569");
+        AssertDictionaryBrushHex(dark, "ToolbarButtonFgBrush", "#E2E8F0");
+        AssertDictionaryBrushHex(dark, "ToolbarButtonBgBrush", "#273449");
+        AssertDictionaryBrushHex(dark, "ToolbarButtonBorderBrush", "#3B4C63");
+        AssertDictionaryBrushHex(dark, "StopBrush", "#C12F3A");
+        AssertDictionaryBrushHex(dark, "StatusToolbarTextBrush", "#E2E8F0");
+        AssertDictionaryBrushHex(dark, "StatusToolbarMutedTextBrush", "#94A3B8");
         AssertDictionaryBrushHex(dark, "SurfaceBrush", "#1E293B");
         AssertDictionaryBrushHex(dark, "BorderCardBrush", "#334155");
         AssertDictionaryBrushHex(dark, "BorderSubtleBrush", "#334155");
@@ -233,8 +251,11 @@ internal static class ThemeSuite
             // Initial Light state.
             AssertBrushHex(mainWindow.Background, "#EDF1F6", "Light MainWindow.Background");
             AssertBrushHex(mainWindow.Foreground, "#182D44", "Light MainWindow.Foreground");
-            AssertBrushHex(toolbarBorder.Background, "#102339", "Light ToolbarView.Background");
-            AssertBrushHex(connectBtn.Background, "#20364E", "Light ConnectButton.Background");
+            AssertBrushHex(toolbarBorder.Background, "#FFFFFF", "Light ToolbarView.Background");
+            AssertBrushHex(toolbarBorder.BorderBrush, "#D6DFEA", "Light ToolbarView.BorderBrush");
+            AssertBrushHex(connectBtn.Background, "#FFFFFF", "Light ConnectButton.Background");
+            AssertBrushHex(connectBtn.BorderBrush, "#D3DCE7", "Light ConnectButton.BorderBrush");
+            AssertBrushHex(connectBtn.Foreground, "#182D44", "Light ConnectButton.Foreground");
             AssertBrushHex(footer.Background, "#FFFFFF", "Light Footer.Background");
             AssertBrushHex(footer.BorderBrush, "#D6DFEA", "Light Footer.BorderBrush");
             AssertBrushHex(noticeBanner.Background, "#132C44", "Light NoticeBanner.Background");
@@ -266,8 +287,11 @@ internal static class ThemeSuite
 
             AssertBrushHex(mainWindow.Background, "#0F172A", "Dark MainWindow.Background");
             AssertBrushHex(mainWindow.Foreground, "#E2E8F0", "Dark MainWindow.Foreground");
-            AssertBrushHex(toolbarBorder.Background, "#0F172A", "Dark ToolbarView.Background");
-            AssertBrushHex(connectBtn.Background, "#1E293B", "Dark ConnectButton.Background");
+            AssertBrushHex(toolbarBorder.Background, "#1E293B", "Dark ToolbarView.Background");
+            AssertBrushHex(toolbarBorder.BorderBrush, "#334155", "Dark ToolbarView.BorderBrush");
+            AssertBrushHex(connectBtn.Background, "#273449", "Dark ConnectButton.Background");
+            AssertBrushHex(connectBtn.BorderBrush, "#3B4C63", "Dark ConnectButton.BorderBrush");
+            AssertBrushHex(connectBtn.Foreground, "#E2E8F0", "Dark ConnectButton.Foreground");
             AssertBrushHex(footer.Background, "#1E293B", "Dark Footer.Background");
             AssertBrushHex(footer.BorderBrush, "#334155", "Dark Footer.BorderBrush");
             AssertBrushHex(noticeBanner.Background, "#0F172A", "Dark NoticeBanner.Background");
@@ -298,8 +322,11 @@ internal static class ThemeSuite
             LayoutOpenWindows(mainWindow, connectDialog, optionsDialog, mappingDialog);
 
             AssertBrushHex(mainWindow.Background, "#EDF1F6", "Restored Light MainWindow.Background");
-            AssertBrushHex(toolbarBorder.Background, "#102339", "Restored Light ToolbarView.Background");
-            AssertBrushHex(connectBtn.Background, "#20364E", "Restored Light ConnectButton.Background");
+            AssertBrushHex(toolbarBorder.Background, "#FFFFFF", "Restored Light ToolbarView.Background");
+            AssertBrushHex(toolbarBorder.BorderBrush, "#D6DFEA", "Restored Light ToolbarView.BorderBrush");
+            AssertBrushHex(connectBtn.Background, "#FFFFFF", "Restored Light ConnectButton.Background");
+            AssertBrushHex(connectBtn.BorderBrush, "#D3DCE7", "Restored Light ConnectButton.BorderBrush");
+            AssertBrushHex(connectBtn.Foreground, "#182D44", "Restored Light ConnectButton.Foreground");
             AssertBrushHex(footer.Background, "#FFFFFF", "Restored Light Footer.Background");
             AssertBrushHex(sessionsCard.Background, "#FFFFFF", "Restored Light SessionsCard.Background");
             AssertBrushHex(detailsRoot.Background, "#FFFFFF", "Restored Light EventDetailsView.Background");
