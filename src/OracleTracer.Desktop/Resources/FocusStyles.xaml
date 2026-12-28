@@ -8,7 +8,7 @@
                     <Rectangle Margin="-2"
                                RadiusX="6"
                                RadiusY="6"
-                               Stroke="{StaticResource FocusRingBrush}"
+                               Stroke="{DynamicResource FocusRingBrush}"
                                StrokeThickness="2"
                                SnapsToDevicePixels="True" />
                 </ControlTemplate>
@@ -23,7 +23,7 @@
                     <Rectangle Margin="-1"
                                RadiusX="3"
                                RadiusY="3"
-                               Stroke="{StaticResource FocusRingBrush}"
+                               Stroke="{DynamicResource FocusRingBrush}"
                                StrokeThickness="2"
                                SnapsToDevicePixels="True" />
                 </ControlTemplate>

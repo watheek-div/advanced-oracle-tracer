@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              SnapsToDevicePixels="True">
     <!-- Details Pane -->
-    <Grid Background="White">
+    <Grid Background="{DynamicResource SurfaceBrush}">
         <TabControl x:Name="DetailsTabControl"
                     Style="{StaticResource DetailsTabControlStyle}"
                     SelectedIndex="{Binding DetailsTabIndex, Mode=TwoWay}"
@@ -33,20 +33,54 @@
                                            FontFamily="{StaticResource MonoFontFamily}"
                                            FontSize="{StaticResource FontSizeMeta}"
                                            FontWeight="SemiBold"
-                                           Foreground="{Binding SelectedEventKind, Converter={StaticResource EventKindFgConverter}}"
-                                           VerticalAlignment="Center" />
+                                           VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource EventKindDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="SELECT">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindSelectBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="FETCH">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindSelectBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="UPDATE">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindUpdateBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="WAIT">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindUpdateBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="INSERT">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindInsertBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="COMMIT">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindInsertBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="BEGIN">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindBeginBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="EXEC">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindBeginBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEventKind, Converter={StaticResource NormalizedTokenConverter}}" Value="ERROR">
+                                                    <Setter Property="Foreground" Value="{DynamicResource EventKindErrorBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <TextBlock x:Name="SelectedEventHeadingTextBlock"
                                            Text="{Binding SelectedEventHeading}"
                                            FontSize="{StaticResource FontSizeSectionHeading}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            VerticalAlignment="Center" />
                             </DockPanel>
 
                             <TextBlock x:Name="TruncatedNoticeTextBlock"
                                        Text="Truncated record — ended at EOF or a record boundary before completion."
                                        FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{StaticResource PendingTextBrush}"
+                                       Foreground="{DynamicResource PendingTextBrush}"
                                        TextWrapping="Wrap"
                                        Margin="0,0,0,10">
                                 <TextBlock.Style>
@@ -77,10 +111,10 @@
                                 <TextBlock Text="Wait event"
                                            FontSize="{StaticResource FontSizeControl}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            Margin="0,0,0,6" />
-                                <Border Background="{StaticResource SurfaceCodeBrush}"
-                                        BorderBrush="{StaticResource BorderCodeBrush}"
+                                <Border Background="{DynamicResource SurfaceCodeBrush}"
+                                        BorderBrush="{DynamicResource BorderCodeBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Padding="11,9">
@@ -91,7 +125,7 @@
                                              Background="Transparent"
                                              FontFamily="{StaticResource MonoFontFamily}"
                                              FontSize="{StaticResource FontSizeControl}"
-                                             Foreground="{StaticResource TextPrimaryBrush}"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
                                              TextWrapping="Wrap"
                                              GotKeyboardFocus="SelectableTextBox_GotKeyboardFocus"
                                              AutomationProperties.Name="Wait event name" />
@@ -114,10 +148,10 @@
                                 <TextBlock Text="Error"
                                            FontSize="{StaticResource FontSizeControl}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            Margin="0,0,0,6" />
-                                <Border Background="{StaticResource SurfaceCodeBrush}"
-                                        BorderBrush="{StaticResource BorderCodeBrush}"
+                                <Border Background="{DynamicResource SurfaceCodeBrush}"
+                                        BorderBrush="{DynamicResource BorderCodeBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Padding="11,9">
@@ -129,7 +163,7 @@
                                              Background="Transparent"
                                              FontFamily="{StaticResource MonoFontFamily}"
                                              FontSize="{StaticResource FontSizeControl}"
-                                             Foreground="{StaticResource ErrorTextBrush}"
+                                             Foreground="{DynamicResource ErrorTextBrush}"
                                              TextWrapping="Wrap"
                                              GotKeyboardFocus="SelectableTextBox_GotKeyboardFocus"
                                              AutomationProperties.Name="Error record detail" />
@@ -152,10 +186,10 @@
                                 <TextBlock Text="Original SQL"
                                            FontSize="{StaticResource FontSizeControl}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            Margin="0,0,0,6" />
-                                <Border Background="{StaticResource SurfaceCodeBrush}"
-                                        BorderBrush="{StaticResource BorderCodeBrush}"
+                                <Border Background="{DynamicResource SurfaceCodeBrush}"
+                                        BorderBrush="{DynamicResource BorderCodeBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Padding="11,9">
@@ -168,7 +202,7 @@
                                                  Background="Transparent"
                                                  FontFamily="{StaticResource MonoFontFamily}"
                                                  FontSize="{StaticResource FontSizeControl}"
-                                                 Foreground="{StaticResource StatementTextBrush}"
+                                                 Foreground="{DynamicResource StatementTextBrush}"
                                                  TextWrapping="Wrap"
                                                  GotKeyboardFocus="SelectableTextBox_GotKeyboardFocus"
                                                  AutomationProperties.Name="Original SQL statement">
@@ -185,7 +219,7 @@
                                         </TextBox>
                                         <TextBlock Text="Original SQL unavailable (no preceding PARSING IN CURSOR record for this cursor)."
                                                    FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
                                                    TextWrapping="Wrap">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
@@ -218,10 +252,10 @@
                                 <TextBlock Text="Record"
                                            FontSize="{StaticResource FontSizeControl}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            Margin="0,0,0,6" />
-                                <Border Background="{StaticResource SurfaceCodeBrush}"
-                                        BorderBrush="{StaticResource BorderCodeBrush}"
+                                <Border Background="{DynamicResource SurfaceCodeBrush}"
+                                        BorderBrush="{DynamicResource BorderCodeBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Padding="11,9">
@@ -233,7 +267,7 @@
                                              Background="Transparent"
                                              FontFamily="{StaticResource MonoFontFamily}"
                                              FontSize="{StaticResource FontSizeControl}"
-                                             Foreground="{StaticResource TextPrimaryBrush}"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
                                              TextWrapping="Wrap"
                                              GotKeyboardFocus="SelectableTextBox_GotKeyboardFocus"
                                              AutomationProperties.Name="Trace record detail" />
@@ -257,12 +291,12 @@
                                            Text="{Binding SelectedEventBindHeading}"
                                            FontSize="{StaticResource FontSizeControl}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            Margin="0,0,0,6" />
 
                                 <TextBlock Text="No captured bind values."
                                            FontSize="{StaticResource FontSizeMeta}"
-                                           Foreground="{StaticResource TextMutedBrush}">
+                                           Foreground="{DynamicResource TextMutedBrush}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Visible" />
@@ -278,7 +312,7 @@
                                 <DataGrid x:Name="BindVariablesDataGrid"
                                           ItemsSource="{Binding SelectedEvent.BindVariables}"
                                           MaxHeight="220"
-                                          BorderBrush="{StaticResource BorderRowBrush}"
+                                          BorderBrush="{DynamicResource BorderRowBrush}"
                                           BorderThickness="0,1,0,0"
                                           AutomationProperties.Name="Bind variables">
                                     <DataGrid.Style>
@@ -297,7 +331,7 @@
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
                                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
-                                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                                 </Style>
                                             </DataGridTextColumn.ElementStyle>
                                         </DataGridTextColumn>
@@ -361,32 +395,32 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Event #" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedEventSequenceDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Event #" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedEventSequenceDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Cursor ID" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedEventCursorIdDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Cursor ID" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedEventCursorIdDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="SQL ID" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedEventSqlIdDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="SQL ID" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedEventSqlIdDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Elapsed" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
-                                <TextBlock x:Name="ElapsedValueTextBlock" Grid.Row="3" Grid.Column="1" Text="{Binding SelectedEventElapsedDisplay}" FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Elapsed" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
+                                <TextBlock x:Name="ElapsedValueTextBlock" Grid.Row="3" Grid.Column="1" Text="{Binding SelectedEventElapsedDisplay}" FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="4" Grid.Column="0" Text="CPU" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
-                                <TextBlock x:Name="CpuValueTextBlock" Grid.Row="4" Grid.Column="1" Text="{Binding SelectedEventCpuDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="CPU" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
+                                <TextBlock x:Name="CpuValueTextBlock" Grid.Row="4" Grid.Column="1" Text="{Binding SelectedEventCpuDisplay}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Rows" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
-                                <TextBlock x:Name="RowsValueTextBlock" Grid.Row="5" Grid.Column="1" Text="{Binding SelectedEventRowsDisplay}" FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Rows" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,6" />
+                                <TextBlock x:Name="RowsValueTextBlock" Grid.Row="5" Grid.Column="1" Text="{Binding SelectedEventRowsDisplay}" FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,6" />
 
-                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Record state" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,0" />
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Record state" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,0" />
                                 <TextBlock x:Name="RecordStateValueTextBlock" Grid.Row="6" Grid.Column="1" Text="{Binding SelectedEventRecordStateDisplay}" FontSize="{StaticResource FontSizeControl}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding SelectedEventIsTruncated}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource PendingTextBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -411,21 +445,21 @@
                             <TextBlock Text="No event selected"
                                        FontSize="{StaticResource FontSizeSectionHeading}"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Margin="0,0,0,6" />
                             <TextBlock Text="{Binding DetailsOfflineNote}"
                                        FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
                                        TextWrapping="Wrap"
                                        Margin="0,0,0,14" />
 
                             <TextBlock Text="Original SQL"
                                        FontSize="{StaticResource FontSizeMeta}"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Margin="0,0,0,6" />
-                            <Border Background="{StaticResource SurfaceCodeBrush}"
-                                    BorderBrush="{StaticResource BorderCodeBrush}"
+                            <Border Background="{DynamicResource SurfaceCodeBrush}"
+                                    BorderBrush="{DynamicResource BorderCodeBrush}"
                                     BorderThickness="1"
                                     CornerRadius="6"
                                     Padding="11,10"
@@ -433,20 +467,20 @@
                                 <TextBlock Text="No SQL statement selected."
                                            FontFamily="{StaticResource MonoFontFamily}"
                                            FontSize="{StaticResource FontSizeMeta}"
-                                           Foreground="{StaticResource TextPlaceholderBrush}" />
+                                           Foreground="{DynamicResource TextPlaceholderBrush}" />
                             </Border>
 
                             <TextBlock Text="Bind variables (0)"
                                        FontSize="{StaticResource FontSizeMeta}"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Margin="0,0,0,6" />
-                            <Border BorderBrush="{StaticResource BorderRowBrush}"
+                            <Border BorderBrush="{DynamicResource BorderRowBrush}"
                                     BorderThickness="0,0,0,1"
                                     Margin="0,0,0,14">
                                 <StackPanel>
-                                    <Border Background="{StaticResource SurfaceSubtleBrush}"
-                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                    <Border Background="{DynamicResource SurfaceSubtleBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
                                             BorderThickness="0,1,0,1"
                                             Padding="8,5">
                                         <Grid>
@@ -456,15 +490,15 @@
                                                 <ColumnDefinition Width="1*" />
                                                 <ColumnDefinition Width="1*" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="Pos" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{StaticResource ColumnHeaderTextBrush}" Margin="0,0,8,0" />
-                                            <TextBlock Grid.Column="1" Text="Name" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{StaticResource ColumnHeaderTextBrush}" />
-                                            <TextBlock Grid.Column="2" Text="Type" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{StaticResource ColumnHeaderTextBrush}" />
-                                            <TextBlock Grid.Column="3" Text="Value" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{StaticResource ColumnHeaderTextBrush}" />
+                                            <TextBlock Grid.Column="0" Text="Pos" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{DynamicResource ColumnHeaderTextBrush}" Margin="0,0,8,0" />
+                                            <TextBlock Grid.Column="1" Text="Name" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{DynamicResource ColumnHeaderTextBrush}" />
+                                            <TextBlock Grid.Column="2" Text="Type" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{DynamicResource ColumnHeaderTextBrush}" />
+                                            <TextBlock Grid.Column="3" Text="Value" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{DynamicResource ColumnHeaderTextBrush}" />
                                         </Grid>
                                     </Border>
                                     <TextBlock Text="No bind variables selected."
                                                FontSize="{StaticResource FontSizeMeta}"
-                                               Foreground="{StaticResource TextPlaceholderBrush}"
+                                               Foreground="{DynamicResource TextPlaceholderBrush}"
                                                Margin="8,8" />
                                 </StackPanel>
                             </Border>
@@ -479,12 +513,12 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Elapsed" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,7" />
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="—" FontWeight="SemiBold" Foreground="{StaticResource TextPlaceholderBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,7" />
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="CPU" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,7" />
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="—" Foreground="{StaticResource TextPlaceholderBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,7" />
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Rows" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,0" />
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="—" FontWeight="SemiBold" Foreground="{StaticResource TextPlaceholderBrush}" FontSize="{StaticResource FontSizeControl}" />
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Elapsed" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,7" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="—" FontWeight="SemiBold" Foreground="{DynamicResource TextPlaceholderBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,7" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="CPU" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,7" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="—" Foreground="{DynamicResource TextPlaceholderBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,0,7" />
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Rows" Foreground="{DynamicResource TextMutedBrush}" FontSize="{StaticResource FontSizeControl}" Margin="0,0,12,0" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="—" FontWeight="SemiBold" Foreground="{DynamicResource TextPlaceholderBrush}" FontSize="{StaticResource FontSizeControl}" />
                             </Grid>
                         </StackPanel>
                     </Grid>
@@ -516,21 +550,21 @@
                                    Text="Event record"
                                    FontSize="{StaticResource FontSizeControl}"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    Margin="0,0,0,6" />
 
                         <TextBox x:Name="RawEventTextBox"
                                  Grid.Row="1"
                                  Text="{Binding SelectedEventRawBlock, Mode=OneWay}"
                                  IsReadOnly="True"
-                                 BorderBrush="{StaticResource BorderCodeBrush}"
+                                 BorderBrush="{DynamicResource BorderCodeBrush}"
                                  BorderThickness="1"
-                                 Background="{StaticResource SurfaceCodeBrush}"
+                                 Background="{DynamicResource SurfaceCodeBrush}"
                                  Padding="10,8"
                                  MaxHeight="220"
                                  FontFamily="{StaticResource MonoFontFamily}"
                                  FontSize="{StaticResource FontSizeMeta}"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextWrapping="NoWrap"
                                  VerticalScrollBarVisibility="Auto"
                                  HorizontalScrollBarVisibility="Auto"
@@ -541,7 +575,7 @@
                                    Text="Bind records"
                                    FontSize="{StaticResource FontSizeControl}"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    Margin="0,12,0,6">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -559,13 +593,13 @@
                                  Grid.Row="3"
                                  Text="{Binding SelectedEventBindRawBlock, Mode=OneWay}"
                                  IsReadOnly="True"
-                                 BorderBrush="{StaticResource BorderCodeBrush}"
+                                 BorderBrush="{DynamicResource BorderCodeBrush}"
                                  BorderThickness="1"
-                                 Background="{StaticResource SurfaceCodeBrush}"
+                                 Background="{DynamicResource SurfaceCodeBrush}"
                                  Padding="10,8"
                                  FontFamily="{StaticResource MonoFontFamily}"
                                  FontSize="{StaticResource FontSizeMeta}"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextWrapping="NoWrap"
                                  VerticalScrollBarVisibility="Auto"
                                  HorizontalScrollBarVisibility="Auto"
@@ -584,8 +618,8 @@
                         </TextBox>
                     </Grid>
 
-                    <Border Background="{StaticResource SurfaceCodeBrush}"
-                            BorderBrush="{StaticResource BorderCodeBrush}"
+                    <Border Background="{DynamicResource SurfaceCodeBrush}"
+                            BorderBrush="{DynamicResource BorderCodeBrush}"
                             BorderThickness="1"
                             CornerRadius="6"
                             Padding="12,11"
@@ -603,7 +637,7 @@
                         <TextBlock Text="{Binding RawTraceEmptyMessage}"
                                    FontFamily="{StaticResource MonoFontFamily}"
                                    FontSize="{StaticResource FontSizeMeta}"
-                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Foreground="{DynamicResource TextMutedBrush}"
                                    TextWrapping="Wrap" />
                     </Border>
                 </Grid>

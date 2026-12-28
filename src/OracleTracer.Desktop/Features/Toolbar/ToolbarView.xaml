@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              SnapsToDevicePixels="True">
     <!-- Navy Compact Toolbar -->
-    <Border Background="{StaticResource NavyBrush}"
+    <Border Background="{DynamicResource NavyBrush}"
             Padding="16,9"
             SnapsToDevicePixels="True">
         <Grid>
@@ -22,7 +22,7 @@
                     <Viewbox Width="26" Height="26" Margin="0,0,8,0" VerticalAlignment="Center">
                         <Canvas Width="24" Height="24">
                             <Path Data="{StaticResource IconPulse}"
-                                  Stroke="{StaticResource TealAccentBrush}"
+                                  Stroke="{DynamicResource TealAccentBrush}"
                                   StrokeThickness="2.5"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -30,14 +30,14 @@
                         </Canvas>
                     </Viewbox>
                     <TextBlock Text="Oracle Tracer"
-                               Foreground="White"
+                               Foreground="{DynamicResource ToolbarBrandTextBrush}"
                                FontSize="{StaticResource FontSizeBrand}"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
                 </StackPanel>
 
                 <!-- Connection Group -->
-                <Border BorderBrush="{StaticResource NavyDividerBrush}"
+                <Border BorderBrush="{DynamicResource NavyDividerBrush}"
                         BorderThickness="1,0,0,0"
                         Padding="12,0,0,0"
                         Margin="0,2,12,2"
@@ -91,7 +91,7 @@
                 </Border>
 
                 <!-- Tracing Group -->
-                <Border BorderBrush="{StaticResource NavyDividerBrush}"
+                <Border BorderBrush="{DynamicResource NavyDividerBrush}"
                         BorderThickness="1,0,0,0"
                         Padding="12,0,0,0"
                         Margin="0,2,12,2"
@@ -157,7 +157,7 @@
                 </Border>
 
                 <!-- File / Export Group -->
-                <Border BorderBrush="{StaticResource NavyDividerBrush}"
+                <Border BorderBrush="{DynamicResource NavyDividerBrush}"
                         BorderThickness="1,0,0,0"
                         Padding="12,0,0,0"
                         Margin="0,2,8,2"
@@ -195,8 +195,10 @@
                                 AutomationProperties.HelpText="{Binding ExportToolTip}"
                                 Click="ExportButton_Click">
                             <Button.ContextMenu>
-                                <ContextMenu x:Name="ExportMenu">
+                                <ContextMenu x:Name="ExportMenu"
+                                             Style="{StaticResource ThemedContextMenuStyle}">
                                     <MenuItem x:Name="ExportRawTraceMenuItem"
+                                              Style="{StaticResource ThemedMenuItemStyle}"
                                               Header="Trace file (.trc)"
                                               IsEnabled="{Binding CanExportTraceFile}"
                                               ToolTip="{Binding ExportTraceFileToolTip}"
@@ -204,6 +206,7 @@
                                               AutomationProperties.Name="Export trace file (.trc)"
                                               Click="ExportRawTraceMenuItem_Click" />
                                     <MenuItem x:Name="ExportCsvMenuItem"
+                                              Style="{StaticResource ThemedMenuItemStyle}"
                                               Header="Visible events (.csv)"
                                               IsEnabled="{Binding CanExportCsv}"
                                               ToolTip="{Binding ExportCsvToolTip}"
@@ -211,6 +214,7 @@
                                               AutomationProperties.Name="Export visible events (.csv)"
                                               Click="ExportCsvMenuItem_Click" />
                                     <MenuItem x:Name="ExportSqlMenuItem"
+                                              Style="{StaticResource ThemedMenuItemStyle}"
                                               Header="SQL statements (.sql)"
                                               IsEnabled="{Binding CanExportSql}"
                                               ToolTip="{Binding ExportSqlToolTip}"
@@ -254,7 +258,7 @@
                         Margin="10,2,0,2">
                 <TextBlock x:Name="ServerVersionTextBlock"
                            Text="{Binding ServerVersionText}"
-                           Foreground="{StaticResource StatusToolbarMutedTextBrush}"
+                           Foreground="{DynamicResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
@@ -263,14 +267,14 @@
                            Visibility="{Binding ServerVersionText, Converter={StaticResource NullOrEmptyToVisConverter}}" />
                 <TextBlock x:Name="ServerVersionSeparatorTextBlock"
                            Text="·"
-                           Foreground="{StaticResource StatusToolbarMutedTextBrush}"
+                           Foreground="{DynamicResource StatusToolbarMutedTextBrush}"
                            FontSize="{StaticResource FontSizeMeta}"
                            Margin="8,0"
                            VerticalAlignment="Center"
                            Visibility="{Binding ServerVersionText, Converter={StaticResource NullOrEmptyToVisConverter}}" />
                 <TextBlock x:Name="ConnectionStatusTextBlock"
                            Text="{Binding ConnectionStatusText}"
-                           Foreground="{StaticResource StatusToolbarTextBrush}"
+                           Foreground="{DynamicResource StatusToolbarTextBrush}"
                            FontSize="{StaticResource FontSizeControl}"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />

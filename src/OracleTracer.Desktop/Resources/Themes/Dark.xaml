@@ -1,0 +1,88 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Design convention: Avoid tags, pills, badges, chips, status dots, and glowing indicators; show status, warnings, event types, and parenthesized counts as readable plain text and use row background for selection. -->
+    <!-- Dark Theme -->
+    <Color x:Key="NavyColor">#020617</Color>
+
+    <SolidColorBrush x:Key="WindowBgBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="NavyBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="ToolbarBrandTextBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="NavyButtonFgBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="NavyButtonBgBrush" Color="#1E293B" />
+    <SolidColorBrush x:Key="NavyButtonBorderBrush" Color="#334155" />
+    <SolidColorBrush x:Key="NavyButtonHoverBgBrush" Color="#2A3A50" />
+    <SolidColorBrush x:Key="NavyButtonHoverBorderBrush" Color="#475569" />
+    <SolidColorBrush x:Key="NavyButtonPressedBgBrush" Color="#162032" />
+    <SolidColorBrush x:Key="NavyButtonDisabledBgBrush" Color="#162032" />
+    <SolidColorBrush x:Key="NavyButtonDisabledBorderBrush" Color="#263449" />
+    <SolidColorBrush x:Key="NavyButtonDisabledFgBrush" Color="#64748B" />
+    <SolidColorBrush x:Key="NavyDividerBrush" Color="#334155" />
+
+    <SolidColorBrush x:Key="TealAccentBrush" Color="#4DE0BB" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#15BD94" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#2ED3A8" />
+    <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#10A480" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#062E2A" />
+    <SolidColorBrush x:Key="PrimaryDisabledBgBrush" Color="#163536" />
+    <SolidColorBrush x:Key="PrimaryDisabledBorderBrush" Color="#244F4E" />
+    <SolidColorBrush x:Key="PrimaryDisabledFgBrush" Color="#6F9E98" />
+
+    <SolidColorBrush x:Key="StopBrush" Color="#DC4550" />
+    <SolidColorBrush x:Key="StopHoverBrush" Color="#EA5F6A" />
+    <SolidColorBrush x:Key="StopTextBrush" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#1E293B" />
+    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#162032" />
+    <SolidColorBrush x:Key="SurfaceCodeBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="BorderCardBrush" Color="#334155" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#334155" />
+    <SolidColorBrush x:Key="BorderInputBrush" Color="#334155" />
+    <SolidColorBrush x:Key="BorderInputHoverBrush" Color="#475569" />
+    <SolidColorBrush x:Key="BorderRowBrush" Color="#293548" />
+    <SolidColorBrush x:Key="BorderCodeBrush" Color="#334155" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="TextPlaceholderBrush" Color="#7E8FA6" />
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#64748B" />
+
+    <SolidColorBrush x:Key="ColumnHeaderTextBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="ColumnHeaderHoverBgBrush" Color="#273449" />
+    <SolidColorBrush x:Key="StatementTextBrush" Color="#93C5FD" />
+
+    <SolidColorBrush x:Key="BlueAccentBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="BlueIconBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="BlueSelectBarBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="BlueSelectBgBrush" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="BlueSelectTextBrush" Color="#DBEAFE" />
+    <SolidColorBrush x:Key="BlueHoverRowBrush" Color="#243247" />
+    <SolidColorBrush x:Key="ButtonLightHoverBgBrush" Color="#2A3A50" />
+    <SolidColorBrush x:Key="ButtonLightPressedBgBrush" Color="#334155" />
+    <SolidColorBrush x:Key="FocusRingBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="CheckMarkBrush" Color="#0F172A" />
+
+    <SolidColorBrush x:Key="PendingTextBrush" Color="#FBBF24" />
+
+    <SolidColorBrush x:Key="StatusToolbarTextBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="StatusToolbarMutedTextBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="RadioBorderBrush" Color="#475569" />
+    <SolidColorBrush x:Key="SplitterRestBrush" Color="#475569" />
+    <SolidColorBrush x:Key="ScrollbarThumbBrush" Color="#475569" />
+    <SolidColorBrush x:Key="ScrollbarThumbHoverBrush" Color="#64748B" />
+    <SolidColorBrush x:Key="ToastBgBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="ToastBorderBrush" Color="#334155" />
+    <SolidColorBrush x:Key="ToastFgBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="ErrorTextBrush" Color="#FB7185" />
+
+    <SolidColorBrush x:Key="EventKindSelectBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="EventKindUpdateBrush" Color="#F59E0B" />
+    <SolidColorBrush x:Key="EventKindInsertBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="EventKindBeginBrush" Color="#C084FC" />
+    <SolidColorBrush x:Key="EventKindErrorBrush" Color="#FB7185" />
+    <SolidColorBrush x:Key="EventKindDefaultBrush" Color="#94A3B8" />
+
+    <SolidColorBrush x:Key="SessionStatusActiveBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="SessionStatusAlertBrush" Color="#FB7185" />
+    <SolidColorBrush x:Key="SessionStatusDefaultBrush" Color="#94A3B8" />
+</ResourceDictionary>

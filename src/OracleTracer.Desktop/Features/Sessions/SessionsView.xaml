@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              SnapsToDevicePixels="True">
     <!-- Sessions Card -->
-    <Border Background="{StaticResource SurfaceBrush}"
-            BorderBrush="{StaticResource BorderCardBrush}"
+    <Border Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource BorderCardBrush}"
             BorderThickness="1"
             CornerRadius="9"
             SnapsToDevicePixels="True">
@@ -17,8 +17,8 @@
 
             <!-- Sessions Header Bar -->
             <Border Grid.Row="0"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1"
                     CornerRadius="8,8,0,0"
                     Padding="14,8"
@@ -34,7 +34,7 @@
                         <Viewbox Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Canvas Width="24" Height="24">
                                 <Path Data="{StaticResource IconSessions}"
-                                      Stroke="{StaticResource BlueIconBrush}"
+                                      Stroke="{DynamicResource BlueIconBrush}"
                                       StrokeThickness="1.9"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
@@ -44,10 +44,10 @@
                         <TextBlock Text="Sessions"
                                    FontSize="{StaticResource FontSizeCardTitle}"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    VerticalAlignment="Center" />
                         <TextBlock Text="{Binding VisibleSessionCount, StringFormat='({0})'}"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    FontSize="{StaticResource FontSizeSectionHeading}"
                                    FontWeight="Normal"
                                    Margin="6,0,0,0"
@@ -64,10 +64,10 @@
                                Visibility="{Binding HeaderStatusText, Converter={StaticResource NullOrEmptyToVisConverter}}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsHeaderStatusError}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -95,7 +95,7 @@
                                          IsHitTestVisible="False">
                                     <Canvas Width="24" Height="24">
                                         <Path Data="{StaticResource IconSearch}"
-                                              Stroke="{StaticResource TextPlaceholderBrush}"
+                                              Stroke="{DynamicResource TextPlaceholderBrush}"
                                               StrokeThickness="2"
                                               StrokeStartLineCap="Round"
                                               StrokeEndLineCap="Round"
@@ -104,7 +104,7 @@
                                 </Viewbox>
                                 <TextBlock Grid.Column="1"
                                            Text="Search SID, user, machine…"
-                                           Foreground="{StaticResource TextPlaceholderBrush}"
+                                           Foreground="{DynamicResource TextPlaceholderBrush}"
                                            FontSize="{StaticResource FontSizeControl}"
                                            VerticalAlignment="Center"
                                            IsHitTestVisible="False"
@@ -116,7 +116,8 @@
                                          BorderThickness="0"
                                          Padding="0,5"
                                          FontSize="{StaticResource FontSizeControl}"
-                                         Foreground="{StaticResource TextPrimaryBrush}"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         CaretBrush="{DynamicResource TextPrimaryBrush}"
                                          VerticalContentAlignment="Center"
                                          AutomationProperties.Name="Search sessions"
                                          KeyDown="SessionsSearchTextBox_KeyDown" />
@@ -132,7 +133,7 @@
                                     <Viewbox Width="11" Height="11">
                                         <Canvas Width="24" Height="24">
                                             <Path Data="{StaticResource IconClose}"
-                                                  Stroke="{StaticResource TextMutedBrush}"
+                                                  Stroke="{DynamicResource TextMutedBrush}"
                                                   StrokeThickness="2.4"
                                                   StrokeStartLineCap="Round" />
                                         </Canvas>
@@ -213,8 +214,22 @@
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
                                     <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="Foreground" Value="{Binding Status, Converter={StaticResource SessionStatusBrushConverter}}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource SessionStatusDefaultBrush}" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Status, Converter={StaticResource NormalizedTokenConverter}}" Value="ACTIVE">
+                                            <Setter Property="Foreground" Value="{DynamicResource SessionStatusActiveBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Status, Converter={StaticResource NormalizedTokenConverter}}" Value="TRACING">
+                                            <Setter Property="Foreground" Value="{DynamicResource SessionStatusActiveBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Status, Converter={StaticResource NormalizedTokenConverter}}" Value="BLOCKED">
+                                            <Setter Property="Foreground" Value="{DynamicResource SessionStatusAlertBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Status, Converter={StaticResource NormalizedTokenConverter}}" Value="ERROR">
+                                            <Setter Property="Foreground" Value="{DynamicResource SessionStatusAlertBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
@@ -235,7 +250,7 @@
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
-                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
                                 </Style>
@@ -247,7 +262,7 @@
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
                                     <Setter Property="FontSize" Value="{StaticResource FontSizeMeta}" />
-                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                     <Setter Property="ToolTip" Value="{Binding TraceFileToolTip}" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
@@ -270,7 +285,7 @@
                              Margin="0,0,0,10">
                         <Canvas Width="24" Height="24">
                             <Path Data="{StaticResource IconDatabase}"
-                                  Stroke="{StaticResource TextMutedBrush}"
+                                  Stroke="{DynamicResource TextMutedBrush}"
                                   StrokeThickness="1.9"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -284,10 +299,10 @@
                                TextAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsEmptyErrorState}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -301,10 +316,10 @@
                                TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsEmptyErrorState}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -315,8 +330,8 @@
 
             <!-- Selected Session Trace Path & Live Trace Control Strip (Plain Text, Read-Only) -->
             <Border Grid.Row="2"
-                    Background="{StaticResource SurfaceSubtleBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    Background="{DynamicResource SurfaceSubtleBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,1,0,0"
                     CornerRadius="0,0,8,8"
                     Padding="14,5">
@@ -344,7 +359,7 @@
                                        Text="Trace path"
                                        FontSize="{StaticResource FontSizeMeta}"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        VerticalAlignment="Center"
                                        Margin="0,0,8,0" />
 
@@ -358,7 +373,7 @@
                                      MinWidth="60"
                                      FontFamily="{StaticResource MonoFontFamily}"
                                      FontSize="{StaticResource FontSizeMeta}"
-                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
                                      VerticalContentAlignment="Center"
                                      TextWrapping="NoWrap"
                                      FocusVisualStyle="{StaticResource FocusRingTightStyle}"
@@ -403,7 +418,7 @@
                                        Text="Trace access"
                                        FontSize="{StaticResource FontSizeMeta}"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        VerticalAlignment="Center"
                                        Margin="0,0,8,0" />
 
@@ -427,7 +442,7 @@
                                            HorizontalAlignment="Left"
                                            FontSize="{StaticResource FontSizeCaption}"
                                            FontWeight="Normal"
-                                           Foreground="{StaticResource TextPlaceholderBrush}"
+                                           Foreground="{DynamicResource TextPlaceholderBrush}"
                                            IsHitTestVisible="False"
                                            Visibility="{Binding SelectedTraceAccessOption, Converter={StaticResource NullOrEmptyToVisConverter}, ConverterParameter=Invert}" />
                             </Grid>
@@ -461,7 +476,7 @@
                                        Margin="12,0,0,0"
                                        VerticalAlignment="Center"
                                        FontSize="{StaticResource FontSizeCaption}"
-                                       Foreground="{StaticResource ErrorTextBrush}"
+                                       Foreground="{DynamicResource ErrorTextBrush}"
                                        TextWrapping="Wrap"
                                        ToolTip="{Binding AccessPreferenceWarningToolTip}"
                                        AutomationProperties.Name="Trace path access preference warning"
@@ -486,16 +501,16 @@
                                  AutomationProperties.Name="Trace path resolution status">
                             <TextBox.Style>
                                 <Style TargetType="TextBox">
-                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsStatusResolved}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsStatusPending}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource PendingTextBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsStatusError}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -506,7 +521,7 @@
                     <!-- Plain-Text Trace Control Status & Recovery Row -->
                     <Border Grid.Row="1"
                             DataContext="{Binding TraceControlPanel}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="0,1,0,0"
                             Margin="0,4,0,0"
                             Padding="0,4,0,0">
@@ -527,7 +542,7 @@
                                            Text="Trace control"
                                            FontSize="{StaticResource FontSizeMeta}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            VerticalAlignment="Center"
                                            Margin="0,0,8,0" />
 
@@ -549,16 +564,16 @@
                                          AutomationProperties.Name="Trace control status">
                                     <TextBox.Style>
                                         <Style TargetType="TextBox">
-                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsStatusActive}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsStatusPending}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource PendingTextBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource PendingTextBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsStatusError}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -605,7 +620,7 @@
                                      HorizontalScrollBarVisibility="Disabled"
                                      FontFamily="{StaticResource MonoFontFamily}"
                                      FontSize="{StaticResource FontSizeCaption}"
-                                     Foreground="{StaticResource ErrorTextBrush}"
+                                     Foreground="{DynamicResource ErrorTextBrush}"
                                      TextWrapping="Wrap"
                                      FocusVisualStyle="{StaticResource FocusRingTightStyle}"
                                      ToolTip="{Binding RecoveryGuidance}"

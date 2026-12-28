@@ -8,10 +8,10 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="White"
+        Background="{DynamicResource SurfaceBrush}"
         FontFamily="Segoe UI"
         FontSize="13"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
@@ -20,9 +20,10 @@
         <Style x:Key="ConnectDialogPasswordBoxStyle" TargetType="PasswordBox">
             <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderInputBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderInputBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="9,6" />
             <Setter Property="MinHeight" Value="32" />
@@ -45,14 +46,14 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BorderInputHoverBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderInputHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRingBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusRingBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceSubtleBrush}" />
-                                <Setter Property="Foreground" Value="{StaticResource TextDisabledBrush}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -64,12 +65,12 @@
         <TextBlock Text="Connect to Oracle"
                    FontSize="16"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextPrimaryBrush}" />
+                   Foreground="{DynamicResource TextPrimaryBrush}" />
         <TextBlock x:Name="DialogHintTextBlock"
                    Text="Last successful connection details are remembered for this Windows user except the password."
                    Margin="0,5,0,16"
                    FontSize="12"
-                   Foreground="{StaticResource TextMutedBrush}"
+                   Foreground="{DynamicResource TextMutedBrush}"
                    TextWrapping="Wrap" />
 
         <Grid>
@@ -83,7 +84,7 @@
                 <TextBlock Text="Host"
                            FontSize="12.5"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="0,0,0,6" />
                 <TextBox x:Name="HostTextBox"
                          Style="{StaticResource DialogTextBoxStyle}"
@@ -96,7 +97,7 @@
                 <TextBlock Text="Port"
                            FontSize="12.5"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="0,0,0,6" />
                 <TextBox x:Name="PortTextBox"
                          Style="{StaticResource DialogTextBoxStyle}"
@@ -117,7 +118,7 @@
                 <TextBlock Text="Identifier type"
                            FontSize="12.5"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="0,0,0,6" />
                 <ComboBox x:Name="IdentifierKindComboBox"
                           Style="{StaticResource FilterComboBoxStyle}"
@@ -131,7 +132,7 @@
                            Text="Service name"
                            FontSize="12.5"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="0,0,0,6" />
                 <TextBox x:Name="DatabaseNameTextBox"
                          Style="{StaticResource DialogTextBoxStyle}"
@@ -144,7 +145,7 @@
         <TextBlock Text="User name"
                    FontSize="12.5"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,12,0,6" />
         <TextBox x:Name="UsernameTextBox"
                  Style="{StaticResource DialogTextBoxStyle}"
@@ -155,7 +156,7 @@
         <TextBlock Text="Password"
                    FontSize="12.5"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,12,0,6" />
         <PasswordBox x:Name="PasswordInput"
                      Style="{StaticResource ConnectDialogPasswordBoxStyle}"
@@ -164,7 +165,7 @@
                      PasswordChanged="PasswordInput_PasswordChanged" />
 
         <TextBlock x:Name="ValidationErrorTextBlock"
-                   Foreground="{StaticResource ErrorTextBrush}"
+                   Foreground="{DynamicResource ErrorTextBrush}"
                    FontSize="11.5"
                    Margin="0,8,0,0"
                    TextWrapping="Wrap"

@@ -8,10 +8,10 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="White"
+        Background="{DynamicResource SurfaceBrush}"
         FontFamily="{StaticResource UiFontFamily}"
         FontSize="{StaticResource FontSizeBody}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
@@ -20,11 +20,11 @@
         <TextBlock Text="Trace path mappings"
                    FontSize="16"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextPrimaryBrush}" />
+                   Foreground="{DynamicResource TextPrimaryBrush}" />
         <TextBlock Text="Configure explicit read-only directory mappings for dedicated Oracle V$PROCESS.TRACEFILE paths. Path mapping uses only configured mappings with no fallback to local access; untrusted UNC paths and administrative shares are not probed automatically. Confirmed mappings are saved for this Windows user and connection endpoint only."
                    Margin="0,5,0,14"
                    FontSize="{StaticResource FontSizeMeta}"
-                   Foreground="{StaticResource TextMutedBrush}"
+                   Foreground="{DynamicResource TextMutedBrush}"
                    TextWrapping="Wrap" />
 
         <DockPanel Margin="0,0,0,6">
@@ -42,17 +42,17 @@
                 <TextBlock Text="Directory mappings"
                            FontSize="{StaticResource FontSizeControl}"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            VerticalAlignment="Center" />
                 <TextBlock Text="{Binding MappingCount, StringFormat='({0})'}"
                            Margin="5,0,0,0"
                            FontSize="{StaticResource FontSizeMeta}"
-                           Foreground="{StaticResource TextMutedBrush}"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            VerticalAlignment="Center" />
             </StackPanel>
         </DockPanel>
 
-        <Border BorderBrush="{StaticResource BorderInputBrush}"
+        <Border BorderBrush="{DynamicResource BorderInputBrush}"
                 BorderThickness="1"
                 CornerRadius="6"
                 Padding="1"
@@ -94,7 +94,7 @@
                            VerticalAlignment="Center"
                            Margin="12,34,12,12"
                            FontSize="{StaticResource FontSizeMeta}"
-                           Foreground="{StaticResource TextMutedBrush}"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            IsHitTestVisible="False"
                            Visibility="{Binding HasMappings, Converter={StaticResource InverseBoolToVisConverter}}" />
             </Grid>
@@ -103,7 +103,7 @@
         <TextBlock Text="Server directory (Linux /..., Windows C:\..., or explicit UNC \\server\share\...)"
                    FontSize="{StaticResource FontSizeControl}"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,0,0,5" />
         <TextBox x:Name="ServerDirectoryTextBox"
                  Style="{StaticResource DialogTextBoxStyle}"
@@ -115,7 +115,7 @@
         <TextBlock Text="Local or UNC target directory (Windows C:\... or \\server\share\...)"
                    FontSize="{StaticResource FontSizeControl}"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,10,0,5" />
         <TextBox x:Name="TargetDirectoryTextBox"
                  Style="{StaticResource DialogTextBoxStyle}"
@@ -133,7 +133,7 @@
                     AutomationProperties.Name="Add mapping"
                     Click="AddMappingButton_Click" />
             <TextBlock x:Name="ValidationErrorTextBlock"
-                       Foreground="{StaticResource ErrorTextBrush}"
+                       Foreground="{DynamicResource ErrorTextBrush}"
                        FontSize="{StaticResource FontSizeCaption}"
                        Margin="0,0,12,0"
                        VerticalAlignment="Center"

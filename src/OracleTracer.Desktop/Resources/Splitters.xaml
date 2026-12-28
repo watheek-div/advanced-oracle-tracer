@@ -20,18 +20,18 @@
                                 Width="44"
                                 Height="3"
                                 CornerRadius="2"
-                                Background="{StaticResource SplitterRestBrush}"
+                                Background="{DynamicResource SplitterRestBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Handle" Property="Width" Value="64" />
-                            <Setter TargetName="Handle" Property="Background" Value="{StaticResource BlueSelectBarBrush}" />
+                            <Setter TargetName="Handle" Property="Background" Value="{DynamicResource BlueSelectBarBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Handle" Property="Width" Value="64" />
-                            <Setter TargetName="Handle" Property="Background" Value="{StaticResource BlueSelectBarBrush}" />
+                            <Setter TargetName="Handle" Property="Background" Value="{DynamicResource BlueSelectBarBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -56,18 +56,18 @@
                     <Grid Background="Transparent" SnapsToDevicePixels="True">
                         <Border x:Name="Divider"
                                 Width="1"
-                                Background="{StaticResource BorderSubtleBrush}"
+                                Background="{DynamicResource BorderSubtleBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Stretch" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Divider" Property="Width" Value="2" />
-                            <Setter TargetName="Divider" Property="Background" Value="{StaticResource BlueSelectBarBrush}" />
+                            <Setter TargetName="Divider" Property="Background" Value="{DynamicResource BlueSelectBarBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Divider" Property="Width" Value="2" />
-                            <Setter TargetName="Divider" Property="Background" Value="{StaticResource BlueSelectBarBrush}" />
+                            <Setter TargetName="Divider" Property="Background" Value="{DynamicResource BlueSelectBarBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

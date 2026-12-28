@@ -13,7 +13,7 @@
                 <DataGridTextColumn Header="#" Width="50" SortMemberPath="Sequence" Binding="{Binding Number}">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                             <Setter Property="VerticalAlignment" Value="Center" />
                         </Style>
                     </DataGridTextColumn.ElementStyle>
@@ -27,8 +27,37 @@
                             <Setter Property="FontWeight" Value="SemiBold" />
                             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                             <Setter Property="ToolTip" Value="{Binding Kind}" />
-                            <Setter Property="Foreground" Value="{Binding Kind, Converter={StaticResource EventKindFgConverter}}" />
+                            <Setter Property="Foreground" Value="{DynamicResource EventKindDefaultBrush}" />
                             <Setter Property="VerticalAlignment" Value="Center" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="SELECT">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindSelectBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="FETCH">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindSelectBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="UPDATE">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindUpdateBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="WAIT">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindUpdateBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="INSERT">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindInsertBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="COMMIT">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindInsertBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="BEGIN">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindBeginBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="EXEC">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindBeginBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind, Converter={StaticResource NormalizedTokenConverter}}" Value="ERROR">
+                                    <Setter Property="Foreground" Value="{DynamicResource EventKindErrorBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
@@ -94,7 +123,7 @@
                      Margin="0,0,0,10">
                 <Canvas Width="24" Height="24">
                     <Path Data="{StaticResource IconFile}"
-                          Stroke="{StaticResource TextMutedBrush}"
+                          Stroke="{DynamicResource TextMutedBrush}"
                           StrokeThickness="1.9"
                           StrokeStartLineCap="Round"
                           StrokeEndLineCap="Round"
@@ -110,10 +139,10 @@
                        TextWrapping="Wrap">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsEmptyErrorState}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -128,10 +157,10 @@
                        TextWrapping="Wrap">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsEmptyErrorState}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
