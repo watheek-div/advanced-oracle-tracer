@@ -167,6 +167,12 @@ internal static class Program
         runner.Add("Stale trace-control path failures clear after path resolution or mode changes", TracePathLocalAccessSuite.TestStalePathFailureClearsAfterResolutionOrPolicyChange);
         runner.Add("Trace access selector, placeholder, and conditional Configure button bind on STA", TracePathLocalAccessSuite.TestInlineCheckboxBindingOnSta);
         runner.Add("Unselected trace access start shows no duplicate toast or trace-control warning on STA", TracePathLocalAccessSuite.TestDisabledStartShowsNoDuplicateToastOnSta);
+        runner.Add("Live trace reconciles initially missing trace path on bytes without Retry or per-event probes on STA", LiveTraceStatusReconciliationSuite.TestInitiallyMissingFileReconcilesOnBytesWithoutRetryOrPerEventProbesOnSta);
+        runner.Add("Live trace reconciles missing probe on access and keeps later file loss and access denied visible", LiveTraceStatusReconciliationSuite.TestMissingInitialProbeReconcilesOnAccessAndLaterFileLossAndAccessDeniedStayVisible);
+        runner.Add("Live trace updates SQL trace cell authoritatively for auto-stop and uncertain or failed states", LiveTraceStatusReconciliationSuite.TestAuthoritativeSqlTraceUpdatesForAutoStopAndUncertainOrFailedStates);
+        runner.Add("Live trace preserves selection, filters, and other sessions across SID reuse, access changes, and reconnect", LiveTraceStatusReconciliationSuite.TestPreservesSelectionFiltersOtherSessionsAndGuardsSidReuseChangedAccessAndReconnect);
+        runner.Add("SessionRow raises PropertyChanged for authoritative SqlTrace and refresh supersedes older observations", LiveTraceStatusReconciliationSuite.TestSessionRowPropertyChangedAndRefreshSupersedesStaleSequence);
+        runner.Add("Live trace restarts after refresh while enabled and confirmed stop without another refresh", LiveTraceStatusReconciliationSuite.TestRestartAfterRefreshWhileTracingAndConfirmedStopWithoutAnotherRefresh);
 
         return runner.RunAll();
     }
