@@ -65,7 +65,8 @@
                    FontSize="16"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource TextPrimaryBrush}" />
-        <TextBlock Text="Connect using the bundled managed Oracle driver. Credentials are used for this connection only and are not saved."
+        <TextBlock x:Name="DialogHintTextBlock"
+                   Text="Last successful connection details are remembered for this Windows user except the password."
                    Margin="0,5,0,16"
                    FontSize="12"
                    Foreground="{StaticResource TextMutedBrush}"

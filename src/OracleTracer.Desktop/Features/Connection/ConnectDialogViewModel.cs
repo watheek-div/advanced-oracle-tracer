@@ -19,12 +19,40 @@ public sealed class ConnectDialogViewModel
     public const string SidOption = "SID";
     public const string DefaultPortText = "1521";
 
-    public ConnectDialogViewModel()
+    public ConnectDialogViewModel(LastConnectionProfile? savedProfile = null)
     {
         IdentifierOptions = new[] { ServiceNameOption, SidOption };
+        if (savedProfile is not null)
+        {
+            InitialHost = savedProfile.Host;
+            InitialPortText = savedProfile.Port.ToString(CultureInfo.InvariantCulture);
+            SelectedIdentifierIndex = savedProfile.IdentifierKind == OracleIdentifierKind.Sid ? 1 : 0;
+            InitialDatabaseName = savedProfile.DatabaseName;
+            InitialUsername = savedProfile.Username;
+            InitialFocusField = ConnectField.Password;
+        }
+        else
+        {
+            InitialHost = string.Empty;
+            InitialPortText = DefaultPortText;
+            SelectedIdentifierIndex = 0;
+            InitialDatabaseName = string.Empty;
+            InitialUsername = string.Empty;
+            InitialFocusField = ConnectField.Host;
+        }
     }
 
     public IReadOnlyList<string> IdentifierOptions { get; }
+
+    public string InitialHost { get; }
+
+    public string InitialPortText { get; }
+
+    public string InitialDatabaseName { get; }
+
+    public string InitialUsername { get; }
+
+    public ConnectField InitialFocusField { get; }
 
     public int SelectedIdentifierIndex { get; set; }
 

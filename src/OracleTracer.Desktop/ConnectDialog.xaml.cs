@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using OracleTracer.Connection;
 using OracleTracer.Features.Connection;
 
@@ -7,16 +8,32 @@ namespace OracleTracer;
 
 public partial class ConnectDialog : Window
 {
-    private readonly ConnectDialogViewModel _viewModel = new();
+    private readonly ConnectDialogViewModel _viewModel;
 
     public ConnectDialog()
+        : this(null)
+    {
+    }
+
+    public ConnectDialog(LastConnectionProfile? savedProfile)
     {
         InitializeComponent();
+        _viewModel = new ConnectDialogViewModel(savedProfile);
         IdentifierKindComboBox.ItemsSource = _viewModel.IdentifierOptions;
-        IdentifierKindComboBox.SelectedIndex = 0;
-        PortTextBox.Text = ConnectDialogViewModel.DefaultPortText;
+        IdentifierKindComboBox.SelectedIndex = _viewModel.SelectedIdentifierIndex;
+        DatabaseNameLabel.Text = _viewModel.DatabaseNameLabel;
+        HostTextBox.Text = _viewModel.InitialHost;
+        PortTextBox.Text = _viewModel.InitialPortText;
+        DatabaseNameTextBox.Text = _viewModel.InitialDatabaseName;
+        UsernameTextBox.Text = _viewModel.InitialUsername;
+        PasswordInput.Password = string.Empty;
 
-        Loaded += (_, _) => HostTextBox.Focus();
+        Loaded += (_, _) =>
+        {
+            Control target = ResolveFocusTarget(_viewModel.InitialFocusField);
+            FocusManager.SetFocusedElement(this, target);
+            target.Focus();
+        };
     }
 
     public OracleConnectionSettings? Result => _viewModel.Result;

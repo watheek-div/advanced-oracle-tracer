@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using Oracle.ManagedDataAccess.Client;
+using OracleTracer.Features.Connection;
 using OracleTracer.Features.TracePaths;
 
 namespace OracleTracer;
@@ -18,7 +19,12 @@ public partial class App : Application
             ITracePathAccessStore accessStore = check
                 ? new InMemoryTracePathAccessStore()
                 : new FileTracePathAccessStore();
-            var window = new MainWindow(new MainViewModel(tracePathAccessStore: accessStore));
+            ILastConnectionProfileStore lastConnectionStore = check
+                ? new InMemoryLastConnectionProfileStore()
+                : new FileLastConnectionProfileStore();
+            var window = new MainWindow(new MainViewModel(
+                tracePathAccessStore: accessStore,
+                lastConnectionProfileStore: lastConnectionStore));
             if (check)
             {
                 window.Measure(new Size(640, 360));
