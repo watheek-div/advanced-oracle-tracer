@@ -70,6 +70,16 @@ internal static class ThemeSuite
         AssertDictionaryBrushHex(light, "ToolbarButtonBgBrush", "#FFFFFF");
         AssertDictionaryBrushHex(light, "ToolbarButtonBorderBrush", "#D3DCE7");
         AssertDictionaryBrushHex(light, "StopBrush", "#C9333E");
+        AssertDictionaryBrushHex(light, "PrimaryBrush", "#15BD94");
+        AssertDictionaryBrushHex(light, "BlueAccentBrush", "#1666CC");
+        AssertDictionaryBrushHex(light, "TraceAccentBrush", "#0D9488");
+        AssertDictionaryBrushHex(light, "TraceStartHoverBrush", "#14B8A6");
+        AssertDictionaryBrushHex(light, "TraceStartPressedBrush", "#0B897E");
+        AssertDictionaryBrushHex(light, "TraceStartTextBrush", "#000E0C");
+        AssertDictionaryBrushHex(light, "TraceStartDisabledBgBrush", "#C8EEEA");
+        AssertDictionaryBrushHex(light, "TraceStartDisabledBorderBrush", "#7AC9C0");
+        AssertDictionaryBrushHex(light, "TraceStartDisabledFgBrush", "#2A7069");
+        TestAssert.True(!light.Contains("BlueIconBrush"), "Light theme must replace BlueIconBrush with TraceAccentBrush.");
         AssertDictionaryBrushHex(light, "StatusToolbarTextBrush", "#182D44");
         AssertDictionaryBrushHex(light, "StatusToolbarMutedTextBrush", "#50647F");
         AssertDictionaryBrushHex(light, "SurfaceBrush", "#FFFFFF");
@@ -88,6 +98,16 @@ internal static class ThemeSuite
         AssertDictionaryBrushHex(dark, "ToolbarButtonBgBrush", "#273449");
         AssertDictionaryBrushHex(dark, "ToolbarButtonBorderBrush", "#3B4C63");
         AssertDictionaryBrushHex(dark, "StopBrush", "#C12F3A");
+        AssertDictionaryBrushHex(dark, "PrimaryBrush", "#15BD94");
+        AssertDictionaryBrushHex(dark, "BlueAccentBrush", "#60A5FA");
+        AssertDictionaryBrushHex(dark, "TraceAccentBrush", "#14B8A6");
+        AssertDictionaryBrushHex(dark, "TraceStartHoverBrush", "#2DD4BF");
+        AssertDictionaryBrushHex(dark, "TraceStartPressedBrush", "#0D9488");
+        AssertDictionaryBrushHex(dark, "TraceStartTextBrush", "#000E0C");
+        AssertDictionaryBrushHex(dark, "TraceStartDisabledBgBrush", "#11403E");
+        AssertDictionaryBrushHex(dark, "TraceStartDisabledBorderBrush", "#1D6E68");
+        AssertDictionaryBrushHex(dark, "TraceStartDisabledFgBrush", "#5BBFB4");
+        TestAssert.True(!dark.Contains("BlueIconBrush"), "Dark theme must replace BlueIconBrush with TraceAccentBrush.");
         AssertDictionaryBrushHex(dark, "StatusToolbarTextBrush", "#E2E8F0");
         AssertDictionaryBrushHex(dark, "StatusToolbarMutedTextBrush", "#94A3B8");
         AssertDictionaryBrushHex(dark, "SurfaceBrush", "#1E293B");
@@ -219,6 +239,7 @@ internal static class ThemeSuite
             ToolbarView toolbar = FindLogicalDescendant<ToolbarView>(mainWindow)
                 ?? throw new Exception("MainWindow must contain ToolbarView.");
             SessionsView sessionsView = WpfStaHost.RequireControl<SessionsView>(mainWindow, "SessionsView");
+            TraceEventsHeaderView eventsHeader = WpfStaHost.RequireControl<TraceEventsHeaderView>(mainWindow, "TraceEventsHeaderView");
             TraceEventsView eventsView = FindLogicalDescendant<TraceEventsView>(mainWindow)
                 ?? throw new Exception("MainWindow must contain TraceEventsView.");
             EventDetailsView detailsView = WpfStaHost.RequireControl<EventDetailsView>(mainWindow, "EventDetailsView");
@@ -230,6 +251,7 @@ internal static class ThemeSuite
             DataGrid sessionsGrid = WpfStaHost.RequireControl<DataGrid>(sessionsView, "SessionsDataGrid");
             DataGrid eventsGrid = WpfStaHost.RequireControl<DataGrid>(eventsView, "TraceEventsDataGrid");
             Button connectBtn = WpfStaHost.RequireControl<Button>(toolbar, "ConnectButton");
+            Button dialogConnectBtn = WpfStaHost.RequireControl<Button>(connectDialog, "ConnectButton");
             PasswordBox passwordInput = WpfStaHost.RequireControl<PasswordBox>(connectDialog, "PasswordInput");
             CheckBox captureBinds = WpfStaHost.RequireControl<CheckBox>(optionsDialog, "CaptureBindsCheckBox");
             TextBlock bindsWarning = WpfStaHost.RequireControl<TextBlock>(optionsDialog, "BindsWarningTextBlock");
@@ -240,17 +262,23 @@ internal static class ThemeSuite
 
             toolbar.ApplyTemplate();
             sessionsView.ApplyTemplate();
+            eventsHeader.ApplyTemplate();
             eventsView.ApplyTemplate();
             detailsView.ApplyTemplate();
             sessionsGrid.ApplyTemplate();
             eventsGrid.ApplyTemplate();
             detailsTabs.ApplyTemplate();
             connectBtn.ApplyTemplate();
+            dialogConnectBtn.ApplyTemplate();
             exportBtn.ApplyTemplate();
             passwordInput.ApplyTemplate();
             captureBinds.ApplyTemplate();
 
             LayoutOpenWindows(mainWindow, connectDialog, optionsDialog, mappingDialog);
+            System.Windows.Shapes.Path sessionsHeaderIcon = FindVisualPathByResourceKey(sessionsView, "IconSessions")
+                ?? throw new Exception("SessionsView must contain IconSessions header icon.");
+            System.Windows.Shapes.Path eventsHeaderIcon = FindVisualPathByResourceKey(eventsHeader, "IconList")
+                ?? throw new Exception("TraceEventsHeaderView must contain IconList header icon.");
 
             TestAssert.Equal(2, vm.SessionsPanel.Sessions.Count);
             TestAssert.Equal(2, sessionsGrid.Items.Count);
@@ -281,6 +309,9 @@ internal static class ThemeSuite
             AssertBrushHex(sessionsGrid.HorizontalGridLinesBrush, "#E8EDF3", "Light SessionsGrid.HorizontalGridLinesBrush");
             AssertBrushHex(detailsRoot.Background, "#FFFFFF", "Light EventDetailsView.Background");
             AssertBrushHex(connectDialog.Background, "#FFFFFF", "Light ConnectDialog.Background");
+            AssertBrushHex(dialogConnectBtn.Background, "#15BD94", "Light ConnectDialog primary button unchanged");
+            AssertBrushHex(sessionsHeaderIcon.Stroke, "#0D9488", "Light Sessions header icon");
+            AssertBrushHex(eventsHeaderIcon.Stroke, "#0D9488", "Light Trace events header icon");
             AssertBrushHex(passwordInput.Background, "#FFFFFF", "Light PasswordInput.Background");
             AssertBrushHex(optionsDialog.Background, "#FFFFFF", "Light TraceOptionsDialog.Background");
             AssertBrushHex(bindsWarning.Foreground, "#8A570C", "Light BindsWarning (unchecked)");
@@ -317,6 +348,9 @@ internal static class ThemeSuite
             AssertBrushHex(sessionsGrid.HorizontalGridLinesBrush, "#293548", "Dark SessionsGrid.HorizontalGridLinesBrush");
             AssertBrushHex(detailsRoot.Background, "#1E293B", "Dark EventDetailsView.Background");
             AssertBrushHex(connectDialog.Background, "#1E293B", "Dark ConnectDialog.Background");
+            AssertBrushHex(dialogConnectBtn.Background, "#15BD94", "Dark ConnectDialog primary button unchanged");
+            AssertBrushHex(sessionsHeaderIcon.Stroke, "#14B8A6", "Dark Sessions header icon");
+            AssertBrushHex(eventsHeaderIcon.Stroke, "#14B8A6", "Dark Trace events header icon");
             AssertBrushHex(passwordInput.Background, "#1E293B", "Dark PasswordInput.Background");
             AssertBrushHex(passwordInput.CaretBrush, "#E2E8F0", "Dark PasswordInput.CaretBrush");
             AssertBrushHex(optionsDialog.Background, "#1E293B", "Dark TraceOptionsDialog.Background");
@@ -346,6 +380,9 @@ internal static class ThemeSuite
             AssertBrushHex(sessionsCard.Background, "#FFFFFF", "Restored Light SessionsCard.Background");
             AssertBrushHex(detailsRoot.Background, "#FFFFFF", "Restored Light EventDetailsView.Background");
             AssertBrushHex(connectDialog.Background, "#FFFFFF", "Restored Light ConnectDialog.Background");
+            AssertBrushHex(dialogConnectBtn.Background, "#15BD94", "Restored Light ConnectDialog primary button unchanged");
+            AssertBrushHex(sessionsHeaderIcon.Stroke, "#0D9488", "Restored Light Sessions header icon");
+            AssertBrushHex(eventsHeaderIcon.Stroke, "#0D9488", "Restored Light Trace events header icon");
             AssertBrushHex(optionsDialog.Background, "#FFFFFF", "Restored Light TraceOptionsDialog.Background");
             AssertBrushHex(bindsWarning.Foreground, "#8A570C", "Restored Light BindsWarning (unchecked)");
             AssertBrushHex(mappingDialog.Background, "#FFFFFF", "Restored Light TracePathMappingDialog.Background");
@@ -1365,6 +1402,32 @@ internal static class ThemeSuite
         TextBlock? match = FindVisualTextBlock(root, expectedText);
         TestAssert.True(match is not null, context + ": could not find TextBlock '" + expectedText + "'.");
         AssertBrushHex(match!.Foreground, expectedHex, context);
+    }
+
+    private static System.Windows.Shapes.Path? FindVisualPathByResourceKey(DependencyObject root, string geometryKey)
+    {
+        object? expected = Application.Current.Resources[geometryKey];
+        if (expected is null)
+        {
+            return null;
+        }
+
+        if (root is System.Windows.Shapes.Path path && ReferenceEquals(path.Data, expected))
+        {
+            return path;
+        }
+
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            System.Windows.Shapes.Path? found = FindVisualPathByResourceKey(VisualTreeHelper.GetChild(root, i), geometryKey);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static TextBlock? FindVisualTextBlock(DependencyObject root, string text)

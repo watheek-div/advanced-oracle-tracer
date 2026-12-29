@@ -10,7 +10,9 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using OracleTracer.Connection;
+using OracleTracer.Features.Sessions;
 using OracleTracer.Features.Toolbar;
+using OracleTracer.Features.TraceEvents;
 using OracleTracer.Tests.Support;
 using OracleTracer.Tests.TestDoubles.Desktop;
 using OracleTracer.Tracing;
@@ -310,11 +312,20 @@ internal static class ToolbarSuite
 
             // Check style trigger definitions use DynamicResource for hover, pressed, and disabled states.
             VerifyToolbarStyleTriggers("ToolbarButtonStyle", "ToolbarButtonHoverBgBrush", "ToolbarButtonPressedBgBrush", "ToolbarButtonDisabledBgBrush");
-            VerifyToolbarStyleTriggers("ToolbarPrimaryButtonStyle", "PrimaryHoverBrush", "PrimaryPressedBrush", "PrimaryDisabledBgBrush");
+            VerifyToolbarStyleTriggers("ToolbarPrimaryButtonStyle", "TraceStartHoverBrush", "TraceStartPressedBrush", "TraceStartDisabledBgBrush");
             VerifyToolbarStyleTriggers("ToolbarStopButtonStyle", "StopHoverBrush", "StopPressedBrush", "StopDisabledBgBrush");
+            VerifyToolbarPrimaryStyleContracts();
 
             // Verify Light theme in Disconnected state (Start & Stop disabled, Refresh & Export disabled, Connect/Options/Open enabled).
             LayoutWindowTemplate(window, 1280, 760);
+            SessionsView sessionsView = WpfStaHost.RequireControl<SessionsView>(window, "SessionsView");
+            TraceEventsHeaderView eventsHeader = WpfStaHost.RequireControl<TraceEventsHeaderView>(window, "TraceEventsHeaderView");
+            Path sessionsHeaderIcon = FindVisualPathByResourceKey(sessionsView, "IconSessions")
+                ?? throw new Exception("SessionsView must contain IconSessions header icon.");
+            Path eventsHeaderIcon = FindVisualPathByResourceKey(eventsHeader, "IconList")
+                ?? throw new Exception("TraceEventsHeaderView must contain IconList header icon.");
+            Path startPlayGlyph = FindVisualPathByResourceKey(startBtn, "IconPlay")
+                ?? throw new Exception("StartTraceButton must contain IconPlay glyph.");
             TestAssert.True(connectBtn.IsEnabled && optionsBtn.IsEnabled && openBtn.IsEnabled, "Connect, Options, and Open must start enabled.");
             TestAssert.True(!refreshBtn.IsEnabled && !startBtn.IsEnabled && !stopBtn.IsEnabled && !exportBtn.IsEnabled,
                 "Refresh, Start, Stop, and Export must start disabled.");
@@ -326,25 +337,52 @@ internal static class ToolbarSuite
             AssertBrushHex(connectBtn.Foreground, "#182D44", "Light enabled Connect fg");
             AssertBrushHex(GetTemplateBorderBackground(refreshBtn), "#F5F7FB", "Light disabled Refresh bg");
             AssertBrushHex(refreshBtn.Foreground, "#7A8CA0", "Light disabled Refresh fg");
-            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#EAF6F2", "Light disabled Start bg");
-            AssertBrushHex(startBtn.Foreground, "#688F86", "Light disabled Start fg");
+            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#C8EEEA", "Light disabled Start bg");
+            AssertBrushHex(GetTemplateBorderBrush(startBtn), "#7AC9C0", "Light disabled Start border");
+            AssertBrushHex(startBtn.Foreground, "#2A7069", "Light disabled Start fg");
+            AssertBrushHex(startPlayGlyph.Fill, "#2A7069", "Light disabled Start play glyph");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), GetTemplateBorderBackground(refreshBtn), "Light disabled Start vs neutral disabled bg");
+            AssertBrushDistinct(GetTemplateBorderBrush(startBtn), GetTemplateBorderBrush(refreshBtn), "Light disabled Start vs neutral disabled border");
+            AssertBrushDistinct(startBtn.Foreground, refreshBtn.Foreground, "Light disabled Start vs neutral disabled fg");
+            AssertBrushHex(sessionsHeaderIcon.Stroke, "#0D9488", "Light Sessions header icon");
+            AssertBrushHex(eventsHeaderIcon.Stroke, "#0D9488", "Light Trace events header icon");
+            AssertSharedTraceAccent(sessionsHeaderIcon.Stroke, "Light Sessions header icon");
+            AssertSharedTraceAccent(eventsHeaderIcon.Stroke, "Light Trace events header icon");
+            AssertMinimumContrast(sessionsHeaderIcon.Stroke, Application.Current.Resources["SurfaceBrush"], 3.0, "Light Sessions icon contrast");
+            AssertMinimumContrast(eventsHeaderIcon.Stroke, Application.Current.Resources["SurfaceBrush"], 3.0, "Light Trace events icon contrast");
             AssertBrushHex(GetTemplateBorderBackground(stopBtn), "#F5F7FB", "Light disabled Stop bg");
             AssertBrushHex(stopBtn.Foreground, "#7A8CA0", "Light disabled Stop fg");
             AssertBrushHex(statusBlock.Foreground, "#182D44", "Light status fg");
 
-            // Enable Start & Export on Light, verify green Start + contrast.
+            // Enable Start & Export on Light, verify shared turquoise Start/header icons + state contrast.
             vm.UpdateConnectionState(true, false, false, identity);
             vm.UpdateSelectedSessionEligibility(true);
             vm.UpdateExportSourceState(hasExportSource: true, canExportRawTrace: true, isIncomplete: false);
             LayoutWindowTemplate(window, 1280, 760);
             TestAssert.True(startBtn.IsEnabled && !stopBtn.IsEnabled && refreshBtn.IsEnabled && exportBtn.IsEnabled,
                 "Connected eligible idle state must enable Refresh, Start, and Export while keeping Stop disabled.");
-            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#15BD94", "Light enabled Start bg");
-            AssertBrushHex(startBtn.Foreground, "#062E2A", "Light enabled Start fg");
+            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#0D9488", "Light enabled Start bg");
+            AssertBrushHex(GetTemplateBorderBrush(startBtn), "#0D9488", "Light enabled Start border");
+            AssertBrushHex(startBtn.Foreground, "#000E0C", "Light enabled Start fg");
+            AssertBrushHex(startPlayGlyph.Fill, "#000E0C", "Light enabled Start play glyph");
+            AssertSharedTraceAccent(GetTemplateBorderBackground(startBtn), "Light enabled Start bg");
+            AssertSharedTraceAccent(GetTemplateBorderBrush(startBtn), "Light enabled Start border");
+            AssertSharedTraceAccent(sessionsHeaderIcon.Stroke, "Light Sessions header icon (enabled)");
+            AssertSharedTraceAccent(eventsHeaderIcon.Stroke, "Light Trace events header icon (enabled)");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), Application.Current.Resources["TraceStartHoverBrush"], "Light Start rest vs hover");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), Application.Current.Resources["TraceStartPressedBrush"], "Light Start rest vs pressed");
+            AssertBrushDistinct(Application.Current.Resources["TraceStartHoverBrush"], Application.Current.Resources["TraceStartPressedBrush"], "Light Start hover vs pressed");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), Application.Current.Resources["TraceStartDisabledBgBrush"], "Light Start enabled vs disabled bg");
+            AssertBrushHex(Application.Current.Resources["PrimaryBrush"], "#15BD94", "Light PrimaryBrush unchanged");
+            AssertBrushHex(Application.Current.Resources["BlueAccentBrush"], "#1666CC", "Light BlueAccentBrush unchanged");
+            TestAssert.True(Application.Current.TryFindResource("BlueIconBrush") is null, "BlueIconBrush must be replaced by TraceAccentBrush.");
             AssertBrushHex(versionBlock.Foreground, "#50647F", "Light version fg");
             AssertBrushHex(separatorBlock.Foreground, "#50647F", "Light separator fg");
             AssertMinimumContrast(connectBtn.Foreground, GetTemplateBorderBackground(connectBtn), 4.5, "Light button contrast");
             AssertMinimumContrast(startBtn.Foreground, GetTemplateBorderBackground(startBtn), 4.5, "Light Start contrast");
+            AssertMinimumContrast(startPlayGlyph.Fill, GetTemplateBorderBackground(startBtn), 4.5, "Light Start play glyph contrast");
+            AssertMinimumContrast(startBtn.Foreground, Application.Current.Resources["TraceStartHoverBrush"], 4.5, "Light Start hover contrast");
+            AssertMinimumContrast(startBtn.Foreground, Application.Current.Resources["TraceStartPressedBrush"], 4.5, "Light Start pressed contrast");
             AssertMinimumContrast(statusBlock.Foreground, toolbarBorder.Background, 4.5, "Light status contrast");
             AssertMinimumContrast(versionBlock.Foreground, toolbarBorder.Background, 4.5, "Light version contrast");
 
@@ -384,8 +422,19 @@ internal static class ToolbarSuite
             AssertBrushHex(fileExportDivider.Background, "#475569", "Dark FileExportDivider");
             AssertBrushHex(GetTemplateBorderBackground(connectBtn), "#273449", "Dark enabled Connect bg");
             AssertBrushHex(connectBtn.Foreground, "#E2E8F0", "Dark enabled Connect fg");
-            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#183135", "Dark disabled Start bg");
-            AssertBrushHex(startBtn.Foreground, "#6A938D", "Dark disabled Start fg");
+            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#11403E", "Dark disabled Start bg");
+            AssertBrushHex(GetTemplateBorderBrush(startBtn), "#1D6E68", "Dark disabled Start border");
+            AssertBrushHex(startBtn.Foreground, "#5BBFB4", "Dark disabled Start fg");
+            AssertBrushHex(startPlayGlyph.Fill, "#5BBFB4", "Dark disabled Start play glyph");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), GetTemplateBorderBackground(refreshBtn), "Dark disabled Start vs neutral disabled bg");
+            AssertBrushDistinct(GetTemplateBorderBrush(startBtn), GetTemplateBorderBrush(refreshBtn), "Dark disabled Start vs neutral disabled border");
+            AssertBrushDistinct(startBtn.Foreground, refreshBtn.Foreground, "Dark disabled Start vs neutral disabled fg");
+            AssertBrushHex(sessionsHeaderIcon.Stroke, "#14B8A6", "Dark Sessions header icon");
+            AssertBrushHex(eventsHeaderIcon.Stroke, "#14B8A6", "Dark Trace events header icon");
+            AssertSharedTraceAccent(sessionsHeaderIcon.Stroke, "Dark Sessions header icon");
+            AssertSharedTraceAccent(eventsHeaderIcon.Stroke, "Dark Trace events header icon");
+            AssertMinimumContrast(sessionsHeaderIcon.Stroke, Application.Current.Resources["SurfaceBrush"], 3.0, "Dark Sessions icon contrast");
+            AssertMinimumContrast(eventsHeaderIcon.Stroke, Application.Current.Resources["SurfaceBrush"], 3.0, "Dark Trace events icon contrast");
             AssertBrushHex(GetTemplateBorderBackground(stopBtn), "#C12F3A", "Dark enabled Stop bg");
             AssertBrushHex(stopBtn.Foreground, "#FFFFFF", "Dark enabled Stop fg");
             AssertBrushHex(statusBlock.Foreground, "#E2E8F0", "Dark status fg");
@@ -415,19 +464,41 @@ internal static class ToolbarSuite
                 isPending: false,
                 autoStopDeadlineUtc: null));
             LayoutWindowTemplate(window, 1280, 760);
-            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#15BD94", "Dark enabled Start bg");
-            AssertBrushHex(startBtn.Foreground, "#062E2A", "Dark enabled Start fg");
+            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#14B8A6", "Dark enabled Start bg");
+            AssertBrushHex(GetTemplateBorderBrush(startBtn), "#14B8A6", "Dark enabled Start border");
+            AssertBrushHex(startBtn.Foreground, "#000E0C", "Dark enabled Start fg");
+            AssertBrushHex(startPlayGlyph.Fill, "#000E0C", "Dark enabled Start play glyph");
+            AssertSharedTraceAccent(GetTemplateBorderBackground(startBtn), "Dark enabled Start bg");
+            AssertSharedTraceAccent(GetTemplateBorderBrush(startBtn), "Dark enabled Start border");
+            AssertSharedTraceAccent(sessionsHeaderIcon.Stroke, "Dark Sessions header icon (enabled)");
+            AssertSharedTraceAccent(eventsHeaderIcon.Stroke, "Dark Trace events header icon (enabled)");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), Application.Current.Resources["TraceStartHoverBrush"], "Dark Start rest vs hover");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), Application.Current.Resources["TraceStartPressedBrush"], "Dark Start rest vs pressed");
+            AssertBrushDistinct(Application.Current.Resources["TraceStartHoverBrush"], Application.Current.Resources["TraceStartPressedBrush"], "Dark Start hover vs pressed");
+            AssertBrushDistinct(GetTemplateBorderBackground(startBtn), Application.Current.Resources["TraceStartDisabledBgBrush"], "Dark Start enabled vs disabled bg");
+            AssertBrushHex(Application.Current.Resources["PrimaryBrush"], "#15BD94", "Dark PrimaryBrush unchanged");
+            AssertBrushHex(Application.Current.Resources["BlueAccentBrush"], "#60A5FA", "Dark BlueAccentBrush unchanged");
             AssertBrushHex(GetTemplateBorderBackground(stopBtn), "#192334", "Dark disabled Stop bg");
             AssertBrushHex(stopBtn.Foreground, "#64748B", "Dark disabled Stop fg");
             AssertMinimumContrast(startBtn.Foreground, GetTemplateBorderBackground(startBtn), 4.5, "Dark Start contrast");
+            AssertMinimumContrast(startPlayGlyph.Fill, GetTemplateBorderBackground(startBtn), 4.5, "Dark Start play glyph contrast");
+            AssertMinimumContrast(startBtn.Foreground, Application.Current.Resources["TraceStartHoverBrush"], 4.5, "Dark Start hover contrast");
+            AssertMinimumContrast(startBtn.Foreground, Application.Current.Resources["TraceStartPressedBrush"], 4.5, "Dark Start pressed contrast");
 
-            // Live switch back Dark -> Light and verify restored Light toolbar colors.
+            // Live switch back Dark -> Light and verify restored Light toolbar and shared header icon colors.
             ThemeManager.Apply(AppTheme.Light);
             LayoutWindowTemplate(window, 1280, 760);
             AssertBrushHex(toolbarBorder.Background, "#FFFFFF", "Restored Light ToolbarBg");
             AssertBrushHex(GetTemplateBorderBackground(connectBtn), "#FFFFFF", "Restored Light Connect bg");
             AssertBrushHex(connectBtn.Foreground, "#182D44", "Restored Light Connect fg");
-            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#15BD94", "Restored Light Start bg");
+            AssertBrushHex(GetTemplateBorderBackground(startBtn), "#0D9488", "Restored Light Start bg");
+            AssertBrushHex(GetTemplateBorderBrush(startBtn), "#0D9488", "Restored Light Start border");
+            AssertBrushHex(startBtn.Foreground, "#000E0C", "Restored Light Start fg");
+            AssertBrushHex(startPlayGlyph.Fill, "#000E0C", "Restored Light Start play glyph");
+            AssertSharedTraceAccent(GetTemplateBorderBackground(startBtn), "Restored Light Start bg");
+            AssertSharedTraceAccent(GetTemplateBorderBrush(startBtn), "Restored Light Start border");
+            AssertSharedTraceAccent(sessionsHeaderIcon.Stroke, "Restored Light Sessions header icon");
+            AssertSharedTraceAccent(eventsHeaderIcon.Stroke, "Restored Light Trace events header icon");
         }
         finally
         {
@@ -646,12 +717,105 @@ internal static class ToolbarSuite
         return false;
     }
 
+    private static void VerifyToolbarPrimaryStyleContracts()
+    {
+        var style = Application.Current.Resources["ToolbarPrimaryButtonStyle"] as Style
+            ?? throw new Exception("Missing style 'ToolbarPrimaryButtonStyle'.");
+        TestAssert.True(
+            HasStyleDynamicSetter(style, Control.BackgroundProperty, "TraceAccentBrush"),
+            "ToolbarPrimaryButtonStyle Background must reference TraceAccentBrush dynamically.");
+        TestAssert.True(
+            HasStyleDynamicSetter(style, Control.BorderBrushProperty, "TraceAccentBrush"),
+            "ToolbarPrimaryButtonStyle BorderBrush must reference TraceAccentBrush dynamically.");
+        TestAssert.True(
+            HasStyleDynamicSetter(style, Control.ForegroundProperty, "TraceStartTextBrush"),
+            "ToolbarPrimaryButtonStyle Foreground must reference TraceStartTextBrush dynamically.");
+
+        var template = FindStyleSetterValue<ControlTemplate>(style, Control.TemplateProperty)
+            ?? throw new Exception("ToolbarPrimaryButtonStyle must define a ControlTemplate.");
+        TestAssert.True(
+            HasTemplateTriggerDynamicSetter(template, UIElement.IsMouseOverProperty, true, Border.BorderBrushProperty, "TraceStartHoverBrush"),
+            "ToolbarPrimaryButtonStyle must define IsMouseOver border trigger referencing TraceStartHoverBrush.");
+        TestAssert.True(
+            HasTemplateTriggerDynamicSetter(template, ButtonBase.IsPressedProperty, true, Border.BorderBrushProperty, "TraceStartPressedBrush"),
+            "ToolbarPrimaryButtonStyle must define IsPressed border trigger referencing TraceStartPressedBrush.");
+        TestAssert.True(
+            HasTemplateTriggerDynamicSetter(template, UIElement.IsEnabledProperty, false, Border.BorderBrushProperty, "TraceStartDisabledBorderBrush"),
+            "ToolbarPrimaryButtonStyle must define IsEnabled=False border trigger referencing TraceStartDisabledBorderBrush.");
+        TestAssert.True(
+            HasTemplateTriggerDynamicSetter(template, UIElement.IsEnabledProperty, false, Control.ForegroundProperty, "TraceStartDisabledFgBrush"),
+            "ToolbarPrimaryButtonStyle must define IsEnabled=False foreground trigger referencing TraceStartDisabledFgBrush.");
+    }
+
+    private static bool HasStyleDynamicSetter(Style style, DependencyProperty property, string expectedResourceKey)
+    {
+        foreach (SetterBase setterBase in style.Setters)
+        {
+            if (setterBase is Setter setter &&
+                ReferenceEquals(setter.Property, property) &&
+                setter.Value is DynamicResourceExtension dynamicResource &&
+                string.Equals(dynamicResource.ResourceKey as string, expectedResourceKey, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static Brush? GetTemplateBorderBackground(Button button)
     {
         button.ApplyTemplate();
         var border = button.Template?.FindName("Bd", button) as Border
             ?? throw new Exception("Button '" + button.Name + "' must define template border 'Bd'.");
         return border.Background;
+    }
+
+    private static Brush? GetTemplateBorderBrush(Button button)
+    {
+        button.ApplyTemplate();
+        var border = button.Template?.FindName("Bd", button) as Border
+            ?? throw new Exception("Button '" + button.Name + "' must define template border 'Bd'.");
+        return border.BorderBrush;
+    }
+
+    private static Path? FindVisualPathByResourceKey(DependencyObject root, string geometryKey)
+    {
+        object? expected = Application.Current.Resources[geometryKey];
+        if (expected is null)
+        {
+            return null;
+        }
+
+        var paths = new List<Path>();
+        CollectVisualDescendants(root, paths);
+        foreach (Path path in paths)
+        {
+            if (ReferenceEquals(path.Data, expected))
+            {
+                return path;
+            }
+        }
+
+        return null;
+    }
+
+    private static void AssertSharedTraceAccent(object? value, string context)
+    {
+        var expected = Application.Current.TryFindResource("TraceAccentBrush") as SolidColorBrush
+            ?? throw new Exception(context + ": missing TraceAccentBrush.");
+        var actual = value as SolidColorBrush
+            ?? throw new Exception(context + " expected SolidColorBrush but got " + (value?.GetType().Name ?? "<null>") + ".");
+        TestAssert.Equal(expected.Color, actual.Color);
+    }
+
+    private static void AssertBrushDistinct(object? firstValue, object? secondValue, string context)
+    {
+        var first = firstValue as SolidColorBrush
+            ?? throw new Exception(context + ": first value must be SolidColorBrush.");
+        var second = secondValue as SolidColorBrush
+            ?? throw new Exception(context + ": second value must be SolidColorBrush.");
+        TestAssert.True(first.Color != second.Color, context + ": expected distinct colors but both were " + first.Color + ".");
     }
 
     private static void AssertBrushHex(object? value, string expectedHex, string context)

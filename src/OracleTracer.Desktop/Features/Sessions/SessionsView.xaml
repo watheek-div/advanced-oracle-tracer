@@ -34,7 +34,7 @@
                         <Viewbox Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Canvas Width="24" Height="24">
                                 <Path Data="{StaticResource IconSessions}"
-                                      Stroke="{DynamicResource BlueIconBrush}"
+                                      Stroke="{DynamicResource TraceAccentBrush}"
                                       StrokeThickness="1.9"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
