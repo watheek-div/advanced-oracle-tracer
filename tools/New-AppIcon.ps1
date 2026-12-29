@@ -230,44 +230,86 @@ function Render-IconPngBytes {
     }
 }
 
-$xmlSettings = New-Object System.Xml.XmlReaderSettings
-$xmlSettings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
-$xmlSettings.XmlResolver = $null
-$reader = [System.Xml.XmlReader]::Create($resolvedSvgPath, $xmlSettings)
-try {
-    $doc = New-Object System.Xml.XmlDocument
-    $doc.XmlResolver = $null
-    $doc.Load($reader)
-} finally {
-    $reader.Dispose()
+function Import-SvgDocument {
+    param([string]$Path)
+
+    $xmlSettings = New-Object System.Xml.XmlReaderSettings
+    $xmlSettings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $xmlSettings.XmlResolver = $null
+    $reader = [System.Xml.XmlReader]::Create($Path, $xmlSettings)
+    try {
+        $doc = New-Object System.Xml.XmlDocument
+        $doc.XmlResolver = $null
+        $doc.Load($reader)
+    } finally {
+        $reader.Dispose()
+    }
+
+    $svg = $doc.DocumentElement
+    if ($null -eq $svg -or $svg.LocalName -ne 'svg') {
+        throw "Root element of '$Path' must be <svg>."
+    }
+
+    $viewBoxText = Get-SvgAttribute $svg 'viewBox'
+    if ([string]::IsNullOrWhiteSpace($viewBoxText)) {
+        throw "SVG root element of '$Path' must define a viewBox attribute."
+    }
+
+    $vbParts = [System.Text.RegularExpressions.Regex]::Split($viewBoxText, '[\s,]+')
+    if ($vbParts.Length -ne 4) {
+        throw "Invalid SVG viewBox '$viewBoxText' in '$Path'; expected 4 numbers."
+    }
+
+    $vbX = ConvertTo-InvariantDouble $vbParts[0] 'viewBox min-x'
+    $vbY = ConvertTo-InvariantDouble $vbParts[1] 'viewBox min-y'
+    $vbW = ConvertTo-InvariantDouble $vbParts[2] 'viewBox width'
+    $vbH = ConvertTo-InvariantDouble $vbParts[3] 'viewBox height'
+    if ($vbW -le 0.0 -or $vbH -le 0.0) {
+        throw "SVG viewBox width and height must be positive in '$Path'; got '$viewBoxText'."
+    }
+
+    return [pscustomobject]@{
+        Path = $Path
+        Svg  = $svg
+        VbX  = $vbX
+        VbY  = $vbY
+        VbW  = $vbW
+        VbH  = $vbH
+    }
 }
 
-$svg = $doc.DocumentElement
-if ($null -eq $svg -or $svg.LocalName -ne 'svg') {
-    throw "Root element of '$resolvedSvgPath' must be <svg>."
+$primarySvg = Import-SvgDocument -Path $resolvedSvgPath
+$smallSvg = $null
+$hasSmallSizes = $false
+foreach ($size in $Sizes) {
+    if ($size -ge 16 -and $size -le 64) {
+        $hasSmallSizes = $true
+        break
+    }
 }
 
-$viewBoxText = Get-SvgAttribute $svg 'viewBox'
-if ([string]::IsNullOrWhiteSpace($viewBoxText)) {
-    throw 'SVG root element must define a viewBox attribute.'
-}
-
-$vbParts = [System.Text.RegularExpressions.Regex]::Split($viewBoxText, '[\s,]+')
-if ($vbParts.Length -ne 4) {
-    throw "Invalid SVG viewBox '$viewBoxText'; expected 4 numbers."
-}
-
-$vbX = ConvertTo-InvariantDouble $vbParts[0] 'viewBox min-x'
-$vbY = ConvertTo-InvariantDouble $vbParts[1] 'viewBox min-y'
-$vbW = ConvertTo-InvariantDouble $vbParts[2] 'viewBox width'
-$vbH = ConvertTo-InvariantDouble $vbParts[3] 'viewBox height'
-if ($vbW -le 0.0 -or $vbH -le 0.0) {
-    throw "SVG viewBox width and height must be positive; got '$viewBoxText'."
+if ($hasSmallSizes) {
+    $svgDir = [System.IO.Path]::GetDirectoryName($resolvedSvgPath)
+    $svgBaseName = [System.IO.Path]::GetFileNameWithoutExtension($resolvedSvgPath)
+    $svgExt = [System.IO.Path]::GetExtension($resolvedSvgPath)
+    if (-not $svgBaseName.EndsWith('.Small', [System.StringComparison]::OrdinalIgnoreCase)) {
+        $smallFileName = "$svgBaseName.Small$svgExt"
+        $candidateSmallSvgPath = if ([string]::IsNullOrEmpty($svgDir)) {
+            $smallFileName
+        } else {
+            [System.IO.Path]::Combine($svgDir, $smallFileName)
+        }
+        if (Test-Path -LiteralPath $candidateSmallSvgPath -PathType Leaf) {
+            $resolvedSmallSvgPath = (Resolve-Path -LiteralPath $candidateSmallSvgPath).ProviderPath
+            $smallSvg = Import-SvgDocument -Path $resolvedSmallSvgPath
+        }
+    }
 }
 
 $frames = New-Object 'System.Collections.Generic.List[object]'
 foreach ($size in $Sizes) {
-    [byte[]]$pngBytes = Render-IconPngBytes -Size $size -Svg $svg -VbX $vbX -VbY $vbY -VbW $vbW -VbH $vbH
+    $frameSvg = if ($null -ne $smallSvg -and $size -ge 16 -and $size -le 64) { $smallSvg } else { $primarySvg }
+    [byte[]]$pngBytes = Render-IconPngBytes -Size $size -Svg $frameSvg.Svg -VbX $frameSvg.VbX -VbY $frameSvg.VbY -VbW $frameSvg.VbW -VbH $frameSvg.VbH
     $frames.Add([pscustomobject]@{
         Size  = [int]$size
         Bytes = $pngBytes

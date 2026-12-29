@@ -695,6 +695,10 @@ internal static class WindowChromeSuite
             byte[] corner = new byte[4];
             frame.CopyPixels(new Int32Rect(0, 0, 1, 1), corner, 4, 0);
             TestAssert.Equal((byte)0, corner[3]);
+            if (frame.PixelWidth >= 16 && frame.PixelWidth <= 64)
+            {
+                AssertSmallIconAlphaFootprint(frame, context);
+            }
         }
 
         foreach (int size in expectedSizes)
@@ -710,6 +714,54 @@ internal static class WindowChromeSuite
         TestAssert.Equal(VerticalAlignment.Center, appIconImage.VerticalAlignment);
         TestAssert.Equal(BitmapScalingMode.HighQuality, RenderOptions.GetBitmapScalingMode(appIconImage));
         TestAssert.True(appIconImage.Effect is null, context + ": Title bar icon must not apply glow or shadow effects.");
+    }
+
+    private static void AssertSmallIconAlphaFootprint(BitmapFrame frame, string context)
+    {
+        int size = frame.PixelWidth;
+        int stride = size * 4;
+        byte[] pixels = new byte[stride * size];
+        frame.CopyPixels(pixels, stride, 0);
+
+        int last = size - 1;
+        TestAssert.Equal((byte)0, pixels[3]);
+        TestAssert.Equal((byte)0, pixels[(last * 4) + 3]);
+        TestAssert.Equal((byte)0, pixels[(last * stride) + 3]);
+        TestAssert.Equal((byte)0, pixels[(last * stride) + (last * 4) + 3]);
+
+        const byte visibleAlphaThreshold = 16;
+        int minX = size;
+        int minY = size;
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = 0; y < size; y++)
+        {
+            int rowOffset = y * stride;
+            for (int x = 0; x < size; x++)
+            {
+                if (pixels[rowOffset + (x * 4) + 3] > visibleAlphaThreshold)
+                {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        TestAssert.True(maxX >= minX && maxY >= minY, context + ": " + size + "x" + size + " ICO frame has no visible pixels.");
+
+        int visibleWidth = (maxX - minX) + 1;
+        int visibleHeight = (maxY - minY) + 1;
+        // Allow 1 px raster rounding tolerance on edges for small sizes (16-64 px).
+        double minWidth = (size * 0.90) - 1.0;
+        double minHeight = (size * 0.80) - 1.0;
+        TestAssert.True(
+            visibleWidth >= minWidth,
+            context + ": " + size + "x" + size + " visible alpha width " + visibleWidth + " px is below expected >=90% footprint (" + minWidth + " px with 1 px raster rounding tolerance).");
+        TestAssert.True(
+            visibleHeight >= minHeight,
+            context + ": " + size + "x" + size + " visible alpha height " + visibleHeight + " px is below expected >=80% footprint (" + minHeight + " px with 1 px raster rounding tolerance).");
     }
 
     private static void AssertAppIconSource(Window window, Image appIconImage, string context)
