@@ -76,11 +76,11 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Style="{StaticResource SearchBoxBorderStyle}"
-                                Width="225"
+                                Width="248"
                                 Margin="0,0,8,0"
                                 IsEnabled="{Binding CanFilterSessions}"
                                 ToolTipService.ShowOnDisabled="True"
-                                ToolTip="Filter loaded sessions by SID, serial #, username, machine, program, status, SQL ID, SQL trace state, or trace file (Ctrl+F).">
+                                ToolTip="Filter loaded sessions by SID, serial #, username, machine, program, module, status, SQL ID, SQL trace state, or trace file (Ctrl+F).">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -102,10 +102,12 @@
                                               StrokeLineJoin="Round" />
                                     </Canvas>
                                 </Viewbox>
-                                <TextBlock Grid.Column="1"
-                                           Text="Search SID, user, machine…"
+                                <TextBlock x:Name="SessionsSearchPlaceholderTextBlock"
+                                           Grid.Column="1"
+                                           Text="Search SID, user, machine, module…"
                                            Foreground="{DynamicResource TextPlaceholderBrush}"
                                            FontSize="{StaticResource FontSizeControl}"
+                                           TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center"
                                            IsHitTestVisible="False"
                                            Visibility="{Binding Text, ElementName=SessionsSearchTextBox, Converter={StaticResource NullOrEmptyToVisConverter}, ConverterParameter=Invert}" />
@@ -204,6 +206,16 @@
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                     <Setter Property="ToolTip" Value="{Binding ProgramToolTip}" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <DataGridTextColumn Header="Module" Width="116" SortMemberPath="Module" Binding="{Binding Module}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding ModuleToolTip}" />
                                     <Setter Property="VerticalAlignment" Value="Center" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>

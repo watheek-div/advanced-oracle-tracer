@@ -1060,7 +1060,7 @@ internal static class LiveTraceControlSuite
             Button checkBtn = WpfStaHost.RequireControl<Button>(sessionsView, "CheckTraceStatusButton");
             Button clearBtn = WpfStaHost.RequireControl<Button>(sessionsView, "ClearTraceWarningButton");
 
-            TestAssert.Equal(9, grid.Columns.Count);
+            TestAssert.Equal(10, grid.Columns.Count);
             TestAssert.True(statusBox.IsReadOnly && recoveryBox.IsReadOnly, "Trace control status and recovery text must be read-only selectable.");
             TestAssert.True(!startBtn.IsEnabled && !stopBtn.IsEnabled, "Start/Stop should start disabled while disconnected.");
             TestAssert.Equal(Visibility.Collapsed, recoveryBox.Visibility);

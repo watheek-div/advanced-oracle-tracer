@@ -226,9 +226,9 @@ internal static class SessionTracePathViewModelSuite
         var sessionsView = new SessionsView { DataContext = sessionsVm };
         WpfStaHost.PumpDispatcher();
 
-        // Keep exact 9 columns intact in SessionsDataGrid.
+        // Keep exact 10 columns intact in SessionsDataGrid.
         DataGrid grid = WpfStaHost.RequireControl<DataGrid>(sessionsView, "SessionsDataGrid");
-        TestAssert.Equal(9, grid.Columns.Count);
+        TestAssert.Equal(10, grid.Columns.Count);
 
         TextBox originalPathBox = WpfStaHost.RequireControl<TextBox>(sessionsView, "OriginalTracePathTextBox");
         TextBox statusBox = WpfStaHost.RequireControl<TextBox>(sessionsView, "TracePathStatusTextBox");

@@ -444,6 +444,7 @@ public sealed class SessionsViewModel : ObservableObject
                || ContainsIgnoreCase(row.Username, query)
                || ContainsIgnoreCase(row.Machine, query)
                || ContainsIgnoreCase(row.Program, query)
+               || ContainsIgnoreCase(row.Module, query)
                || ContainsIgnoreCase(row.Status, query)
                || ContainsIgnoreCase(row.SqlId, query)
                || ContainsIgnoreCase(row.SqlTrace, query)

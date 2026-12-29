@@ -22,6 +22,7 @@ public sealed class SessionRow : ObservableObject
     public string Username { get; set; } = string.Empty;
     public string Machine { get; set; } = string.Empty;
     public string Program { get; set; } = string.Empty;
+    public string Module { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public string SqlId { get; set; } = string.Empty;
 
@@ -60,6 +61,7 @@ public sealed class SessionRow : ObservableObject
     public string? UsernameToolTip => string.IsNullOrEmpty(Username) ? null : Username;
     public string? MachineToolTip => string.IsNullOrEmpty(Machine) ? null : Machine;
     public string? ProgramToolTip => string.IsNullOrEmpty(Program) ? null : Program;
+    public string? ModuleToolTip => string.IsNullOrEmpty(Module) ? null : Module;
     public string? SqlIdToolTip => string.IsNullOrEmpty(SqlId) ? null : SqlId;
 
     public static SessionRow FromOracleSession(DatabaseIdentity identity, OracleSessionInfo session)
@@ -83,6 +85,7 @@ public sealed class SessionRow : ObservableObject
             Username = session.Username,
             Machine = session.Machine,
             Program = session.Program,
+            Module = session.Module,
             Status = session.Status,
             SqlId = session.SqlId,
             SqlTrace = session.SqlTrace,

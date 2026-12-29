@@ -1,5 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Data;
+using System.Data.Common;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -71,6 +74,130 @@ internal static class SessionQuerySuite
         TestAssert.Equal("Disabled", result.Sessions[1].SqlTrace);
         TestAssert.Equal(string.Empty, result.Sessions[1].TraceFile);
         TestAssert.Equal(string.Empty, result.Sessions[1].SqlId);
+        TestAssert.Equal(string.Empty, result.Sessions[0].Module);
+        TestAssert.Equal(string.Empty, result.Sessions[1].Module);
+    }
+
+    public static async Task TestSessionListQueryAndReaderOrdinalsWithModule()
+    {
+        string query = OracleConnector.SessionsQuery;
+        TestAssert.True(!query.Contains(";"), "Session list query must remain a single read-only statement.");
+        TestAssert.True(query.IndexOf("FROM V$SESSION s", StringComparison.Ordinal) >= 0, "Session list query must read V$SESSION s.");
+        TestAssert.True(query.IndexOf("LEFT JOIN V$PROCESS p ON s.PADDR = p.ADDR", StringComparison.Ordinal) >= 0,
+            "Session list query must preserve LEFT JOIN V$PROCESS.");
+        TestAssert.True(query.IndexOf("WHERE s.TYPE = 'USER'", StringComparison.Ordinal) >= 0,
+            "Session list query must preserve user-session filter.");
+        TestAssert.True(query.IndexOf("ORDER BY s.SID, s.SERIAL#", StringComparison.Ordinal) >= 0,
+            "Session list query must preserve default ordering.");
+
+        int selectStart = query.IndexOf("SELECT ", StringComparison.Ordinal);
+        int fromStart = query.IndexOf(" FROM ", StringComparison.Ordinal);
+        TestAssert.True(selectStart == 0 && fromStart > selectStart, "Session list query must start with SELECT ... FROM.");
+        string[] selectedColumns = query.Substring(7, fromStart - 7).Split(',');
+        for (int i = 0; i < selectedColumns.Length; i++)
+        {
+            selectedColumns[i] = selectedColumns[i].Trim();
+        }
+
+        string[] expectedColumns =
+        {
+            "s.SID",
+            "s.SERIAL#",
+            "s.USERNAME",
+            "s.MACHINE",
+            "s.PROGRAM",
+            "s.STATUS",
+            "s.SQL_ID",
+            "s.SQL_TRACE",
+            "p.TRACEFILE",
+            "s.SERVER",
+            "s.MODULE"
+        };
+        TestAssert.Equal(expectedColumns.Length, selectedColumns.Length);
+        for (int i = 0; i < expectedColumns.Length; i++)
+        {
+            TestAssert.Equal(expectedColumns[i], selectedColumns[i]);
+        }
+
+        TestAssert.Throws<ArgumentNullException>(() => OracleConnector.ReadSessionRow(null!));
+
+        const string longModule = "SyntheticEnterpriseReportingModule_LongIdentifier_0123456789ABCD";
+        object?[][] rows =
+        {
+            new object?[] { 101, 2001, "APP_USER", "ws-1", "app.exe", "ACTIVE", "sql101", "ENABLED", "/diag/ora_101.trc", "DEDICATED", "  Billing.Batch  " },
+            new object?[] { 102, 2002, DBNull.Value, DBNull.Value, DBNull.Value, "INACTIVE", DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value },
+            new object?[] { 103, 2003, "OPS_USER", "ws-3", "sqlplus.exe", "ACTIVE", "sql103", "DISABLED", "/diag/ora_103.trc", "SHARED", "   " },
+            new object?[] { 104, 2004, "REPORT_USER", "ws-4", "report.exe", "ACTIVE", "sql104", "DISABLED", "/diag/ora_104.trc", "DEDICATED", string.Empty },
+            new object?[] { 105, 2005, "BATCH_USER", "ws-5", "worker.exe", "ACTIVE", "sql105", "DISABLED", "/diag/ora_105.trc", "DEDICATED", longModule }
+        };
+
+        var parsed = new List<OracleSessionInfo>();
+        using (var reader = new SyntheticSessionDataReader(rows))
+        {
+            while (reader.Read())
+            {
+                parsed.Add(OracleConnector.ReadSessionRow(reader));
+            }
+        }
+
+        TestAssert.Equal(5, parsed.Count);
+        TestAssert.Equal(101, parsed[0].Sid);
+        TestAssert.Equal(2001, parsed[0].SerialNumber);
+        TestAssert.Equal("APP_USER", parsed[0].Username);
+        TestAssert.Equal("ws-1", parsed[0].Machine);
+        TestAssert.Equal("app.exe", parsed[0].Program);
+        TestAssert.Equal("Active", parsed[0].Status);
+        TestAssert.Equal("sql101", parsed[0].SqlId);
+        TestAssert.Equal("Enabled", parsed[0].SqlTrace);
+        TestAssert.Equal("/diag/ora_101.trc", parsed[0].TraceFile);
+        TestAssert.Equal("Dedicated", parsed[0].Server);
+        TestAssert.Equal("Billing.Batch", parsed[0].Module);
+
+        TestAssert.Equal(102, parsed[1].Sid);
+        TestAssert.Equal(2002, parsed[1].SerialNumber);
+        TestAssert.Equal(string.Empty, parsed[1].Username);
+        TestAssert.Equal(string.Empty, parsed[1].Machine);
+        TestAssert.Equal(string.Empty, parsed[1].Program);
+        TestAssert.Equal("Inactive", parsed[1].Status);
+        TestAssert.Equal(string.Empty, parsed[1].SqlId);
+        TestAssert.Equal("Unknown", parsed[1].SqlTrace);
+        TestAssert.Equal(string.Empty, parsed[1].TraceFile);
+        TestAssert.Equal("Unknown", parsed[1].Server);
+        TestAssert.Equal(string.Empty, parsed[1].Module);
+
+        TestAssert.Equal("Shared", parsed[2].Server);
+        TestAssert.Equal(string.Empty, parsed[2].Module);
+        TestAssert.Equal(string.Empty, parsed[3].Module);
+        TestAssert.Equal(longModule, parsed[4].Module);
+
+        // Verify backward-compatible constructors default Module cleanly.
+        var ctor9 = new OracleSessionInfo(1, 2, "U", "M", "P", "ACTIVE", "S", "DISABLED", null);
+        var ctor10 = new OracleSessionInfo(1, 2, "U", "M", "P", "ACTIVE", "S", "DISABLED", null, "DEDICATED");
+        TestAssert.Equal(string.Empty, ctor9.Module);
+        TestAssert.Equal(string.Empty, ctor10.Module);
+
+        // Verify refresh preserves Module values alongside identity, server mode, and trace fields.
+        var connection = new FakeOracleConnection(
+            new DatabaseIdentity("TESTDB", "TESTINST"),
+            _ => Task.FromResult<IReadOnlyList<OracleSessionInfo>>(parsed));
+        var connector = new FakeOracleConnector((_, _) => Task.FromResult<IOracleDatabaseConnection>(connection));
+        using var coordinator = new ConnectionCoordinator(connector);
+
+        ConnectionAttemptResult connect = await TestWait.WithTimeout(
+            coordinator.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2), CancellationToken.None),
+            2000);
+        TestAssert.Equal(ConnectionAttemptStatus.Success, connect.Status);
+
+        SessionQueryResult refresh = await TestWait.WithTimeout(
+            coordinator.RefreshSessionsAsync(TimeSpan.FromSeconds(2), CancellationToken.None),
+            2000);
+        TestAssert.Equal(SessionQueryStatus.Success, refresh.Status);
+        TestAssert.Equal(5, refresh.Sessions.Count);
+        TestAssert.Equal("Billing.Batch", refresh.Sessions[0].Module);
+        TestAssert.Equal(string.Empty, refresh.Sessions[1].Module);
+        TestAssert.Equal(longModule, refresh.Sessions[4].Module);
+        TestAssert.Equal("Dedicated", refresh.Sessions[4].Server);
+        TestAssert.Equal("/diag/ora_105.trc", refresh.Sessions[4].TraceFile);
     }
 
     public static async Task TestSessionRefreshFailureIsSafe()
@@ -651,5 +778,98 @@ internal static class SessionQuerySuite
                 }
             }
         });
+    }
+
+    private sealed class SyntheticSessionDataReader : DbDataReader
+    {
+        private static readonly string[] ColumnNames =
+        {
+            "SID", "SERIAL#", "USERNAME", "MACHINE", "PROGRAM", "STATUS",
+            "SQL_ID", "SQL_TRACE", "TRACEFILE", "SERVER", "MODULE"
+        };
+
+        private readonly object?[][] _rows;
+        private int _index = -1;
+        private bool _closed;
+
+        public SyntheticSessionDataReader(object?[][] rows)
+        {
+            _rows = rows;
+        }
+
+        public override object this[int ordinal] => GetValue(ordinal);
+        public override object this[string name] => GetValue(GetOrdinal(name));
+        public override int Depth => 0;
+        public override int FieldCount => ColumnNames.Length;
+        public override bool HasRows => _rows.Length > 0;
+        public override bool IsClosed => _closed;
+        public override int RecordsAffected => 0;
+
+        public override void Close() => _closed = true;
+        public override DataTable GetSchemaTable() => throw new NotSupportedException();
+        public override bool NextResult() => false;
+
+        public override bool Read()
+        {
+            if (_closed || _index + 1 >= _rows.Length)
+            {
+                return false;
+            }
+
+            _index++;
+            return true;
+        }
+
+        public override bool IsDBNull(int ordinal)
+        {
+            object? value = _rows[_index][ordinal];
+            return value is null || value is DBNull;
+        }
+
+        public override object GetValue(int ordinal) => _rows[_index][ordinal] ?? DBNull.Value;
+
+        public override int GetValues(object[] values)
+        {
+            int count = Math.Min(values.Length, FieldCount);
+            for (int i = 0; i < count; i++)
+            {
+                values[i] = GetValue(i);
+            }
+
+            return count;
+        }
+
+        public override string GetName(int ordinal) => ColumnNames[ordinal];
+
+        public override int GetOrdinal(string name)
+        {
+            for (int i = 0; i < ColumnNames.Length; i++)
+            {
+                if (string.Equals(ColumnNames[i], name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            throw new IndexOutOfRangeException("Unknown column: " + name);
+        }
+
+        public override Type GetFieldType(int ordinal) => ordinal <= 1 ? typeof(int) : typeof(string);
+        public override string GetDataTypeName(int ordinal) => ordinal <= 1 ? "NUMBER" : "VARCHAR2";
+        public override int GetInt32(int ordinal) => Convert.ToInt32(GetValue(ordinal), System.Globalization.CultureInfo.InvariantCulture);
+        public override string GetString(int ordinal) => (string)GetValue(ordinal);
+        public override bool GetBoolean(int ordinal) => throw new NotSupportedException();
+        public override byte GetByte(int ordinal) => throw new NotSupportedException();
+        public override long GetBytes(int ordinal, long dataOffset, byte[] buffer, int bufferOffset, int length) => throw new NotSupportedException();
+        public override char GetChar(int ordinal) => throw new NotSupportedException();
+        public override long GetChars(int ordinal, long dataOffset, char[] buffer, int bufferOffset, int length) => throw new NotSupportedException();
+        public override DateTime GetDateTime(int ordinal) => throw new NotSupportedException();
+        public override decimal GetDecimal(int ordinal) => throw new NotSupportedException();
+        public override double GetDouble(int ordinal) => throw new NotSupportedException();
+        public override IEnumerator GetEnumerator() => new DbEnumerator(this);
+        public override float GetFloat(int ordinal) => throw new NotSupportedException();
+        public override Guid GetGuid(int ordinal) => throw new NotSupportedException();
+        public override short GetInt16(int ordinal) => throw new NotSupportedException();
+        public override long GetInt64(int ordinal) => throw new NotSupportedException();
     }
 }

@@ -128,7 +128,7 @@ internal static class LiveTraceStatusReconciliationSuite
             DataGrid grid = WpfStaHost.RequireControl<DataGrid>(sessionsView!, "SessionsDataGrid");
             TextBox pathStatusBox = WpfStaHost.RequireControl<TextBox>(sessionsView!, "TracePathStatusTextBox");
             Border noticeBanner = WpfStaHost.RequireControl<Border>(window, "NoticeBanner");
-            TestAssert.Equal(9, grid.Columns.Count);
+            TestAssert.Equal(10, grid.Columns.Count);
 
             WaitOnDispatcher(vm.ConnectAsync(TestSettings, TimeSpan.FromSeconds(2)));
             WaitOnDispatcher(vm.LastRefreshTask);
