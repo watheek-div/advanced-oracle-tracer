@@ -7,6 +7,22 @@ namespace OracleTracer.Tests.TestDoubles.Desktop;
 
 internal static class WpfStaHost
 {
+    private static readonly string[] MergedResourceDictionaryUris =
+    {
+        "pack://application:,,,/OracleTracer;component/Resources/Themes/Light.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Typography.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Icons.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Converters.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/FocusStyles.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Buttons.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Inputs.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/ScrollBars.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Tabs.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/DataGrid.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/Splitters.xaml",
+        "pack://application:,,,/OracleTracer;component/Resources/WindowChrome.xaml"
+    };
+
     private static Application? _application;
 
     public static void EnsureApplication()
@@ -38,13 +54,20 @@ internal static class WpfStaHost
                 "The shared WPF test Application has already been shut down in this AppDomain and cannot be recreated.");
         }
 
-        var application = new OracleTracer.App
+        var application = new Application
         {
-            ShutdownMode = ShutdownMode.OnExplicitShutdown
+            ShutdownMode = ShutdownMode.OnExplicitShutdown,
+            Resources = new ResourceDictionary()
         };
         _application = application;
-        application.InitializeComponent();
-        application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        foreach (string resourceUri in MergedResourceDictionaryUris)
+        {
+            application.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri(resourceUri, UriKind.Absolute)
+            });
+        }
     }
 
     public static void PumpDispatcher(DispatcherPriority priority = DispatcherPriority.ContextIdle)
