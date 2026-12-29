@@ -480,7 +480,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             selected.SqlId,
             selected.RefreshedSqlTrace,
             selected.TraceFile,
-            selected.Server);
+            selected.Server,
+            selected.Module);
         LiveCapturePathGuard? pathGuard = null;
         long policyVersion = SessionsPanel.TracePathPanel.PolicyVersion;
         lock (_stateGate)

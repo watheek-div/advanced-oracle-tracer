@@ -14,7 +14,7 @@ public sealed class OracleSessionInfo
         string? sqlId,
         string? sqlTrace,
         string? traceFile)
-        : this(sid, serialNumber, username, machine, program, status, sqlId, sqlTrace, traceFile, null)
+        : this(sid, serialNumber, username, machine, program, status, sqlId, sqlTrace, traceFile, null, null)
     {
     }
 
@@ -29,6 +29,22 @@ public sealed class OracleSessionInfo
         string? sqlTrace,
         string? traceFile,
         string? server)
+        : this(sid, serialNumber, username, machine, program, status, sqlId, sqlTrace, traceFile, server, null)
+    {
+    }
+
+    public OracleSessionInfo(
+        int sid,
+        int serialNumber,
+        string? username,
+        string? machine,
+        string? program,
+        string? status,
+        string? sqlId,
+        string? sqlTrace,
+        string? traceFile,
+        string? server,
+        string? module)
     {
         Sid = sid;
         SerialNumber = serialNumber;
@@ -40,6 +56,7 @@ public sealed class OracleSessionInfo
         SqlTrace = NormalizeTraceState(sqlTrace);
         TraceFile = NormalizeOptional(traceFile);
         Server = NormalizeServerMode(server);
+        Module = NormalizeOptional(module);
     }
 
     public int Sid { get; }
@@ -52,6 +69,7 @@ public sealed class OracleSessionInfo
     public string SqlTrace { get; }
     public string TraceFile { get; }
     public string Server { get; }
+    public string Module { get; }
 
     private static string NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? string.Empty : value!.Trim();

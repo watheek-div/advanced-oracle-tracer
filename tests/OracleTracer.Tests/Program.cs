@@ -78,6 +78,7 @@ internal static class Program
         runner.AddAsync("Connect is rejected while disconnecting", ConnectionLifecycleSuite.TestConnectRejectedWhileDisconnecting);
         runner.Add("Session query error codes map to safe text", SessionQuerySuite.TestSessionQueryErrorMapping);
         runner.AddAsync("Session refresh returns normalized rows including missing process data", SessionQuerySuite.TestSessionRefreshSuccessAndMissingProcessData);
+        runner.AddAsync("Session list query and reader ordinals read nullable MODULE without shifting fields", SessionQuerySuite.TestSessionListQueryAndReaderOrdinalsWithModule);
         runner.AddAsync("Session refresh failure stays safe", SessionQuerySuite.TestSessionRefreshFailureIsSafe);
         runner.AddAsync("Overlapping session refresh reports busy", SessionQuerySuite.TestOverlappingSessionRefreshReportsBusy);
         runner.AddAsync("Synchronous blocking session query times out without blocking caller", SessionQuerySuite.TestSynchronousBlockingSessionQueryTimesOutWithoutBlocking);
@@ -97,6 +98,8 @@ internal static class Program
         runner.Add("Sessions view model ignores stale refresh after disconnect and reconnect", SessionsViewModelSuite.TestStaleRefreshAfterDisconnectAndReconnectIsIgnored);
         runner.Add("Offline trace file selection stays preserved during session refresh flow", SessionsViewModelSuite.TestOfflineTraceFileSelectionPreservedDuringSessionsFlow);
         runner.Add("Sessions grid columns and toolbar refresh bind on STA", SessionsViewModelSuite.TestSessionGridColumnsAndToolbarRefreshOnSta);
+        runner.Add("Sessions view model displays, searches, sorts, handles null/long values, and refreshes Module", SessionsViewModelSuite.TestModuleDisplaySearchSortNullLongAndRefresh);
+        runner.Add("Sessions grid Module column, tooltip, sorting, themes, and min width behave on STA", SessionsViewModelSuite.TestModuleGridColumnTooltipSortThemesAndMinWidthOnSta);
         runner.Add("Trace path resolver verifies server mode and missing process data", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestServerModeVerificationAndMissingProcessData);
         runner.Add("Trace path resolver enforces explicit direct access and rejects untrusted UNC", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestDirectLocalAccessAndUntrustedUncRejection);
         runner.Add("Trace path resolver maps Linux, Windows, and explicit UNC paths with case rules", OracleTracer.Tests.Suites.TraceEngine.TracePathResolutionSuite.TestLinuxWindowsAndUncMappingsAndCaseSensitivity);

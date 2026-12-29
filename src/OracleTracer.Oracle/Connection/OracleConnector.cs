@@ -16,8 +16,9 @@ public sealed class OracleConnector : IOracleConnector
 
     // Oracle 11g R2 compatible read-only local-instance query for user sessions only.
     // LEFT JOIN keeps sessions whose V$PROCESS row or TRACEFILE is missing.
-    private const string SessionsQuery =
-        "SELECT s.SID, s.SERIAL#, s.USERNAME, s.MACHINE, s.PROGRAM, s.STATUS, s.SQL_ID, s.SQL_TRACE, p.TRACEFILE, s.SERVER " +
+    // Keep s.MODULE appended at ordinal 10 to preserve existing reader ordinals 0..9.
+    public const string SessionsQuery =
+        "SELECT s.SID, s.SERIAL#, s.USERNAME, s.MACHINE, s.PROGRAM, s.STATUS, s.SQL_ID, s.SQL_TRACE, p.TRACEFILE, s.SERVER, s.MODULE " +
         "FROM V$SESSION s " +
         "LEFT JOIN V$PROCESS p ON s.PADDR = p.ADDR " +
         "WHERE s.TYPE = 'USER' " +
@@ -79,6 +80,49 @@ public sealed class OracleConnector : IOracleConnector
         {
             return null;
         }
+    }
+
+    public static OracleSessionInfo ReadSessionRow(DbDataReader reader)
+    {
+        if (reader is null)
+        {
+            throw new ArgumentNullException(nameof(reader));
+        }
+
+        return new OracleSessionInfo(
+            ReadInt32(reader, 0),
+            ReadInt32(reader, 1),
+            ReadNullableString(reader, 2),
+            ReadNullableString(reader, 3),
+            ReadNullableString(reader, 4),
+            ReadNullableString(reader, 5),
+            ReadNullableString(reader, 6),
+            ReadNullableString(reader, 7),
+            ReadNullableString(reader, 8),
+            ReadNullableString(reader, 9),
+            ReadNullableString(reader, 10));
+    }
+
+    private static int ReadInt32(DbDataReader reader, int ordinal)
+    {
+        if (reader.IsDBNull(ordinal))
+        {
+            return 0;
+        }
+
+        object value = reader.GetValue(ordinal);
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+    }
+
+    private static string? ReadNullableString(DbDataReader reader, int ordinal)
+    {
+        if (reader.IsDBNull(ordinal))
+        {
+            return null;
+        }
+
+        object value = reader.GetValue(ordinal);
+        return value as string ?? Convert.ToString(value, CultureInfo.InvariantCulture);
     }
 
     private sealed class OracleDatabaseConnection : IOracleDatabaseConnection
@@ -337,19 +381,6 @@ public sealed class OracleConnector : IOracleConnector
             _connection.Dispose();
         }
 
-        private static OracleSessionInfo ReadSessionRow(DbDataReader reader) =>
-            new(
-                ReadInt32(reader, 0),
-                ReadInt32(reader, 1),
-                ReadNullableString(reader, 2),
-                ReadNullableString(reader, 3),
-                ReadNullableString(reader, 4),
-                ReadNullableString(reader, 5),
-                ReadNullableString(reader, 6),
-                ReadNullableString(reader, 7),
-                ReadNullableString(reader, 8),
-                ReadNullableString(reader, 9));
-
         private static OracleSessionStateRow ReadSessionStateRow(DbDataReader reader) =>
             new(
                 ReadInt32(reader, 0),
@@ -363,28 +394,6 @@ public sealed class OracleConnector : IOracleConnector
                 ReadNullableString(reader, 8),
                 ReadNullableString(reader, 9),
                 ReadNullableString(reader, 10));
-
-        private static int ReadInt32(DbDataReader reader, int ordinal)
-        {
-            if (reader.IsDBNull(ordinal))
-            {
-                return 0;
-            }
-
-            object value = reader.GetValue(ordinal);
-            return Convert.ToInt32(value, CultureInfo.InvariantCulture);
-        }
-
-        private static string? ReadNullableString(DbDataReader reader, int ordinal)
-        {
-            if (reader.IsDBNull(ordinal))
-            {
-                return null;
-            }
-
-            object value = reader.GetValue(ordinal);
-            return value as string ?? Convert.ToString(value, CultureInfo.InvariantCulture);
-        }
 
         private static void CancelCommand(object? state)
         {
