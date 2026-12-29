@@ -1,0 +1,147 @@
+Advanced Oracle Tracer - Portable Quickstart
+=============================================
+
+Requirements
+------------
+- Windows x64 (64-bit)
+- .NET Framework 4.8 or later
+- No .NET SDK, Visual Studio, or separate Oracle client installation is
+  required at runtime. The Oracle.ManagedDataAccess driver is bundled.
+
+Package Contents
+----------------
+- OracleTracer.exe, OracleTracer.exe.config, and required runtime DLLs
+- portable-quickstart.txt (this guide)
+- SHA256SUMS.txt (SHA-256 checksums for packaged files)
+- licenses\ (bundled license files and THIRD-PARTY-NOTICES.txt)
+
+Verify and Extract
+------------------
+1. (Optional) Verify the ZIP archive checksum against the companion .sha256
+   file using Windows PowerShell:
+
+     Get-FileHash -Algorithm SHA256 .\Advanced-Oracle-Tracer-v<version>-win-x64.zip
+
+   Compare the output hash with the contents of the .sha256 file.
+
+2. Extract the entire ZIP archive to a local folder. Do not launch
+   OracleTracer.exe directly from inside a ZIP viewer. Keep all DLLs and
+   OracleTracer.exe.config in the same folder as OracleTracer.exe.
+
+   Note: Windows "Extract All..." creates a destination folder named after
+   the archive containing the Advanced-Oracle-Tracer-v<version>-win-x64
+   folder.
+
+3. Launch OracleTracer.exe. No installer or administrator privileges are
+   required to run the application.
+
+4. (Optional) Run a startup smoke check without opening a database connection
+   (PowerShell requires the leading .\):
+
+     .\OracleTracer.exe --check
+
+   Exit code 0 indicates x64 startup and Oracle driver object creation passed.
+
+To uninstall, close the application and delete the extracted folder. Per-user
+preferences (if created) are stored separately under
+%LocalAppData%\OracleTracer\ and may be deleted manually.
+
+Offline Trace Inspection (Open .trc)
+------------------------------------
+No Oracle login or database connection is required.
+
+1. Click "Open .trc" (or press Ctrl+O) and choose a .trc or .txt trace file.
+2. The file is read strictly read-only from byte 0 off the UI thread and
+   parsed in memory without logging or persisting trace contents.
+3. Use search, event-type filters, and Cancel while loading. Inspect SQL text,
+   bind metadata/values, wait events, error details, and raw records, and copy
+   selected text as needed.
+
+Note: Opening a trace file stored on a mapped drive or UNC path may still
+access its backing network share.
+
+Export
+------
+After an offline .trc file finishes loading or a live trace capture stops, use
+Export in the toolbar:
+
+- Trace file (.trc): Copies original imported bytes or the exact live captured
+  interval (excluding older pre-enable bytes and subsequent growth).
+- Visible events (.csv): Exports currently filtered events in original source
+  order as UTF-8 with BOM, RFC 4180 escaping, and spreadsheet formula guards.
+- SQL statements (.sql): Exports original SQL from currently filtered events
+  in original source order as UTF-8 without BOM, without bind substitution.
+
+Export warns about sensitive unencrypted plain-text data before writing, asks
+for explicit confirmation before replacing an existing file, writes via a
+temporary file and atomic commit, and blocks overwriting the source file or
+its aliases.
+
+Live Oracle Prerequisites and Permissions
+-----------------------------------------
+Live database features target Oracle 11g R2 with the bundled
+Oracle.ManagedDataAccess 19.33.0 driver (other Oracle versions are untested).
+Live connectivity, session queries, DBMS_MONITOR execution, and file-access
+timing/permissions are untested in this repository. Verify them first in an
+authorized test environment using a least-privilege test account.
+
+Database permissions:
+- Connect: CREATE SESSION (reads DB_NAME and INSTANCE_NAME from USERENV).
+- Session listing (Refresh / F5): SELECT on the underlying fixed views (or
+  SELECT_CATALOG_ROLE):
+
+    GRANT SELECT ON SYS.V_$SESSION TO <user>;
+    GRANT SELECT ON SYS.V_$PROCESS TO <user>;
+
+  Note: Granting directly on the V$SESSION synonym fails with ORA-02030.
+- Live session trace control (Start trace / Stop):
+
+    GRANT EXECUTE ON SYS.DBMS_MONITOR TO <user>;
+
+  Only dedicated USER sessions on the connected instance that are not already
+  traced can be started. Pre-existing traces are protected and never disabled.
+
+Operational notes:
+- The optional auto-stop time limit (1-60 minutes) runs inside the desktop
+  client process only. It does not survive a crash, forced termination, OS
+  sleep, or lost network connection.
+- If enabling or stopping a trace cannot be confirmed on the server, the UI
+  shows an Unconfirmed warning with manual DBMS_MONITOR.SESSION_TRACE_DISABLE
+  recovery guidance. Verify trace ownership with a DBA before disabling
+  manually.
+
+Trace File Access
+-----------------
+Under Sessions, choose a mode in the Trace access selector for each connection
+endpoint before live trace files are probed. New endpoints start unselected.
+
+- Local access: Direct read-only access to local Windows drive paths only (no
+  UNC paths, Linux paths, or directory mappings).
+- Path mapping: Uses only explicitly configured directory mappings set via
+  Configure (no fallback to direct local access). Built-in Windows
+  administrative shares (A$-Z$, ADMIN$, IPC$, PRINT$) and automatic network
+  discovery are disallowed.
+
+Your Windows account must have read permission on the resolved trace file and
+directory.
+
+Privacy and Local Storage
+-------------------------
+- Passwords and connection strings are never saved, logged, or uploaded. Trace
+  contents are never saved automatically, logged, or uploaded; they are written
+  to disk only if you explicitly export them. The application never connects
+  automatically.
+- In Trace options, wait events default to On and bind values default to Off
+  because bind values written to server trace files can contain sensitive data.
+- Only non-secret preferences are stored per Windows user under
+  %LocalAppData%\OracleTracer\:
+  - last-connection.json: Host, port, identifier type, database name, and user
+    name from the last successful connection (password stays empty and focused
+    when restored).
+  - trace-path-endpoint-access.json: Selected trace access mode and confirmed
+    directory mappings per connection endpoint (no credentials, usernames,
+    connection strings, or trace contents).
+  - theme.json: Selected UI theme preference.
+- Exported .trc, .csv, and .sql files are unencrypted plain text and may
+  contain sensitive SQL or bind data. Handle them according to your
+  organization's data protection policies.
