@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -12,6 +13,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -62,7 +64,7 @@ internal static class WindowChromeSuite
             Border outerBorder = RequireTemplatePart<Border>(window, "WindowOuterBorder");
             Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
             Button systemMenuBtn = RequireTemplatePart<Button>(window, "PART_SystemMenuButton");
-            System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(window, "TitleBarAppIconPath");
+            Image appIconImage = RequireTemplatePart<Image>(window, "TitleBarAppIconImage");
             TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
             Button themeToggleBtn = RequireTemplatePart<Button>(window, "PART_ThemeToggleButton");
             System.Windows.Shapes.Path themeGlyph = RequireTemplatePart<System.Windows.Shapes.Path>(window, "ThemeToggleGlyphPath");
@@ -81,7 +83,8 @@ internal static class WindowChromeSuite
             AssertActualHeight(titleBar, 36.0, "TitleBarBorder");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
             TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(titleText), "Title text must stay caption hit-testable for native dragging, double-click, and system menu.");
-            TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), "Title bar icon must reuse IconPulse artwork.");
+            AssertAppIconWiring(window, appIconImage, "MainWindow");
+            AssertDesktopAssemblyMetadata();
 
             // Theme toggle button before window caption buttons (#56).
             TestAssert.Equal(Visibility.Visible, themeToggleBtn.Visibility);
@@ -119,7 +122,8 @@ internal static class WindowChromeSuite
             AssertActualWidth(closeBtn, 46.0, "PART_CloseButton at minimum window size");
             TestAssert.True(titleText.ActualWidth > 0, "Title text must remain visible at minimum window width.");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
-            TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), "Title bar must retain IconPulse at minimum window width.");
+            TestAssert.True(ReferenceEquals(appIconImage.Source, window.Icon), "Title bar must retain AppIcon.ico at minimum window width.");
+            TestAssert.True(appIconImage.ActualWidth > 0 && appIconImage.ActualHeight > 0, "Title bar icon must remain visible at minimum window width.");
 
             ToolbarView? toolbar = FindLogicalDescendant<ToolbarView>(window);
             TestAssert.True(toolbar is not null, "MainWindow must keep ToolbarView.");
@@ -555,7 +559,7 @@ internal static class WindowChromeSuite
 
         Border titleBar = RequireTemplatePart<Border>(dialog, "TitleBarBorder");
         TextBlock titleText = RequireTemplatePart<TextBlock>(dialog, "PART_TitleTextBlock");
-        System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(dialog, "TitleBarAppIconPath");
+        Image appIconImage = RequireTemplatePart<Image>(dialog, "TitleBarAppIconImage");
         Button themeToggleBtn = RequireTemplatePart<Button>(dialog, "PART_ThemeToggleButton");
         Button minimizeBtn = RequireTemplatePart<Button>(dialog, "PART_MinimizeButton");
         Button maximizeRestoreBtn = RequireTemplatePart<Button>(dialog, "PART_MaximizeRestoreButton");
@@ -563,7 +567,7 @@ internal static class WindowChromeSuite
 
         AssertActualHeight(titleBar, 36.0, expectedTitle + " TitleBarBorder");
         TestAssert.Equal(expectedTitle, titleText.Text);
-        TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), expectedTitle + " must reuse IconPulse.");
+        AssertAppIconWiring(dialog, appIconImage, expectedTitle);
         TestAssert.Equal(Visibility.Collapsed, themeToggleBtn.Visibility);
         TestAssert.Equal(Visibility.Collapsed, minimizeBtn.Visibility);
         TestAssert.Equal(Visibility.Collapsed, maximizeRestoreBtn.Visibility);
@@ -657,15 +661,61 @@ internal static class WindowChromeSuite
         Border outerBorder = RequireTemplatePart<Border>(window, "WindowOuterBorder");
         Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
         TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
-        System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(window, "TitleBarAppIconPath");
+        Image appIconImage = RequireTemplatePart<Image>(window, "TitleBarAppIconImage");
         Button closeBtn = RequireTemplatePart<Button>(window, "PART_CloseButton");
 
         AssertBrushHex(titleBar.Background, expectedBg, context + " TitleBar.Background");
         AssertBrushHex(titleBar.BorderBrush, expectedDivider, context + " TitleBar.BorderBrush");
         AssertBrushHex(outerBorder.BorderBrush, expectedOuterBorder, context + " WindowOuterBorder.BorderBrush");
         AssertBrushHex(titleText.Foreground, expectedFg, context + " Title.Foreground");
-        AssertBrushHex(appIconPath.Stroke, expectedAccent, context + " AppIcon.Stroke");
+        TestAssert.True(ReferenceEquals(appIconImage.Source, window.Icon), context + " AppIcon.Source must match Window.Icon.");
+        AssertBrushHex(Application.Current.TryFindResource("TitleBarAccentBrush"), expectedAccent, context + " TitleBarAccentBrush");
         AssertBrushHex(closeBtn.Foreground, expectedFg, context + " CloseButton.Foreground");
+    }
+
+    private static void AssertAppIconWiring(Window window, Image appIconImage, string context)
+    {
+        TestAssert.True(window.Icon is BitmapFrame, context + ": Window.Icon must be a decoded BitmapFrame from AppIcon.ico.");
+        var iconFrame = (BitmapFrame)window.Icon!;
+        var decoder = iconFrame.Decoder as IconBitmapDecoder
+            ?? throw new Exception(context + ": Window.Icon must decode via IconBitmapDecoder.");
+
+        int[] expectedSizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
+        TestAssert.Equal(expectedSizes.Length, decoder.Frames.Count);
+        var seenSizes = new HashSet<int>();
+        for (int i = 0; i < decoder.Frames.Count; i++)
+        {
+            BitmapFrame frame = decoder.Frames[i];
+            TestAssert.Equal(frame.PixelWidth, frame.PixelHeight);
+            TestAssert.True(seenSizes.Add(frame.PixelWidth), context + ": Duplicate ICO frame size " + frame.PixelWidth + ".");
+            TestAssert.Equal(32, frame.Format.BitsPerPixel);
+            byte[] corner = new byte[4];
+            frame.CopyPixels(new Int32Rect(0, 0, 1, 1), corner, 4, 0);
+            TestAssert.Equal((byte)0, corner[3]);
+        }
+
+        foreach (int size in expectedSizes)
+        {
+            TestAssert.True(seenSizes.Contains(size), context + ": AppIcon.ico is missing " + size + "x" + size + " frame.");
+        }
+
+        TestAssert.True(ReferenceEquals(appIconImage.Source, window.Icon), context + ": Title bar icon must display Window.Icon (AppIcon.ico).");
+        TestAssert.Equal(16.0, appIconImage.Width);
+        TestAssert.Equal(16.0, appIconImage.Height);
+        TestAssert.True(appIconImage.Effect is null, context + ": Title bar icon must not apply glow or shadow effects.");
+    }
+
+    private static void AssertDesktopAssemblyMetadata()
+    {
+        Assembly desktopAssembly = typeof(MainWindow).Assembly;
+        TestAssert.Equal("Advanced Oracle Tracer", desktopAssembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product);
+        TestAssert.Equal("Advanced Oracle Tracer", desktopAssembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title);
+        string? description = desktopAssembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description;
+        TestAssert.True(!string.IsNullOrWhiteSpace(description), "Desktop assembly must define a non-empty Description.");
+        TestAssert.Equal("1.0.0.0", desktopAssembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version);
+        string? informationalVersion = desktopAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        TestAssert.Equal("1.0.0", informationalVersion);
+        TestAssert.True(informationalVersion is not null && informationalVersion.IndexOf('+') < 0, "Product version must not include a git revision suffix.");
     }
 
     private static void AssertTitleBarNoBadgesOrGradients(DependencyObject root)

@@ -133,6 +133,7 @@
     </Style>
 
     <Style x:Key="CustomChromeWindowStyle" TargetType="Window">
+        <Setter Property="Icon" Value="pack://application:,,,/OracleTracer;component/Resources/AppIcon.ico" />
         <Setter Property="local:WindowChromeBehavior.EnableCustomChrome" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
@@ -166,7 +167,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- Existing App Icon (click opens system menu) -->
+                                        <!-- App Icon (click opens system menu) -->
                                         <Button x:Name="PART_SystemMenuButton"
                                                 Grid.Column="0"
                                                 Style="{StaticResource TitleBarSystemMenuButtonStyle}"
@@ -175,20 +176,15 @@
                                                 WindowChrome.IsHitTestVisibleInChrome="True"
                                                 Command="{x:Static SystemCommands.ShowSystemMenuCommand}"
                                                 CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}">
-                                            <Viewbox Width="16"
-                                                     Height="16"
-                                                     HorizontalAlignment="Center"
-                                                     VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <Path x:Name="TitleBarAppIconPath"
-                                                          Data="{StaticResource IconPulse}"
-                                                          Stroke="{DynamicResource TitleBarAccentBrush}"
-                                                          StrokeThickness="2.4"
-                                                          StrokeStartLineCap="Round"
-                                                          StrokeEndLineCap="Round"
-                                                          StrokeLineJoin="Round" />
-                                                </Canvas>
-                                            </Viewbox>
+                                            <Image x:Name="TitleBarAppIconImage"
+                                                   Width="16"
+                                                   Height="16"
+                                                   Source="{TemplateBinding Icon}"
+                                                   Stretch="Uniform"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                                   SnapsToDevicePixels="True" />
                                         </Button>
 
                                         <!-- Window Title (caption hit-testable for drag, double-click, and system menu) -->

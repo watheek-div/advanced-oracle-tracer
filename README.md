@@ -27,6 +27,20 @@ Use Windows x64 with .NET Framework 4.8 or later and the .NET 10 SDK specified i
 
 This builds Release, including the offline tests, and runs the hidden `--check` startup check without opening a database connection. Add `-Run` to show the startup window. Use `-Offline` after a successful restore on the same machine. The build output is `src\OracleTracer.Desktop\bin\Release\net48\OracleTracer.exe`.
 
+## App icon and version metadata
+
+The selected application icon is variant 04 from `docs/icon-pulse.html`, stored as the editable vector source [AppIcon.svg](src/OracleTracer.Desktop/Resources/AppIcon.svg) and compiled into `src/OracleTracer.Desktop/Resources/AppIcon.ico` as a transparent 32-bit multi-frame PNG-compressed ICO (`16`, `20`, `24`, `32`, `40`, `48`, `64`, `128`, `256` px). It is wired as both `<ApplicationIcon>` and a WPF `<Resource>` in [OracleTracer.Desktop.csproj](src/OracleTracer.Desktop/OracleTracer.Desktop.csproj), and applied to the main window, custom title bar system menu mark (including dialogs), and taskbar via `WindowChrome.xaml`.
+
+To regenerate the ICO offline on Windows PowerShell 5.1 after editing `AppIcon.svg`:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\New-AppIcon.ps1
+```
+
+(Pass `-SvgPath`, `-OutputPath`, or `-Sizes` to override defaults.)
+
+Desktop product name (`Advanced Oracle Tracer`), description, and version metadata (`Version`/`InformationalVersion` `1.0.0`, `AssemblyVersion`/`FileVersion` `1.0.0.0`, with `<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>` to omit the git commit suffix) live in `src/OracleTracer.Desktop/OracleTracer.Desktop.csproj`. To bump the version, update those four version properties together and rebuild.
+
 ## Offline tests
 
 The test harness uses synthetic settings and test doubles only. It does not open a database connection, read credentials, or require a network. Run every offline test after building with this single command:

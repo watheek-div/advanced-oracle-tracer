@@ -7,11 +7,24 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>OracleTracer</AssemblyName>
     <RootNamespace>OracleTracer</RootNamespace>
+    <Product>Advanced Oracle Tracer</Product>
+    <AssemblyTitle>Advanced Oracle Tracer</AssemblyTitle>
+    <Description>Windows desktop tool for tracing selected Oracle sessions and inspecting SQL trace files.</Description>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Resources\AppIcon.ico" />
+    <Resource Include="Resources\AppIcon.ico" />
+  </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Runtime.Serialization" />
   </ItemGroup>

@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using OracleTracer.Connection;
@@ -31,12 +32,15 @@ internal static class ToolbarSuite
             window.ApplyTemplate();
             var titleText = window.Template?.FindName("PART_TitleTextBlock", window) as TextBlock
                 ?? throw new Exception("MainWindow title bar must retain PART_TitleTextBlock.");
-            var titleIcon = window.Template?.FindName("TitleBarAppIconPath", window) as Path
-                ?? throw new Exception("MainWindow title bar must retain TitleBarAppIconPath.");
+            var titleIcon = window.Template?.FindName("TitleBarAppIconImage", window) as Image
+                ?? throw new Exception("MainWindow title bar must retain TitleBarAppIconImage.");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
             TestAssert.True(
-                ReferenceEquals(titleIcon.Data, Application.Current.Resources["IconPulse"]),
-                "Title bar must retain IconPulse branding.");
+                window.Icon is BitmapFrame iconFrame && iconFrame.Decoder is IconBitmapDecoder,
+                "MainWindow must bind AppIcon.ico via IconBitmapDecoder.");
+            TestAssert.True(
+                ReferenceEquals(titleIcon.Source, window.Icon),
+                "Title bar must retain AppIcon.ico branding.");
 
             ToolbarView toolbar = FindLogicalDescendant<ToolbarView>(window)
                 ?? throw new Exception("MainWindow must contain ToolbarView.");
