@@ -753,15 +753,32 @@ internal static class WindowChromeSuite
 
         int visibleWidth = (maxX - minX) + 1;
         int visibleHeight = (maxY - minY) + 1;
-        // Allow 1 px raster rounding tolerance on edges for small sizes (16-64 px).
-        double minWidth = (size * 0.90) - 1.0;
-        double minHeight = (size * 0.80) - 1.0;
+        // AppIcon.Small.svg preserves the original 57.2x37.2 pill geometry inside viewBox="3 3 58 58".
+        // Allow up to 1.9 px total raster rounding per dimension across antialiased edges at small sizes (16-64 px).
+        const double viewBoxSize = 58.0;
+        const double artworkWidth = 57.2;
+        const double artworkHeight = 37.2;
+        const double rasterRoundingPx = 1.9;
+        double expectedWidth = size * (artworkWidth / viewBoxSize);
+        double expectedHeight = size * (artworkHeight / viewBoxSize);
+        double minWidth = expectedWidth - rasterRoundingPx;
+        double maxWidth = Math.Min(size, expectedWidth + rasterRoundingPx);
+        double minHeight = expectedHeight - rasterRoundingPx;
+        double maxHeight = Math.Min(size, expectedHeight + rasterRoundingPx);
+        double expectedAspectRatio = artworkWidth / artworkHeight;
+        double minAspectRatio = minWidth / maxHeight;
+        double maxAspectRatio = maxWidth / minHeight;
+        double actualAspectRatio = (double)visibleWidth / visibleHeight;
+
         TestAssert.True(
             visibleWidth >= minWidth,
-            context + ": " + size + "x" + size + " visible alpha width " + visibleWidth + " px is below expected >=90% footprint (" + minWidth + " px with 1 px raster rounding tolerance).");
+            context + ": " + size + "x" + size + " visible alpha width " + visibleWidth + " px is below expected 57.2/58 footprint (" + Math.Round(expectedWidth, 2) + " px, min " + Math.Round(minWidth, 2) + " px with " + rasterRoundingPx + " px rounding tolerance).");
         TestAssert.True(
-            visibleHeight >= minHeight,
-            context + ": " + size + "x" + size + " visible alpha height " + visibleHeight + " px is below expected >=80% footprint (" + minHeight + " px with 1 px raster rounding tolerance).");
+            visibleHeight >= minHeight && visibleHeight <= maxHeight,
+            context + ": " + size + "x" + size + " visible alpha height " + visibleHeight + " px is outside expected 37.2/58 footprint (" + Math.Round(expectedHeight, 2) + " px, range " + Math.Round(minHeight, 2) + "-" + Math.Round(maxHeight, 2) + " px with " + rasterRoundingPx + " px rounding tolerance).");
+        TestAssert.True(
+            actualAspectRatio >= minAspectRatio && actualAspectRatio <= maxAspectRatio,
+            context + ": " + size + "x" + size + " visible alpha aspect ratio " + Math.Round(actualAspectRatio, 2) + " (" + visibleWidth + "x" + visibleHeight + " px) is outside expected 57.2/37.2 ratio (" + Math.Round(expectedAspectRatio, 2) + ", range " + Math.Round(minAspectRatio, 2) + "-" + Math.Round(maxAspectRatio, 2) + " allowing " + rasterRoundingPx + " px rounding per dimension).");
     }
 
     private static void AssertAppIconSource(Window window, Image appIconImage, string context)
