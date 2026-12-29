@@ -65,7 +65,9 @@ internal static class WindowChromeSuite
             Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
             Button systemMenuBtn = RequireTemplatePart<Button>(window, "PART_SystemMenuButton");
             Image appIconImage = RequireTemplatePart<Image>(window, "TitleBarAppIconImage");
+            DockPanel titleHost = RequireTemplatePart<DockPanel>(window, "PART_TitleHost");
             TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
+            TextBlock versionText = RequireTemplatePart<TextBlock>(window, "PART_TitleVersionTextBlock");
             Button themeToggleBtn = RequireTemplatePart<Button>(window, "PART_ThemeToggleButton");
             System.Windows.Shapes.Path themeGlyph = RequireTemplatePart<System.Windows.Shapes.Path>(window, "ThemeToggleGlyphPath");
             Button minimizeBtn = RequireTemplatePart<Button>(window, "PART_MinimizeButton");
@@ -81,11 +83,26 @@ internal static class WindowChromeSuite
             TestAssert.Equal(new Thickness(1), outerBorder.BorderThickness);
             TestAssert.True(outerBorder.Child is AdornerDecorator, "WindowOuterBorder must wrap title bar and content in an AdornerDecorator so caption focus visuals render.");
             AssertActualHeight(titleBar, 36.0, "TitleBarBorder");
-            TestAssert.Equal("Oracle Tracer", titleText.Text);
+            TestAssert.Equal("Advanced Oracle Tracer", window.Title);
+            TestAssert.Equal("Advanced Oracle Tracer", titleText.Text);
+            TestAssert.Equal("v1.0.0", WindowChromeBehavior.GetTitleVersionText(window));
+            TestAssert.Equal("v1.0.0", versionText.Text);
+            TestAssert.Equal(Visibility.Visible, versionText.Visibility);
+            TestAssert.True(versionText.Text.IndexOf('+') < 0, "Title bar version must omit any commit/build suffix.");
+            TestAssert.True(versionText.FontSize < titleText.FontSize, "Title bar version must use a smaller font size than the main title.");
+            TestAssert.Equal(FontWeights.SemiBold, titleText.FontWeight);
+            TestAssert.Equal(FontWeights.Normal, versionText.FontWeight);
+            TestAssert.True(versionText.Background is null && versionText.Effect is null && !(versionText.Foreground is GradientBrush),
+                "Title bar version must render as plain text without badges, glow, or gradients.");
+            TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(titleHost), "Title host must stay caption hit-testable for native dragging, double-click, and system menu.");
             TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(titleText), "Title text must stay caption hit-testable for native dragging, double-click, and system menu.");
+            TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(versionText), "Title version text must stay caption hit-testable for native dragging, double-click, and system menu.");
             AssertAppIconWiring(window, appIconImage, "MainWindow");
             AssertAppIconFit(titleBar, systemMenuBtn, appIconImage, titleText, "MainWindow");
+            AssertTitleVersionFit(titleBar, titleText, versionText, themeToggleBtn, "MainWindow");
+            double titleWidthAtDefault = titleText.ActualWidth;
             AssertDesktopAssemblyMetadata();
+            TestAssert.True(window.Content is Grid, "MainWindow must keep its main workspace Grid content.");
 
             // Theme toggle button before window caption buttons (#56).
             TestAssert.Equal(Visibility.Visible, themeToggleBtn.Visibility);
@@ -122,13 +139,19 @@ internal static class WindowChromeSuite
             AssertActualWidth(maximizeRestoreBtn, 46.0, "PART_MaximizeRestoreButton at minimum window size");
             AssertActualWidth(closeBtn, 46.0, "PART_CloseButton at minimum window size");
             TestAssert.True(titleText.ActualWidth > 0, "Title text must remain visible at minimum window width.");
-            TestAssert.Equal("Oracle Tracer", titleText.Text);
+            TestAssert.True(titleText.ActualWidth >= titleWidthAtDefault - 1.0, "Main title must fit without trimming at minimum window width.");
+            TestAssert.Equal("Advanced Oracle Tracer", titleText.Text);
+            TestAssert.Equal("v1.0.0", versionText.Text);
+            TestAssert.Equal(Visibility.Visible, versionText.Visibility);
             AssertAppIconWiring(window, appIconImage, "MainWindow at minimum window size");
             AssertAppIconFit(titleBar, systemMenuBtn, appIconImage, titleText, "MainWindow at minimum window size");
+            AssertTitleVersionFit(titleBar, titleText, versionText, themeToggleBtn, "MainWindow at minimum window size");
 
             ToolbarView? toolbar = FindLogicalDescendant<ToolbarView>(window);
             TestAssert.True(toolbar is not null, "MainWindow must keep ToolbarView.");
             TestAssert.True(!ContainsLogicalText(toolbar!, "Oracle Tracer"), "Duplicate Oracle Tracer name must be removed from ToolbarView for #55.");
+            TestAssert.True(!ContainsLogicalText(toolbar!, "Advanced Oracle Tracer"), "Duplicate Advanced Oracle Tracer name must not appear in ToolbarView.");
+            TestAssert.True(!ContainsLogicalText(toolbar!, "v1.0.0"), "App version must not be duplicated in ToolbarView.");
             TestAssert.True(!ContainsPathData(toolbar!, Application.Current.Resources["IconPulse"]), "Duplicate IconPulse icon must be removed from ToolbarView for #55.");
         }
         finally
@@ -455,6 +478,8 @@ internal static class WindowChromeSuite
         AssertBrushHex(dark["TitleBarCloseHoverBgBrush"], "#C42B1C", "Dark TitleBarCloseHoverBgBrush");
         AssertBrushHex(light["TitleBarCloseHoverFgBrush"], "#FFFFFF", "Light TitleBarCloseHoverFgBrush");
         AssertBrushHex(dark["TitleBarCloseHoverFgBrush"], "#FFFFFF", "Dark TitleBarCloseHoverFgBrush");
+        AssertSubduedReadableVersionBrush(light, "Light");
+        AssertSubduedReadableVersionBrush(dark, "Dark");
 
         // Verify shared style triggers for hover, pressed, red close hover, and inactive state.
         var captionStyle = Application.Current.Resources["TitleBarCaptionButtonStyle"] as Style
@@ -554,6 +579,8 @@ internal static class WindowChromeSuite
         TestAssert.Equal(SizeToContent.Height, dialog.SizeToContent);
         TestAssert.Equal(WindowStartupLocation.CenterOwner, dialog.WindowStartupLocation);
         TestAssert.Equal(expectedTitle, dialog.Title);
+        TestAssert.True(expectedTitle.IndexOf("v1.0.0", StringComparison.OrdinalIgnoreCase) < 0, expectedTitle + " must not include app version.");
+        TestAssert.Equal(string.Empty, WindowChromeBehavior.GetTitleVersionText(dialog));
         TestAssert.True(!WindowChromeBehavior.GetShowThemeToggle(dialog), expectedTitle + " must not show MainWindow's theme toggle button.");
 
         LayoutWindowTemplate(dialog, width, double.PositiveInfinity);
@@ -561,6 +588,7 @@ internal static class WindowChromeSuite
         Border titleBar = RequireTemplatePart<Border>(dialog, "TitleBarBorder");
         Button systemMenuBtn = RequireTemplatePart<Button>(dialog, "PART_SystemMenuButton");
         TextBlock titleText = RequireTemplatePart<TextBlock>(dialog, "PART_TitleTextBlock");
+        TextBlock versionText = RequireTemplatePart<TextBlock>(dialog, "PART_TitleVersionTextBlock");
         Image appIconImage = RequireTemplatePart<Image>(dialog, "TitleBarAppIconImage");
         Button themeToggleBtn = RequireTemplatePart<Button>(dialog, "PART_ThemeToggleButton");
         Button minimizeBtn = RequireTemplatePart<Button>(dialog, "PART_MinimizeButton");
@@ -569,6 +597,10 @@ internal static class WindowChromeSuite
 
         AssertActualHeight(titleBar, 36.0, expectedTitle + " TitleBarBorder");
         TestAssert.Equal(expectedTitle, titleText.Text);
+        TestAssert.Equal(string.Empty, versionText.Text);
+        TestAssert.Equal(Visibility.Collapsed, versionText.Visibility);
+        TestAssert.Equal(0.0, versionText.ActualWidth);
+        TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(versionText), expectedTitle + " version slot must remain caption hit-testable.");
         AssertAppIconWiring(dialog, appIconImage, expectedTitle);
         AssertAppIconFit(titleBar, systemMenuBtn, appIconImage, titleText, expectedTitle);
         TestAssert.Equal(Visibility.Collapsed, themeToggleBtn.Visibility);
@@ -664,6 +696,7 @@ internal static class WindowChromeSuite
         Border outerBorder = RequireTemplatePart<Border>(window, "WindowOuterBorder");
         Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
         TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
+        TextBlock versionText = RequireTemplatePart<TextBlock>(window, "PART_TitleVersionTextBlock");
         Image appIconImage = RequireTemplatePart<Image>(window, "TitleBarAppIconImage");
         Button closeBtn = RequireTemplatePart<Button>(window, "PART_CloseButton");
 
@@ -671,6 +704,9 @@ internal static class WindowChromeSuite
         AssertBrushHex(titleBar.BorderBrush, expectedDivider, context + " TitleBar.BorderBrush");
         AssertBrushHex(outerBorder.BorderBrush, expectedOuterBorder, context + " WindowOuterBorder.BorderBrush");
         AssertBrushHex(titleText.Foreground, expectedFg, context + " Title.Foreground");
+        AssertBrushHex(versionText.Foreground, expectedFg, context + " TitleVersion.Foreground");
+        AssertMinimumContrast(versionText.Foreground, titleBar.Background, 4.5, context + " TitleVersion contrast");
+        TestAssert.Equal(window is MainWindow ? Visibility.Visible : Visibility.Collapsed, versionText.Visibility);
         AssertAppIconSource(window, appIconImage, context);
         AssertBrushHex(Application.Current.TryFindResource("TitleBarAccentBrush"), expectedAccent, context + " TitleBarAccentBrush");
         AssertBrushHex(closeBtn.Foreground, expectedFg, context + " CloseButton.Foreground");
@@ -870,6 +906,76 @@ internal static class WindowChromeSuite
         string? informationalVersion = desktopAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         TestAssert.Equal("1.0.0", informationalVersion);
         TestAssert.True(informationalVersion is not null && informationalVersion.IndexOf('+') < 0, "Product version must not include a git revision suffix.");
+        TestAssert.Equal("Advanced Oracle Tracer", WindowChromeBehavior.GetApplicationTitle(desktopAssembly));
+        TestAssert.Equal("v1.0.0", WindowChromeBehavior.GetApplicationVersionText(desktopAssembly));
+        TestAssert.Equal("v1.0.0", WindowChromeBehavior.FormatVersionText("1.0.0+deadbeef"));
+        TestAssert.Equal("v2.1.0", WindowChromeBehavior.FormatVersionText("v2.1.0+abc123"));
+        TestAssert.Equal("v1.2.3-beta.1", WindowChromeBehavior.FormatVersionText(" 1.2.3-beta.1+sha "));
+        TestAssert.Equal(string.Empty, WindowChromeBehavior.FormatVersionText(null));
+        TestAssert.Equal(string.Empty, WindowChromeBehavior.FormatVersionText("   "));
+        TestAssert.Equal(string.Empty, WindowChromeBehavior.FormatVersionText("+deadbeef"));
+    }
+
+    private static void AssertTitleVersionFit(
+        Border titleBar,
+        TextBlock titleText,
+        TextBlock versionText,
+        Button themeToggleBtn,
+        string context)
+    {
+        TestAssert.True(versionText.ActualWidth > 0 && versionText.ActualHeight > 0, context + ": Title bar version must render with positive size.");
+        Rect titleInBar = titleText.TransformToAncestor(titleBar)
+            .TransformBounds(new Rect(0, 0, titleText.ActualWidth, titleText.ActualHeight));
+        Rect versionInBar = versionText.TransformToAncestor(titleBar)
+            .TransformBounds(new Rect(0, 0, versionText.ActualWidth, versionText.ActualHeight));
+        Rect toggleInBar = themeToggleBtn.TransformToAncestor(titleBar)
+            .TransformBounds(new Rect(0, 0, themeToggleBtn.ActualWidth, themeToggleBtn.ActualHeight));
+
+        double gap = versionInBar.Left - titleInBar.Right;
+        TestAssert.True(gap >= 4.0 && gap <= 12.0, context + ": Title bar version must sit beside main title (gap=" + gap + ").");
+        TestAssert.True(
+            versionInBar.Top >= -0.5 &&
+            versionInBar.Bottom <= titleBar.ActualHeight + 0.5 &&
+            versionInBar.Right <= titleBar.ActualWidth + 0.5,
+            context + ": Title bar version clipped outside TitleBarBorder: " + versionInBar + ".");
+        AssertNoRectOverlap(titleInBar, versionInBar, context + " PART_TitleTextBlock vs PART_TitleVersionTextBlock");
+        AssertNoRectOverlap(versionInBar, toggleInBar, context + " PART_TitleVersionTextBlock vs PART_ThemeToggleButton");
+    }
+
+    private static void AssertSubduedReadableVersionBrush(ResourceDictionary theme, string context)
+    {
+        double versionContrast = ComputeContrastRatio(theme["TitleBarInactiveFgBrush"], theme["TitleBarBgBrush"], context + " version");
+        double activeTitleContrast = ComputeContrastRatio(theme["TitleBarFgBrush"], theme["TitleBarBgBrush"], context + " active title");
+        TestAssert.True(versionContrast >= 4.5, context + ": Version brush must stay WCAG AA readable (>= 4.5:1), got " + versionContrast.ToString("F2") + ":1.");
+        TestAssert.True(versionContrast < activeTitleContrast, context + ": Version brush must be subdued relative to active title brush.");
+    }
+
+    private static void AssertMinimumContrast(object? foregroundValue, object? backgroundValue, double minRatio, string context)
+    {
+        double ratio = ComputeContrastRatio(foregroundValue, backgroundValue, context);
+        TestAssert.True(ratio >= minRatio, context + ": expected contrast >= " + minRatio.ToString("F2") + ":1 but got " + ratio.ToString("F2") + ":1.");
+    }
+
+    private static double ComputeContrastRatio(object? foregroundValue, object? backgroundValue, string context)
+    {
+        var fg = foregroundValue as SolidColorBrush
+            ?? throw new Exception(context + ": foreground must be SolidColorBrush.");
+        var bg = backgroundValue as SolidColorBrush
+            ?? throw new Exception(context + ": background must be SolidColorBrush.");
+        double l1 = ComputeRelativeLuminance(fg.Color);
+        double l2 = ComputeRelativeLuminance(bg.Color);
+        return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+
+    private static double ComputeRelativeLuminance(Color color)
+    {
+        static double Linearize(byte channel)
+        {
+            double s = channel / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
     }
 
     private static void AssertTitleBarNoBadgesOrGradients(DependencyObject root)

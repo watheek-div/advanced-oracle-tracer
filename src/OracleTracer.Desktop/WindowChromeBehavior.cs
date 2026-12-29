@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -34,6 +35,19 @@ public static class WindowChromeBehavior
             typeof(bool),
             typeof(WindowChromeBehavior),
             new PropertyMetadata(false));
+
+    public static readonly DependencyProperty TitleVersionTextProperty =
+        DependencyProperty.RegisterAttached(
+            "TitleVersionText",
+            typeof(string),
+            typeof(WindowChromeBehavior),
+            new PropertyMetadata(string.Empty));
+
+    public static string ApplicationTitle { get; } =
+        GetApplicationTitle(typeof(WindowChromeBehavior).Assembly);
+
+    public static string ApplicationVersionText { get; } =
+        GetApplicationVersionText(typeof(WindowChromeBehavior).Assembly);
 
     private static readonly DependencyProperty ControllerProperty =
         DependencyProperty.RegisterAttached(
@@ -80,6 +94,83 @@ public static class WindowChromeBehavior
         }
 
         element.SetValue(ShowThemeToggleProperty, value);
+    }
+
+    public static string GetTitleVersionText(DependencyObject element)
+    {
+        if (element is null)
+        {
+            throw new ArgumentNullException(nameof(element));
+        }
+
+        return (string)element.GetValue(TitleVersionTextProperty);
+    }
+
+    public static void SetTitleVersionText(DependencyObject element, string value)
+    {
+        if (element is null)
+        {
+            throw new ArgumentNullException(nameof(element));
+        }
+
+        element.SetValue(TitleVersionTextProperty, value);
+    }
+
+    internal static string GetApplicationTitle(Assembly assembly)
+    {
+        if (assembly is null)
+        {
+            throw new ArgumentNullException(nameof(assembly));
+        }
+
+        string? product = assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product?.Trim();
+        if (!string.IsNullOrWhiteSpace(product))
+        {
+            return product!;
+        }
+
+        string? title = assembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title?.Trim();
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            return title!;
+        }
+
+        return assembly.GetName().Name ?? string.Empty;
+    }
+
+    internal static string GetApplicationVersionText(Assembly assembly)
+    {
+        if (assembly is null)
+        {
+            throw new ArgumentNullException(nameof(assembly));
+        }
+
+        return FormatVersionText(
+            assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+    }
+
+    internal static string FormatVersionText(string? informationalVersion)
+    {
+        if (string.IsNullOrWhiteSpace(informationalVersion))
+        {
+            return string.Empty;
+        }
+
+        string version = informationalVersion!.Trim();
+        int plusIndex = version.IndexOf('+');
+        if (plusIndex >= 0)
+        {
+            version = version.Substring(0, plusIndex).Trim();
+        }
+
+        if (version.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return version.StartsWith("v", StringComparison.OrdinalIgnoreCase)
+            ? version
+            : "v" + version;
     }
 
     public static WindowChrome CreateWindowChrome(ResizeMode resizeMode, WindowState windowState = WindowState.Normal) =>

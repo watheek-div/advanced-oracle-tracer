@@ -604,6 +604,7 @@ internal static class DisplayVerificationSuite
         Border outerBorder = RequireTemplatePart<Border>(window, "WindowOuterBorder");
         Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
         TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
+        TextBlock versionText = RequireTemplatePart<TextBlock>(window, "PART_TitleVersionTextBlock");
         Button themeToggle = RequireTemplatePart<Button>(window, "PART_ThemeToggleButton");
         Button minBtn = RequireTemplatePart<Button>(window, "PART_MinimizeButton");
         Button maxBtn = RequireTemplatePart<Button>(window, "PART_MaximizeRestoreButton");
@@ -613,12 +614,17 @@ internal static class DisplayVerificationSuite
         TestAssert.Equal(new Thickness(expectedBorder), outerBorder.BorderThickness);
         TestAssert.True(Math.Abs(titleBar.ActualHeight - 36.0) <= 1.0, context + ": Title bar must remain 36 DIPs tall.");
         TestAssert.True(titleText.ActualWidth > 0, context + ": Title text must remain visible.");
+        TestAssert.Equal(Visibility.Visible, versionText.Visibility);
+        TestAssert.True(versionText.ActualWidth > 0, context + ": Title version text must remain visible.");
 
         Rect titleRect = GetBoundsRelativeTo(titleText, titleBar);
+        Rect versionRect = GetBoundsRelativeTo(versionText, titleBar);
         Rect toggleRect = GetBoundsRelativeTo(themeToggle, titleBar);
         Rect minRect = GetBoundsRelativeTo(minBtn, titleBar);
         Rect maxRect = GetBoundsRelativeTo(maxBtn, titleBar);
         Rect closeRect = GetBoundsRelativeTo(closeBtn, titleBar);
+        AssertNoRectOverlap(titleRect, versionRect, context + " title vs version");
+        AssertNoRectOverlap(versionRect, toggleRect, context + " version vs theme toggle");
         AssertNoRectOverlap(titleRect, toggleRect, context + " title vs theme toggle");
         AssertNoRectOverlap(toggleRect, minRect, context + " theme toggle vs minimize");
         AssertNoRectOverlap(minRect, maxRect, context + " minimize vs maximize");

@@ -187,17 +187,32 @@
                                                    SnapsToDevicePixels="True" />
                                         </Button>
 
-                                        <!-- Window Title (caption hit-testable for drag, double-click, and system menu) -->
-                                        <TextBlock x:Name="PART_TitleTextBlock"
+                                        <!-- Window Title and optional version (caption hit-testable for drag, double-click, and system menu) -->
+                                        <DockPanel x:Name="PART_TitleHost"
                                                    Grid.Column="1"
-                                                   Text="{TemplateBinding Title}"
-                                                   FontFamily="{StaticResource UiFontFamily}"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TitleBarFgBrush}"
+                                                   HorizontalAlignment="Left"
                                                    VerticalAlignment="Center"
-                                                   Margin="4,0,12,0"
-                                                   TextTrimming="CharacterEllipsis" />
+                                                   LastChildFill="True"
+                                                   Margin="4,0,12,0">
+                                            <TextBlock x:Name="PART_TitleVersionTextBlock"
+                                                       DockPanel.Dock="Right"
+                                                       Text="{Binding Path=(local:WindowChromeBehavior.TitleVersionText), RelativeSource={RelativeSource TemplatedParent}}"
+                                                       FontFamily="{StaticResource UiFontFamily}"
+                                                       FontSize="{StaticResource FontSizeCaption}"
+                                                       FontWeight="Normal"
+                                                       Foreground="{DynamicResource TitleBarInactiveFgBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="6,0,0,0" />
+
+                                            <TextBlock x:Name="PART_TitleTextBlock"
+                                                       Text="{TemplateBinding Title}"
+                                                       FontFamily="{StaticResource UiFontFamily}"
+                                                       FontSize="{StaticResource FontSizeMeta}"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TitleBarFgBrush}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
 
                                         <!-- Theme toggle button (main window only; collapsed on secondary dialogs) -->
                                         <Button x:Name="PART_ThemeToggleButton"
@@ -284,6 +299,12 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsActive" Value="False">
                             <Setter TargetName="PART_TitleTextBlock" Property="Foreground" Value="{DynamicResource TitleBarInactiveFgBrush}" />
+                        </Trigger>
+                        <Trigger Property="local:WindowChromeBehavior.TitleVersionText" Value="">
+                            <Setter TargetName="PART_TitleVersionTextBlock" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="local:WindowChromeBehavior.TitleVersionText" Value="{x:Null}">
+                            <Setter TargetName="PART_TitleVersionTextBlock" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <Trigger Property="WindowState" Value="Maximized">
                             <Setter TargetName="WindowOuterBorder" Property="BorderThickness" Value="0" />

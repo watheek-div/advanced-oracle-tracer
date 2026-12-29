@@ -32,11 +32,16 @@ internal static class ToolbarSuite
             window.ApplyTemplate();
             var titleText = window.Template?.FindName("PART_TitleTextBlock", window) as TextBlock
                 ?? throw new Exception("MainWindow title bar must retain PART_TitleTextBlock.");
+            var versionText = window.Template?.FindName("PART_TitleVersionTextBlock", window) as TextBlock
+                ?? throw new Exception("MainWindow title bar must retain PART_TitleVersionTextBlock.");
             var titleIcon = window.Template?.FindName("TitleBarAppIconImage", window) as Image
                 ?? throw new Exception("MainWindow title bar must retain TitleBarAppIconImage.");
             var systemMenuBtn = window.Template?.FindName("PART_SystemMenuButton", window) as Button
                 ?? throw new Exception("MainWindow title bar must retain PART_SystemMenuButton.");
-            TestAssert.Equal("Oracle Tracer", titleText.Text);
+            TestAssert.Equal("Advanced Oracle Tracer", window.Title);
+            TestAssert.Equal("Advanced Oracle Tracer", titleText.Text);
+            TestAssert.Equal("v1.0.0", versionText.Text);
+            TestAssert.Equal(Visibility.Visible, versionText.Visibility);
             var iconFrame = window.Icon as BitmapFrame
                 ?? throw new Exception("MainWindow must bind AppIcon.ico as a BitmapFrame.");
             var decoder = iconFrame.Decoder as IconBitmapDecoder
@@ -65,8 +70,10 @@ internal static class ToolbarSuite
             foreach (TextBlock tb in logicalTexts)
             {
                 TestAssert.True(
-                    !string.Equals(tb.Text, "Oracle Tracer", StringComparison.Ordinal),
-                    "ToolbarView must not contain duplicate 'Oracle Tracer' text.");
+                    !string.Equals(tb.Text, "Oracle Tracer", StringComparison.Ordinal) &&
+                    !string.Equals(tb.Text, "Advanced Oracle Tracer", StringComparison.Ordinal) &&
+                    !string.Equals(tb.Text, "v1.0.0", StringComparison.Ordinal),
+                    "ToolbarView must not contain duplicate branding or app version text.");
             }
 
             var visualTexts = new List<TextBlock>();
@@ -74,8 +81,10 @@ internal static class ToolbarSuite
             foreach (TextBlock tb in visualTexts)
             {
                 TestAssert.True(
-                    !string.Equals(tb.Text, "Oracle Tracer", StringComparison.Ordinal),
-                    "ToolbarView visual tree must not contain duplicate 'Oracle Tracer' text.");
+                    !string.Equals(tb.Text, "Oracle Tracer", StringComparison.Ordinal) &&
+                    !string.Equals(tb.Text, "Advanced Oracle Tracer", StringComparison.Ordinal) &&
+                    !string.Equals(tb.Text, "v1.0.0", StringComparison.Ordinal),
+                    "ToolbarView visual tree must not contain duplicate branding or app version text.");
             }
 
             var visualPaths = new List<Path>();

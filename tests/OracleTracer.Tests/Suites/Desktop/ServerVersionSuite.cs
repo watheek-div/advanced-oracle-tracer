@@ -345,7 +345,8 @@ internal static class ServerVersionSuite
             bool foundBrand = false;
             foreach (TextBlock tb in toolbarTexts)
             {
-                if (string.Equals(tb.Text, "Oracle Tracer", StringComparison.Ordinal))
+                if (string.Equals(tb.Text, "Oracle Tracer", StringComparison.Ordinal) ||
+                    string.Equals(tb.Text, "Advanced Oracle Tracer", StringComparison.Ordinal))
                 {
                     foundBrand = true;
                 }
@@ -394,7 +395,8 @@ internal static class ServerVersionSuite
             var window = new MainWindow(mainVm);
             try
             {
-                TestAssert.Equal("Oracle Tracer", window.Title);
+                TestAssert.Equal("Advanced Oracle Tracer", window.Title);
+                TestAssert.Equal("v1.0.0", WindowChromeBehavior.GetTitleVersionText(window));
                 WaitOnDispatcher(mainVm.ConnectAsync(SyntheticConnectionData.CreateSettings(), TimeSpan.FromSeconds(2)));
                 WaitOnDispatcher(mainVm.LastRefreshTask);
                 WpfStaHost.PumpDispatcher();
@@ -426,8 +428,10 @@ internal static class ServerVersionSuite
                     }
 
                     TestAssert.True(
-                        string.IsNullOrEmpty(tb.Text) || tb.Text.IndexOf("19.21.0.0.0", StringComparison.Ordinal) < 0,
-                        "Footer must not display the server version.");
+                        string.IsNullOrEmpty(tb.Text) ||
+                        (tb.Text.IndexOf("19.21.0.0.0", StringComparison.Ordinal) < 0 &&
+                         tb.Text.IndexOf("v1.0.0", StringComparison.OrdinalIgnoreCase) < 0),
+                        "Footer must not display the server version or app version.");
                 }
 
                 TestAssert.True(foundFooterStatus, "Footer must still display Connected: TESTDB (INST1).");
