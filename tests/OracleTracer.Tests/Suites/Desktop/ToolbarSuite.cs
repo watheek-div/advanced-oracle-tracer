@@ -34,13 +34,24 @@ internal static class ToolbarSuite
                 ?? throw new Exception("MainWindow title bar must retain PART_TitleTextBlock.");
             var titleIcon = window.Template?.FindName("TitleBarAppIconImage", window) as Image
                 ?? throw new Exception("MainWindow title bar must retain TitleBarAppIconImage.");
+            var systemMenuBtn = window.Template?.FindName("PART_SystemMenuButton", window) as Button
+                ?? throw new Exception("MainWindow title bar must retain PART_SystemMenuButton.");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
+            var iconFrame = window.Icon as BitmapFrame
+                ?? throw new Exception("MainWindow must bind AppIcon.ico as a BitmapFrame.");
+            var decoder = iconFrame.Decoder as IconBitmapDecoder
+                ?? throw new Exception("MainWindow must bind AppIcon.ico via IconBitmapDecoder.");
+            TestAssert.Equal(9, decoder.Frames.Count);
             TestAssert.True(
-                window.Icon is BitmapFrame iconFrame && iconFrame.Decoder is IconBitmapDecoder,
-                "MainWindow must bind AppIcon.ico via IconBitmapDecoder.");
-            TestAssert.True(
-                ReferenceEquals(titleIcon.Source, window.Icon),
-                "Title bar must retain AppIcon.ico branding.");
+                titleIcon.Source is BitmapFrame titleIconFrame &&
+                ReferenceEquals(titleIconFrame.Decoder, decoder) &&
+                ReferenceEquals(titleIconFrame, decoder.Frames[8]) &&
+                titleIconFrame.PixelWidth == 256 &&
+                titleIconFrame.PixelHeight == 256,
+                "Title bar must display the 256x256 AppIcon.ico frame from the same decoder as Window.Icon.");
+            TestAssert.Equal(32.0, titleIcon.Width);
+            TestAssert.Equal(32.0, titleIcon.Height);
+            TestAssert.Equal(36.0, systemMenuBtn.Width);
 
             ToolbarView toolbar = FindLogicalDescendant<ToolbarView>(window)
                 ?? throw new Exception("MainWindow must contain ToolbarView.");
