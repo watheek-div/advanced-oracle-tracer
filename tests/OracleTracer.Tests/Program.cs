@@ -199,6 +199,10 @@ internal static class Program
         runner.Add("Toolbar removes duplicate branding while preserving title bar branding, actions, tooltips, and export menu on STA", ToolbarSuite.TestToolbarRemovesDuplicateBrandingAndKeepsActionsTooltipsAndMenuOnSta);
         runner.Add("Toolbar handles wide, minimum-width, long-identity, narrow wrapping, and 150% DPI scaling without overlap or orphan dividers on STA", ToolbarSuite.TestToolbarResponsiveLayoutMinimumWidthLongIdentityAndDpiOnSta);
         runner.Add("Toolbar states, Light/Dark theme switching, and WCAG contrast parity stay valid on STA", ToolbarSuite.TestToolbarStatesThemeSwitchingAndContrastParityOnSta);
+        runner.Add("Display layout matrix across 100-200% DPI and min/default/maximized work areas stays clean on STA", DisplayVerificationSuite.TestIntegratedLayoutAcrossDpiAndWorkAreaSizesOnSta);
+        runner.Add("Display accessibility, focus cues, menus, popups, and plain-text hygiene hold across themes on STA", DisplayVerificationSuite.TestAccessibilityFocusMenusAndPlainTextHygieneOnSta);
+        runner.Add("Display Light and Dark contrast matrix and realized row brushes stay valid on STA", DisplayVerificationSuite.TestContrastMatrixLightAndDarkOnSta);
+        runner.Add("Dialogs handle synthetic long data, validation selection, and 100-200% DPI layout on STA", DisplayVerificationSuite.TestDialogsSyntheticLongDataAndValidationFocusAcrossDpiOnSta);
 
         return runner.RunAll();
     }
