@@ -57,9 +57,9 @@
     </Style>
 
     <Style x:Key="ToolbarPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-        <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TraceStartTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource TraceAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TraceAccentBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -76,17 +76,17 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimaryHoverBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryHoverBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TraceStartHoverBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TraceStartHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimaryPressedBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryPressedBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TraceStartPressedBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TraceStartPressedBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimaryDisabledBgBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryDisabledBorderBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource PrimaryDisabledFgBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TraceStartDisabledBgBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TraceStartDisabledBorderBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TraceStartDisabledFgBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
                         </Trigger>
                     </ControlTemplate.Triggers>

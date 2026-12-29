@@ -341,6 +341,11 @@ internal static class DisplayVerificationSuite
                 AssertResourceContrast(ctx, "ToastFgBrush", "ToastBgBrush", 4.5);
                 AssertResourceContrast(ctx, "PrimaryTextBrush", "PrimaryBrush", 4.5);
                 AssertResourceContrast(ctx, "PrimaryTextBrush", "PrimaryHoverBrush", 4.5);
+                AssertResourceContrast(ctx, "TraceStartTextBrush", "TraceAccentBrush", 4.5);
+                AssertResourceContrast(ctx, "TraceStartTextBrush", "TraceStartHoverBrush", 4.5);
+                AssertResourceContrast(ctx, "TraceStartTextBrush", "TraceStartPressedBrush", 4.5);
+                AssertResourceContrast(ctx, "TraceStartDisabledFgBrush", "TraceStartDisabledBgBrush", 4.5);
+                AssertResourceContrast(ctx, "TraceAccentBrush", "SurfaceBrush", 3.0);
                 AssertResourceContrast(ctx, "StopTextBrush", "StopBrush", 4.5);
                 AssertResourceContrast(ctx, "StopTextBrush", "StopHoverBrush", 4.5);
                 AssertResourceContrast(ctx, "ToolbarButtonFgBrush", "ToolbarButtonBgBrush", 4.5);
