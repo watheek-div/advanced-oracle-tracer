@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -12,6 +13,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -62,7 +64,7 @@ internal static class WindowChromeSuite
             Border outerBorder = RequireTemplatePart<Border>(window, "WindowOuterBorder");
             Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
             Button systemMenuBtn = RequireTemplatePart<Button>(window, "PART_SystemMenuButton");
-            System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(window, "TitleBarAppIconPath");
+            Image appIconImage = RequireTemplatePart<Image>(window, "TitleBarAppIconImage");
             TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
             Button themeToggleBtn = RequireTemplatePart<Button>(window, "PART_ThemeToggleButton");
             System.Windows.Shapes.Path themeGlyph = RequireTemplatePart<System.Windows.Shapes.Path>(window, "ThemeToggleGlyphPath");
@@ -81,7 +83,9 @@ internal static class WindowChromeSuite
             AssertActualHeight(titleBar, 36.0, "TitleBarBorder");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
             TestAssert.True(!WindowChrome.GetIsHitTestVisibleInChrome(titleText), "Title text must stay caption hit-testable for native dragging, double-click, and system menu.");
-            TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), "Title bar icon must reuse IconPulse artwork.");
+            AssertAppIconWiring(window, appIconImage, "MainWindow");
+            AssertAppIconFit(titleBar, systemMenuBtn, appIconImage, titleText, "MainWindow");
+            AssertDesktopAssemblyMetadata();
 
             // Theme toggle button before window caption buttons (#56).
             TestAssert.Equal(Visibility.Visible, themeToggleBtn.Visibility);
@@ -119,7 +123,8 @@ internal static class WindowChromeSuite
             AssertActualWidth(closeBtn, 46.0, "PART_CloseButton at minimum window size");
             TestAssert.True(titleText.ActualWidth > 0, "Title text must remain visible at minimum window width.");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
-            TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), "Title bar must retain IconPulse at minimum window width.");
+            AssertAppIconWiring(window, appIconImage, "MainWindow at minimum window size");
+            AssertAppIconFit(titleBar, systemMenuBtn, appIconImage, titleText, "MainWindow at minimum window size");
 
             ToolbarView? toolbar = FindLogicalDescendant<ToolbarView>(window);
             TestAssert.True(toolbar is not null, "MainWindow must keep ToolbarView.");
@@ -554,8 +559,9 @@ internal static class WindowChromeSuite
         LayoutWindowTemplate(dialog, width, double.PositiveInfinity);
 
         Border titleBar = RequireTemplatePart<Border>(dialog, "TitleBarBorder");
+        Button systemMenuBtn = RequireTemplatePart<Button>(dialog, "PART_SystemMenuButton");
         TextBlock titleText = RequireTemplatePart<TextBlock>(dialog, "PART_TitleTextBlock");
-        System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(dialog, "TitleBarAppIconPath");
+        Image appIconImage = RequireTemplatePart<Image>(dialog, "TitleBarAppIconImage");
         Button themeToggleBtn = RequireTemplatePart<Button>(dialog, "PART_ThemeToggleButton");
         Button minimizeBtn = RequireTemplatePart<Button>(dialog, "PART_MinimizeButton");
         Button maximizeRestoreBtn = RequireTemplatePart<Button>(dialog, "PART_MaximizeRestoreButton");
@@ -563,7 +569,8 @@ internal static class WindowChromeSuite
 
         AssertActualHeight(titleBar, 36.0, expectedTitle + " TitleBarBorder");
         TestAssert.Equal(expectedTitle, titleText.Text);
-        TestAssert.True(ReferenceEquals(appIconPath.Data, Application.Current.Resources["IconPulse"]), expectedTitle + " must reuse IconPulse.");
+        AssertAppIconWiring(dialog, appIconImage, expectedTitle);
+        AssertAppIconFit(titleBar, systemMenuBtn, appIconImage, titleText, expectedTitle);
         TestAssert.Equal(Visibility.Collapsed, themeToggleBtn.Visibility);
         TestAssert.Equal(Visibility.Collapsed, minimizeBtn.Visibility);
         TestAssert.Equal(Visibility.Collapsed, maximizeRestoreBtn.Visibility);
@@ -657,15 +664,212 @@ internal static class WindowChromeSuite
         Border outerBorder = RequireTemplatePart<Border>(window, "WindowOuterBorder");
         Border titleBar = RequireTemplatePart<Border>(window, "TitleBarBorder");
         TextBlock titleText = RequireTemplatePart<TextBlock>(window, "PART_TitleTextBlock");
-        System.Windows.Shapes.Path appIconPath = RequireTemplatePart<System.Windows.Shapes.Path>(window, "TitleBarAppIconPath");
+        Image appIconImage = RequireTemplatePart<Image>(window, "TitleBarAppIconImage");
         Button closeBtn = RequireTemplatePart<Button>(window, "PART_CloseButton");
 
         AssertBrushHex(titleBar.Background, expectedBg, context + " TitleBar.Background");
         AssertBrushHex(titleBar.BorderBrush, expectedDivider, context + " TitleBar.BorderBrush");
         AssertBrushHex(outerBorder.BorderBrush, expectedOuterBorder, context + " WindowOuterBorder.BorderBrush");
         AssertBrushHex(titleText.Foreground, expectedFg, context + " Title.Foreground");
-        AssertBrushHex(appIconPath.Stroke, expectedAccent, context + " AppIcon.Stroke");
+        AssertAppIconSource(window, appIconImage, context);
+        AssertBrushHex(Application.Current.TryFindResource("TitleBarAccentBrush"), expectedAccent, context + " TitleBarAccentBrush");
         AssertBrushHex(closeBtn.Foreground, expectedFg, context + " CloseButton.Foreground");
+    }
+
+    private static void AssertAppIconWiring(Window window, Image appIconImage, string context)
+    {
+        TestAssert.True(window.Icon is BitmapFrame, context + ": Window.Icon must be a decoded BitmapFrame from AppIcon.ico.");
+        var iconFrame = (BitmapFrame)window.Icon!;
+        var decoder = iconFrame.Decoder as IconBitmapDecoder
+            ?? throw new Exception(context + ": Window.Icon must decode via IconBitmapDecoder.");
+
+        int[] expectedSizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
+        TestAssert.Equal(expectedSizes.Length, decoder.Frames.Count);
+        var seenSizes = new HashSet<int>();
+        for (int i = 0; i < decoder.Frames.Count; i++)
+        {
+            BitmapFrame frame = decoder.Frames[i];
+            TestAssert.Equal(frame.PixelWidth, frame.PixelHeight);
+            TestAssert.True(seenSizes.Add(frame.PixelWidth), context + ": Duplicate ICO frame size " + frame.PixelWidth + ".");
+            TestAssert.Equal(32, frame.Format.BitsPerPixel);
+            byte[] corner = new byte[4];
+            frame.CopyPixels(new Int32Rect(0, 0, 1, 1), corner, 4, 0);
+            TestAssert.Equal((byte)0, corner[3]);
+            if (frame.PixelWidth >= 16 && frame.PixelWidth <= 64)
+            {
+                AssertSmallIconAlphaFootprint(frame, context);
+            }
+        }
+
+        foreach (int size in expectedSizes)
+        {
+            TestAssert.True(seenSizes.Contains(size), context + ": AppIcon.ico is missing " + size + "x" + size + " frame.");
+        }
+
+        AssertAppIconSource(window, appIconImage, context);
+        TestAssert.Equal(32.0, appIconImage.Width);
+        TestAssert.Equal(32.0, appIconImage.Height);
+        TestAssert.Equal(Stretch.Uniform, appIconImage.Stretch);
+        TestAssert.Equal(HorizontalAlignment.Center, appIconImage.HorizontalAlignment);
+        TestAssert.Equal(VerticalAlignment.Center, appIconImage.VerticalAlignment);
+        TestAssert.Equal(BitmapScalingMode.HighQuality, RenderOptions.GetBitmapScalingMode(appIconImage));
+        TestAssert.True(appIconImage.Effect is null, context + ": Title bar icon must not apply glow or shadow effects.");
+    }
+
+    private static void AssertSmallIconAlphaFootprint(BitmapFrame frame, string context)
+    {
+        int size = frame.PixelWidth;
+        int stride = size * 4;
+        byte[] pixels = new byte[stride * size];
+        frame.CopyPixels(pixels, stride, 0);
+
+        int last = size - 1;
+        TestAssert.Equal((byte)0, pixels[3]);
+        TestAssert.Equal((byte)0, pixels[(last * 4) + 3]);
+        TestAssert.Equal((byte)0, pixels[(last * stride) + 3]);
+        TestAssert.Equal((byte)0, pixels[(last * stride) + (last * 4) + 3]);
+
+        const byte visibleAlphaThreshold = 16;
+        int minX = size;
+        int minY = size;
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = 0; y < size; y++)
+        {
+            int rowOffset = y * stride;
+            for (int x = 0; x < size; x++)
+            {
+                if (pixels[rowOffset + (x * 4) + 3] > visibleAlphaThreshold)
+                {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        TestAssert.True(maxX >= minX && maxY >= minY, context + ": " + size + "x" + size + " ICO frame has no visible pixels.");
+
+        int visibleWidth = (maxX - minX) + 1;
+        int visibleHeight = (maxY - minY) + 1;
+        // AppIcon.Small.svg preserves the original 57.2x37.2 pill geometry inside viewBox="3 3 58 58".
+        // Allow up to 1.9 px total raster rounding per dimension across antialiased edges at small sizes (16-64 px).
+        const double viewBoxSize = 58.0;
+        const double artworkWidth = 57.2;
+        const double artworkHeight = 37.2;
+        const double rasterRoundingPx = 1.9;
+        double expectedWidth = size * (artworkWidth / viewBoxSize);
+        double expectedHeight = size * (artworkHeight / viewBoxSize);
+        double minWidth = expectedWidth - rasterRoundingPx;
+        double maxWidth = Math.Min(size, expectedWidth + rasterRoundingPx);
+        double minHeight = expectedHeight - rasterRoundingPx;
+        double maxHeight = Math.Min(size, expectedHeight + rasterRoundingPx);
+        double expectedAspectRatio = artworkWidth / artworkHeight;
+        double minAspectRatio = minWidth / maxHeight;
+        double maxAspectRatio = maxWidth / minHeight;
+        double actualAspectRatio = (double)visibleWidth / visibleHeight;
+
+        TestAssert.True(
+            visibleWidth >= minWidth,
+            context + ": " + size + "x" + size + " visible alpha width " + visibleWidth + " px is below expected 57.2/58 footprint (" + Math.Round(expectedWidth, 2) + " px, min " + Math.Round(minWidth, 2) + " px with " + rasterRoundingPx + " px rounding tolerance).");
+        TestAssert.True(
+            visibleHeight >= minHeight && visibleHeight <= maxHeight,
+            context + ": " + size + "x" + size + " visible alpha height " + visibleHeight + " px is outside expected 37.2/58 footprint (" + Math.Round(expectedHeight, 2) + " px, range " + Math.Round(minHeight, 2) + "-" + Math.Round(maxHeight, 2) + " px with " + rasterRoundingPx + " px rounding tolerance).");
+        TestAssert.True(
+            actualAspectRatio >= minAspectRatio && actualAspectRatio <= maxAspectRatio,
+            context + ": " + size + "x" + size + " visible alpha aspect ratio " + Math.Round(actualAspectRatio, 2) + " (" + visibleWidth + "x" + visibleHeight + " px) is outside expected 57.2/37.2 ratio (" + Math.Round(expectedAspectRatio, 2) + ", range " + Math.Round(minAspectRatio, 2) + "-" + Math.Round(maxAspectRatio, 2) + " allowing " + rasterRoundingPx + " px rounding per dimension).");
+    }
+
+    private static void AssertAppIconSource(Window window, Image appIconImage, string context)
+    {
+        TestAssert.True(window.Icon is BitmapFrame, context + ": Window.Icon must be a decoded BitmapFrame from AppIcon.ico.");
+        var iconFrame = (BitmapFrame)window.Icon!;
+        var decoder = iconFrame.Decoder as IconBitmapDecoder
+            ?? throw new Exception(context + ": Window.Icon must decode via IconBitmapDecoder.");
+        TestAssert.Equal(9, decoder.Frames.Count);
+        BitmapFrame largeFrame = decoder.Frames[8];
+        TestAssert.Equal(256, largeFrame.PixelWidth);
+        TestAssert.Equal(256, largeFrame.PixelHeight);
+
+        TestAssert.True(appIconImage.Source is BitmapFrame, context + ": TitleBarAppIconImage.Source must be a decoded BitmapFrame.");
+        var displayedFrame = (BitmapFrame)appIconImage.Source!;
+        TestAssert.True(ReferenceEquals(displayedFrame.Decoder, decoder), context + ": TitleBarAppIconImage must use the same embedded AppIcon.ico decoder as Window.Icon.");
+        TestAssert.True(ReferenceEquals(displayedFrame, largeFrame), context + ": TitleBarAppIconImage must bind the 256x256 frame (Frames[8]) from AppIcon.ico.");
+        TestAssert.Equal(256, displayedFrame.PixelWidth);
+        TestAssert.Equal(256, displayedFrame.PixelHeight);
+        TestAssert.Equal(16, iconFrame.PixelWidth);
+        TestAssert.Equal(16, iconFrame.PixelHeight);
+        TestAssert.True(!ReferenceEquals(appIconImage.Source, window.Icon), context + ": TitleBarAppIconImage must not upscale the default 16px Window.Icon frame.");
+    }
+
+    private static void AssertAppIconFit(
+        Border titleBar,
+        Button systemMenuBtn,
+        Image appIconImage,
+        TextBlock titleText,
+        string context)
+    {
+        AssertActualWidth(systemMenuBtn, 36.0, context + " PART_SystemMenuButton");
+        AssertActualWidth(appIconImage, 32.0, context + " TitleBarAppIconImage");
+        AssertActualHeight(appIconImage, 32.0, context + " TitleBarAppIconImage");
+        TestAssert.True(
+            systemMenuBtn.ActualHeight >= appIconImage.ActualHeight - 0.5,
+            context + ": PART_SystemMenuButton height (" + systemMenuBtn.ActualHeight + ") must accommodate 32 DIP icon (" + appIconImage.ActualHeight + ").");
+
+        Rect iconInBtn = appIconImage.TransformToAncestor(systemMenuBtn)
+            .TransformBounds(new Rect(0, 0, appIconImage.ActualWidth, appIconImage.ActualHeight));
+        TestAssert.True(
+            iconInBtn.Left >= -0.5 &&
+            iconInBtn.Top >= -0.5 &&
+            iconInBtn.Right <= systemMenuBtn.ActualWidth + 0.5 &&
+            iconInBtn.Bottom <= systemMenuBtn.ActualHeight + 0.5,
+            context + ": TitleBarAppIconImage clipped outside PART_SystemMenuButton (" + systemMenuBtn.ActualWidth + "x" + systemMenuBtn.ActualHeight + "): " + iconInBtn + ".");
+
+        double centerDeltaX = Math.Abs((iconInBtn.Left + iconInBtn.Width / 2.0) - (systemMenuBtn.ActualWidth / 2.0));
+        double centerDeltaY = Math.Abs((iconInBtn.Top + iconInBtn.Height / 2.0) - (systemMenuBtn.ActualHeight / 2.0));
+        TestAssert.True(
+            centerDeltaX <= 1.0 && centerDeltaY <= 1.0,
+            context + ": TitleBarAppIconImage must remain centered inside PART_SystemMenuButton (delta=" + centerDeltaX + "," + centerDeltaY + ").");
+
+        Rect iconInBar = appIconImage.TransformToAncestor(titleBar)
+            .TransformBounds(new Rect(0, 0, appIconImage.ActualWidth, appIconImage.ActualHeight));
+        Rect btnInBar = systemMenuBtn.TransformToAncestor(titleBar)
+            .TransformBounds(new Rect(0, 0, systemMenuBtn.ActualWidth, systemMenuBtn.ActualHeight));
+        Rect titleInBar = titleText.TransformToAncestor(titleBar)
+            .TransformBounds(new Rect(0, 0, titleText.ActualWidth, titleText.ActualHeight));
+
+        TestAssert.True(
+            iconInBar.Left >= -0.5 &&
+            iconInBar.Top >= -0.5 &&
+            iconInBar.Right <= titleBar.ActualWidth + 0.5 &&
+            iconInBar.Bottom <= titleBar.ActualHeight + 0.5,
+            context + ": TitleBarAppIconImage clipped outside TitleBarBorder (" + titleBar.ActualWidth + "x" + titleBar.ActualHeight + "): " + iconInBar + ".");
+
+        TestAssert.True(titleText.ActualWidth > 0, context + ": Title text must remain visible beside the enlarged icon.");
+        AssertNoRectOverlap(btnInBar, titleInBar, context + " PART_SystemMenuButton vs PART_TitleTextBlock");
+        AssertNoRectOverlap(iconInBar, titleInBar, context + " TitleBarAppIconImage vs PART_TitleTextBlock");
+    }
+
+    private static void AssertNoRectOverlap(Rect a, Rect b, string context)
+    {
+        Rect overlap = Rect.Intersect(a, b);
+        TestAssert.True(
+            overlap.IsEmpty || overlap.Width <= 0.5 || overlap.Height <= 0.5,
+            context + " overlap detected: " + a + " vs " + b + ".");
+    }
+
+    private static void AssertDesktopAssemblyMetadata()
+    {
+        Assembly desktopAssembly = typeof(MainWindow).Assembly;
+        TestAssert.Equal("Advanced Oracle Tracer", desktopAssembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product);
+        TestAssert.Equal("Advanced Oracle Tracer", desktopAssembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title);
+        string? description = desktopAssembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description;
+        TestAssert.True(!string.IsNullOrWhiteSpace(description), "Desktop assembly must define a non-empty Description.");
+        TestAssert.Equal("1.0.0.0", desktopAssembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version);
+        string? informationalVersion = desktopAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        TestAssert.Equal("1.0.0", informationalVersion);
+        TestAssert.True(informationalVersion is not null && informationalVersion.IndexOf('+') < 0, "Product version must not include a git revision suffix.");
     }
 
     private static void AssertTitleBarNoBadgesOrGradients(DependencyObject root)

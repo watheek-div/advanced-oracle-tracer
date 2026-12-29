@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using OracleTracer.Connection;
@@ -31,12 +32,26 @@ internal static class ToolbarSuite
             window.ApplyTemplate();
             var titleText = window.Template?.FindName("PART_TitleTextBlock", window) as TextBlock
                 ?? throw new Exception("MainWindow title bar must retain PART_TitleTextBlock.");
-            var titleIcon = window.Template?.FindName("TitleBarAppIconPath", window) as Path
-                ?? throw new Exception("MainWindow title bar must retain TitleBarAppIconPath.");
+            var titleIcon = window.Template?.FindName("TitleBarAppIconImage", window) as Image
+                ?? throw new Exception("MainWindow title bar must retain TitleBarAppIconImage.");
+            var systemMenuBtn = window.Template?.FindName("PART_SystemMenuButton", window) as Button
+                ?? throw new Exception("MainWindow title bar must retain PART_SystemMenuButton.");
             TestAssert.Equal("Oracle Tracer", titleText.Text);
+            var iconFrame = window.Icon as BitmapFrame
+                ?? throw new Exception("MainWindow must bind AppIcon.ico as a BitmapFrame.");
+            var decoder = iconFrame.Decoder as IconBitmapDecoder
+                ?? throw new Exception("MainWindow must bind AppIcon.ico via IconBitmapDecoder.");
+            TestAssert.Equal(9, decoder.Frames.Count);
             TestAssert.True(
-                ReferenceEquals(titleIcon.Data, Application.Current.Resources["IconPulse"]),
-                "Title bar must retain IconPulse branding.");
+                titleIcon.Source is BitmapFrame titleIconFrame &&
+                ReferenceEquals(titleIconFrame.Decoder, decoder) &&
+                ReferenceEquals(titleIconFrame, decoder.Frames[8]) &&
+                titleIconFrame.PixelWidth == 256 &&
+                titleIconFrame.PixelHeight == 256,
+                "Title bar must display the 256x256 AppIcon.ico frame from the same decoder as Window.Icon.");
+            TestAssert.Equal(32.0, titleIcon.Width);
+            TestAssert.Equal(32.0, titleIcon.Height);
+            TestAssert.Equal(36.0, systemMenuBtn.Width);
 
             ToolbarView toolbar = FindLogicalDescendant<ToolbarView>(window)
                 ?? throw new Exception("MainWindow must contain ToolbarView.");

@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-preview-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Oracle Tracer — مقارنة أيقونة النبض</title>
+  <style>
+    :root {
+      --canvas: #f4f7fa;
+      --surface: #ffffff;
+      --surface-subtle: #eaf0f5;
+      --surface-hover: #f7fafc;
+      --border: #d4dfe9;
+      --border-strong: #b6c5d4;
+      --navy: #0f2236;
+      --navy-secondary: #2c435b;
+      --muted: #5a6f84;
+      --accent: #0e7c7b;
+      --accent-hover: #0a6160;
+      --accent-tint: #e6f3f3;
+
+      --preview-bg: #ffffff;
+      --preview-border: #d4dfe9;
+      --preview-divider: #e7eef4;
+      --preview-row-border: #d4dfe9;
+
+      --win-bar-bg: #f3f6f9;
+      --win-bar-fg: #1b2838;
+      --win-bar-muted: #5b6d80;
+      --win-bar-border: #d0dae4;
+      --win-body-bg: #ffffff;
+
+      --font-sans: "Segoe UI", Tahoma, Arial, sans-serif;
+      --radius-lg: 10px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    html[data-preview-theme="dark"] {
+      --preview-bg: #1e242c;
+      --preview-border: #333e4b;
+      --preview-divider: #2c3642;
+      --preview-row-border: #303a46;
+
+      --win-bar-bg: #1e242c;
+      --win-bar-fg: #f0f4f8;
+      --win-bar-muted: #a6b4c3;
+      --win-bar-border: #333e4b;
+      --win-body-bg: #161b22;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--canvas);
+      color: var(--navy);
+      font-family: var(--font-sans);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    .variant-row:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Compact Header */
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .header-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--navy);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-en {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      unicode-bidi: isolate;
+    }
+
+    /* Segmented Light/Dark Toggle */
+    .theme-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .theme-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-subtle);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--navy-secondary);
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--navy);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--surface);
+      color: var(--navy);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+
+    .seg-chip {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid rgba(15, 34, 54, 0.28);
+      flex-shrink: 0;
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 368px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* Comparison Table Card */
+    .table-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+    }
+
+    .compare-table thead th {
+      height: 36px;
+      padding: 0 6px;
+      background-color: var(--surface-subtle);
+      color: var(--navy-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .compare-table thead th.col-num {
+      width: 48px;
+    }
+
+    .compare-table thead th.col-name {
+      text-align: start;
+      padding-inline: 10px;
+    }
+
+    .compare-table thead th.col-92 {
+      width: 132px;
+      border-inline-start: 1px solid var(--border);
+    }
+
+    .compare-table thead th.col-16 {
+      width: 68px;
+      border-inline-start: 1px solid var(--border);
+    }
+
+    .compare-table thead th.col-24 {
+      width: 76px;
+    }
+
+    .compare-table thead th.col-32 {
+      width: 88px;
+    }
+
+    .compare-table thead th.col-48 {
+      width: 104px;
+    }
+
+    .th-num {
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+    }
+
+    /* Table Rows */
+    .variant-row {
+      cursor: pointer;
+    }
+
+    .variant-row td {
+      height: 96px;
+      padding: 1px 4px;
+      vertical-align: middle;
+      border-top: 1px solid transparent;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .variant-row:last-child td {
+      border-bottom-color: transparent;
+    }
+
+    .variant-row td.col-num {
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      background-color: var(--surface);
+      border-inline-start: 3px solid transparent;
+    }
+
+    .variant-row td.col-name {
+      text-align: start;
+      padding-inline: 10px;
+      background-color: var(--surface);
+    }
+
+    .variant-name {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--navy);
+      line-height: 1.3;
+    }
+
+    .variant-row:hover td.col-num,
+    .variant-row:hover td.col-name {
+      background-color: var(--surface-hover);
+    }
+
+    .variant-row td.icon-cell {
+      background-color: var(--preview-bg);
+      border-bottom-color: var(--preview-row-border);
+      text-align: center;
+    }
+
+    .variant-row:last-child td.icon-cell {
+      border-bottom-color: transparent;
+    }
+
+    .variant-row td.col-92 {
+      border-inline-start: 1px solid var(--border);
+    }
+
+    .variant-row td.col-16 {
+      border-inline-start: 1px solid var(--preview-divider);
+    }
+
+    .variant-row td.col-24,
+    .variant-row td.col-32,
+    .variant-row td.col-48 {
+      border-inline-start: 1px solid transparent;
+    }
+
+    .icon-frame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
+    .icon-frame svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* Selected Row State */
+    .variant-row[aria-selected="true"] td.col-num,
+    .variant-row[aria-selected="true"] td.col-name {
+      background-color: var(--accent-tint);
+    }
+
+    .variant-row[aria-selected="true"] td.col-num {
+      color: var(--accent);
+      border-inline-start-color: var(--accent);
+    }
+
+    .variant-row[aria-selected="true"] td {
+      border-top-color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .variant-row[aria-selected="true"]:last-child td {
+      border-bottom-color: var(--accent);
+    }
+
+    /* Selected Design Inspector */
+    .inspector-panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .inspector-stage {
+      width: 100%;
+      height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--preview-bg);
+      border: 1px solid var(--preview-border);
+      border-radius: var(--radius-md);
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .inspector-stage svg {
+      width: 180px;
+      height: 180px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .inspector-head {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .inspector-kicker {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inspector-title {
+      margin: 0;
+      font-size: 18.5px;
+      font-weight: 600;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+
+    .inspector-desc {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--navy-secondary);
+      line-height: 1.45;
+    }
+
+    .inspector-block {
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .block-label {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    /* Geometry Spec Strip */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .spec-item {
+      padding: 4px 8px;
+      background-color: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .spec-key {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .spec-val {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+      text-align: start;
+    }
+
+    /* Palette Swatches */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .swatch-card {
+      padding: 5px 6px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .swatch-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch-box {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      border: 1px solid rgba(15, 34, 54, 0.16);
+      flex-shrink: 0;
+    }
+
+    .swatch-role {
+      font-size: 11.5px;
+      color: var(--navy-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .swatch-hex {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+      text-align: start;
+    }
+
+    /* Windows Titlebar Mock */
+    .win-frame {
+      border: 1px solid var(--win-bar-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      direction: ltr;
+      transition: border-color 120ms ease;
+    }
+
+    .win-titlebar {
+      height: 36px;
+      padding: 0 0 0 11px;
+      background-color: var(--win-bar-bg);
+      color: var(--win-bar-fg);
+      border-bottom: 1px solid var(--win-bar-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .win-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .win-title-icon {
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .win-title-icon svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .win-title-text {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--win-bar-fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .win-controls {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      flex-shrink: 0;
+    }
+
+    .win-ctrl {
+      width: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--win-bar-muted);
+    }
+
+    .win-ctrl svg {
+      width: 10px;
+      height: 10px;
+      display: block;
+    }
+
+    .win-body-stub {
+      height: 12px;
+      background-color: var(--win-body-bg);
+      transition: background-color 120ms ease;
+    }
+
+    /* Download Action */
+    .download-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .download-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background-color: var(--accent);
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .download-btn:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .download-btn svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .download-status {
+      margin: 0;
+      min-height: 16px;
+      font-size: 11.5px;
+      color: var(--accent);
+      text-align: center;
+      unicode-bidi: isolate;
+    }
+
+    /* Compact Desktop */
+    @media (max-width: 1140px) {
+      .compare-table thead th.col-92 {
+        width: 116px;
+      }
+
+      .compare-table thead th.col-16 {
+        width: 52px;
+      }
+
+      .compare-table thead th.col-24 {
+        width: 58px;
+      }
+
+      .compare-table thead th.col-32 {
+        width: 66px;
+      }
+
+      .compare-table thead th.col-48 {
+        width: 78px;
+      }
+    }
+
+    /* Tablet Stack */
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .palette-grid {
+        max-width: 420px;
+      }
+
+      .spec-grid {
+        max-width: 420px;
+      }
+    }
+
+    /* Compact Phone (including 360px) */
+    @media (max-width: 560px) {
+      .app-shell {
+        padding: 10px 8px 16px;
+        gap: 10px;
+      }
+
+      .page-title {
+        font-size: 18px;
+      }
+
+      .header-title-group {
+        gap: 6px;
+      }
+
+      .compare-table thead th {
+        height: 32px;
+        padding: 0 2px;
+        font-size: 10.5px;
+      }
+
+      .compare-table thead th.col-num {
+        width: 32px;
+      }
+
+      .compare-table thead th.col-name {
+        padding-inline: 6px;
+      }
+
+      .compare-table thead th.col-92 {
+        width: 96px;
+      }
+
+      .compare-table thead th.col-16 {
+        width: 34px;
+      }
+
+      .compare-table thead th.col-32 {
+        width: 46px;
+      }
+
+      .compare-table th.col-24,
+      .compare-table td.col-24,
+      .compare-table th.col-48,
+      .compare-table td.col-48 {
+        display: none;
+      }
+
+      .variant-row td {
+        height: 96px;
+        padding: 1px 2px;
+      }
+
+      .variant-row td.col-num {
+        font-size: 11.5px;
+      }
+
+      .variant-row td.col-name {
+        padding-inline: 6px;
+      }
+
+      .variant-name {
+        font-size: 12.5px;
+        line-height: 1.3;
+      }
+
+      .inspector-panel {
+        padding: 14px;
+        gap: 12px;
+      }
+
+      .palette-grid,
+      .spec-grid {
+        max-width: none;
+      }
+
+      .swatch-card {
+        padding: 6px 5px;
+      }
+
+      .swatch-hex {
+        font-size: 10.5px;
+      }
+
+      .win-ctrl {
+        width: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="page-header">
+      <div class="header-title-group">
+        <h1 class="page-title">مقارنة أيقونة النبض</h1>
+        <span class="brand-en" dir="ltr">Advanced Oracle Tracer</span>
+      </div>
+
+      <div class="theme-control">
+        <span class="theme-label">خلفية المعاينة</span>
+        <div class="segmented-group" id="theme-switch" role="group" aria-label="تبديل خلفية معاينة جميع الأيقونات">
+          <button type="button" class="seg-btn" data-theme="light" aria-pressed="true">
+            <span class="seg-chip" style="background-color:#ffffff;"></span>
+            <span>فاتح</span>
+          </button>
+          <button type="button" class="seg-btn" data-theme="dark" aria-pressed="false">
+            <span class="seg-chip" style="background-color:#1e242c;"></span>
+            <span>داكن</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="table-card" aria-label="جدول مقارنة النسخ الست">
+        <table class="compare-table" role="grid" aria-label="مقارنة ست نسخ من أيقونة النبض">
+          <thead>
+            <tr role="row">
+              <th role="columnheader" scope="col" class="col-num">#</th>
+              <th role="columnheader" scope="col" class="col-name">النسخة</th>
+              <th role="columnheader" scope="col" class="col-92"><span class="th-num" dir="ltr">92px</span></th>
+              <th role="columnheader" scope="col" class="col-16"><span class="th-num" dir="ltr">16px</span></th>
+              <th role="columnheader" scope="col" class="col-24"><span class="th-num" dir="ltr">24px</span></th>
+              <th role="columnheader" scope="col" class="col-32"><span class="th-num" dir="ltr">32px</span></th>
+              <th role="columnheader" scope="col" class="col-48"><span class="th-num" dir="ltr">48px</span></th>
+            </tr>
+          </thead>
+          <tbody id="compare-tbody"></tbody>
+        </table>
+      </section>
+
+      <aside class="inspector-panel" aria-labelledby="inspector-title">
+        <div class="inspector-stage" id="inspector-stage" role="img" aria-label="معاينة التصميم المختار بحجم 180 بكسل"></div>
+
+        <div class="inspector-head">
+          <div class="inspector-kicker">
+            <span id="inspector-number" dir="ltr">01 / 06</span>
+            <span>التصميم المختار</span>
+          </div>
+          <h2 class="inspector-title" id="inspector-title">الأصلية</h2>
+          <p class="inspector-desc" id="inspector-desc"></p>
+        </div>
+
+        <div class="inspector-block">
+          <h3 class="block-label">المتغيرات الهندسية</h3>
+          <div class="spec-grid">
+            <div class="spec-item">
+              <span class="spec-key">الإطار</span>
+              <span class="spec-val" id="spec-frame" dir="ltr">y=16 h=32 rx=16</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-key">سماكة النبض</span>
+              <span class="spec-val" id="spec-stroke" dir="ltr">stroke-width 3.2</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-block">
+          <h3 class="block-label">الألوان</h3>
+          <div class="palette-grid" id="inspector-palette" aria-label="ألوان الأيقونة المختارة"></div>
+        </div>
+
+        <div class="inspector-block">
+          <h3 class="block-label">شريط عنوان Windows</h3>
+          <div class="win-frame" aria-label="محاكاة شريط عنوان Windows">
+            <div class="win-titlebar">
+              <div class="win-title-left">
+                <div class="win-title-icon" id="win-title-icon" aria-hidden="true"></div>
+                <span class="win-title-text">Advanced Oracle Tracer</span>
+              </div>
+              <div class="win-controls" aria-hidden="true">
+                <span class="win-ctrl">
+                  <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">
+                    <line x1="1" y1="5" x2="9" y2="5"/>
+                  </svg>
+                </span>
+                <span class="win-ctrl">
+                  <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">
+                    <rect x="1.5" y="1.5" width="7" height="7"/>
+                  </svg>
+                </span>
+                <span class="win-ctrl">
+                  <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">
+                    <line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/>
+                    <line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/>
+                  </svg>
+                </span>
+              </div>
+            </div>
+            <div class="win-body-stub" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="inspector-block download-row">
+          <button type="button" class="download-btn" id="download-btn">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2.5v7.5"/>
+              <path d="M5 7.5L8 10.5l3-3"/>
+              <path d="M3 13h10"/>
+            </svg>
+            <span>تنزيل ملف SVG مستقل</span>
+          </button>
+          <p class="download-status" id="download-status" role="status" aria-live="polite"></p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var FRAME_COLOR = "#C74634";
+      var FRAME_STROKE = "5.2";
+      var PULSE_PATH = "M15 32h8l3.5-9 5 18 4.5-14 3.5 5H46";
+      var BLUE_PULSE = "#0EA5E9";
+      var BLUE_END = "#38BDF8";
+      var TEAL_PULSE = "#14B8A6";
+      var TEAL_END = "#4DE0BB";
+      var TABLE_SIZES = [92, 16, 24, 32, 48];
+
+      var VARIANTS = [
+        {
+          id: "01",
+          slug: "original",
+          nameAr: "الأصلية",
+          description: "النسخة المرجعية الأصلية: إطار قرمزي بارتفاع 32، ونبض أزرق بسماكة 3.2 ينتهي بنقطة زرقاء فاتحة.",
+          frameY: 16,
+          frameH: 32,
+          frameRx: 16,
+          pulseWidth: 3.2,
+          pulseColor: BLUE_PULSE,
+          endColor: BLUE_END
+        },
+        {
+          id: "02",
+          slug: "thick-blue",
+          nameAr: "نبض أسمك",
+          description: "الإطار والألوان كما في الأصلية، مع رفع سماكة النبض الأزرق إلى 4.2 لتوضيح المسار في المقاسات الصغيرة.",
+          frameY: 16,
+          frameH: 32,
+          frameRx: 16,
+          pulseWidth: 4.2,
+          pulseColor: BLUE_PULSE,
+          endColor: BLUE_END
+        },
+        {
+          id: "03",
+          slug: "taller-blue",
+          nameAr: "إطار أطول",
+          description: "النبض والألوان كما في الأصلية، مع رفع ارتفاع الإطار إلى 38 ونصف قطره إلى 19 لإتاحة فراغ رأسي أوسع.",
+          frameY: 13,
+          frameH: 38,
+          frameRx: 19,
+          pulseWidth: 3.2,
+          pulseColor: BLUE_PULSE,
+          endColor: BLUE_END
+        },
+        {
+          id: "04",
+          slug: "teal",
+          nameAr: "نبض فيروزي",
+          description: "الإطار والسماكة كما في الأصلية، مع تبديل لون النبض إلى الفيروزي ولون النهاية إلى الفيروزي الفاتح.",
+          frameY: 16,
+          frameH: 32,
+          frameRx: 16,
+          pulseWidth: 3.2,
+          pulseColor: TEAL_PULSE,
+          endColor: TEAL_END
+        },
+        {
+          id: "05",
+          slug: "taller-thick-blue",
+          nameAr: "أطول وأسمك",
+          description: "تجمع بين الإطار الأطول بارتفاع 38 وسماكة النبض الأزرق 4.2 لثبات بصري أعلى في الأحجام الصغيرة.",
+          frameY: 13,
+          frameH: 38,
+          frameRx: 19,
+          pulseWidth: 4.2,
+          pulseColor: BLUE_PULSE,
+          endColor: BLUE_END
+        },
+        {
+          id: "06",
+          slug: "taller-thick-teal",
+          nameAr: "أطول وأسمك فيروزي",
+          description: "تجمع بين الإطار الأطول بارتفاع 38 والنبض الفيروزي بسماكة 4.2 مع نهاية فيروزية فاتحة.",
+          frameY: 13,
+          frameH: 38,
+          frameRx: 19,
+          pulseWidth: 4.2,
+          pulseColor: TEAL_PULSE,
+          endColor: TEAL_END
+        }
+      ];
+
+      var state = {
+        selectedIndex: 0,
+        previewTheme: "light"
+      };
+
+      var tbody = document.getElementById("compare-tbody");
+      var themeSwitch = document.getElementById("theme-switch");
+      var inspectorStage = document.getElementById("inspector-stage");
+      var inspectorNumber = document.getElementById("inspector-number");
+      var inspectorTitle = document.getElementById("inspector-title");
+      var inspectorDesc = document.getElementById("inspector-desc");
+      var specFrame = document.getElementById("spec-frame");
+      var specStroke = document.getElementById("spec-stroke");
+      var inspectorPalette = document.getElementById("inspector-palette");
+      var winTitleIcon = document.getElementById("win-title-icon");
+      var downloadBtn = document.getElementById("download-btn");
+      var downloadStatus = document.getElementById("download-status");
+
+      var rowElements = [];
+      var statusTimer = null;
+
+      function escapeXml(value) {
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function buildSvgElements(variant, indent) {
+        var pad = indent || "";
+        return [
+          pad + '<rect x="6" y="' + variant.frameY + '" width="52" height="' + variant.frameH + '" rx="' + variant.frameRx + '" stroke="' + FRAME_COLOR + '" stroke-width="' + FRAME_STROKE + '" fill="none"/>',
+          pad + '<path d="' + PULSE_PATH + '" stroke="' + variant.pulseColor + '" stroke-width="' + variant.pulseWidth + '" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+          pad + '<circle cx="48.5" cy="32" r="2.6" fill="' + variant.endColor + '"/>'
+        ].join(indent ? "\n" : "");
+      }
+
+      function buildInlineSvg(variant, sizePx) {
+        return (
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="' +
+          sizePx +
+          '" height="' +
+          sizePx +
+          '" fill="none" aria-hidden="true">' +
+          buildSvgElements(variant, "") +
+          "</svg>"
+        );
+      }
+
+      function buildStandaloneSvg(variant) {
+        return [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Advanced Oracle Tracer - ' + escapeXml(variant.slug) + '">',
+          "  <title>Advanced Oracle Tracer - " + escapeXml(variant.nameAr) + " (" + escapeXml(variant.id) + ")</title>",
+          "  <desc>" + escapeXml(variant.description) + "</desc>",
+          buildSvgElements(variant, "  "),
+          "</svg>",
+          ""
+        ].join("\n");
+      }
+
+      function renderTable() {
+        tbody.innerHTML = "";
+        rowElements = VARIANTS.map(function (variant, index) {
+          var tr = document.createElement("tr");
+          var isSelected = index === state.selectedIndex;
+          tr.className = "variant-row";
+          tr.setAttribute("role", "row");
+          tr.setAttribute("aria-selected", isSelected ? "true" : "false");
+          tr.setAttribute("aria-labelledby", "variant-num-" + variant.id + " variant-name-" + variant.id);
+          tr.tabIndex = isSelected ? 0 : -1;
+          tr.dataset.index = String(index);
+
+          var iconCells = TABLE_SIZES.map(function (px) {
+            return (
+              '<td role="gridcell" class="icon-cell col-' + px + '">' +
+                '<div class="icon-frame">' + buildInlineSvg(variant, px) + "</div>" +
+              "</td>"
+            );
+          }).join("");
+
+          tr.innerHTML =
+            '<td role="gridcell" class="col-num" id="variant-num-' + variant.id + '"><span dir="ltr">' + variant.id + "</span></td>" +
+            '<td role="gridcell" class="col-name"><span class="variant-name" id="variant-name-' + variant.id + '">' + escapeXml(variant.nameAr) + "</span></td>" +
+            iconCells;
+
+          tr.addEventListener("click", function () {
+            selectVariant(index, false);
+          });
+
+          tr.addEventListener("keydown", function (event) {
+            handleRowKeydown(event, index);
+          });
+
+          tbody.appendChild(tr);
+          return tr;
+        });
+      }
+
+      function handleRowKeydown(event, index) {
+        var total = VARIANTS.length;
+        var nextIndex = null;
+
+        switch (event.key) {
+          case "ArrowDown":
+            nextIndex = Math.min(total - 1, index + 1);
+            break;
+          case "ArrowUp":
+            nextIndex = Math.max(0, index - 1);
+            break;
+          case "Home":
+            nextIndex = 0;
+            break;
+          case "End":
+            nextIndex = total - 1;
+            break;
+          case "Enter":
+          case " ":
+            event.preventDefault();
+            selectVariant(index, false);
+            return;
+          default:
+            return;
+        }
+
+        event.preventDefault();
+        selectVariant(nextIndex, true);
+      }
+
+      function renderInspector() {
+        var variant = VARIANTS[state.selectedIndex];
+
+        inspectorStage.innerHTML = buildInlineSvg(variant, 180);
+        inspectorStage.setAttribute(
+          "aria-label",
+          "معاينة النسخة " + variant.id + " — " + variant.nameAr + " بحجم 180 بكسل"
+        );
+
+        inspectorNumber.textContent = variant.id + " / 0" + VARIANTS.length;
+        inspectorTitle.textContent = variant.nameAr;
+        inspectorDesc.textContent = variant.description;
+        specFrame.textContent = "y=" + variant.frameY + " h=" + variant.frameH + " rx=" + variant.frameRx;
+        specStroke.textContent = "stroke-width " + variant.pulseWidth;
+
+        var swatches = [
+          { role: "الإطار", hex: FRAME_COLOR },
+          { role: "النبض", hex: variant.pulseColor },
+          { role: "النهاية", hex: variant.endColor }
+        ];
+
+        inspectorPalette.innerHTML = swatches.map(function (item) {
+          return (
+            '<div class="swatch-card">' +
+              '<div class="swatch-top">' +
+                '<span class="swatch-box" style="background-color:' + item.hex + ';"></span>' +
+                '<span class="swatch-role">' + item.role + "</span>" +
+              "</div>" +
+              '<span class="swatch-hex" dir="ltr">' + item.hex + "</span>" +
+            "</div>"
+          );
+        }).join("");
+
+        winTitleIcon.innerHTML = buildInlineSvg(variant, 16);
+      }
+
+      function selectVariant(index, moveFocus) {
+        if (index < 0 || index >= VARIANTS.length) {
+          return;
+        }
+        state.selectedIndex = index;
+
+        rowElements.forEach(function (tr, i) {
+          var isSelected = i === index;
+          tr.setAttribute("aria-selected", isSelected ? "true" : "false");
+          tr.tabIndex = isSelected ? 0 : -1;
+        });
+
+        clearDownloadStatus();
+        renderInspector();
+
+        if (moveFocus && rowElements[index]) {
+          rowElements[index].focus();
+        }
+      }
+
+      function applyPreviewTheme(theme) {
+        if (theme !== "light" && theme !== "dark") {
+          return;
+        }
+        state.previewTheme = theme;
+        document.documentElement.setAttribute("data-preview-theme", theme);
+
+        var buttons = themeSwitch.querySelectorAll("button[data-theme]");
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.dataset.theme === theme ? "true" : "false");
+        });
+      }
+
+      function clearDownloadStatus() {
+        if (statusTimer) {
+          window.clearTimeout(statusTimer);
+          statusTimer = null;
+        }
+        downloadStatus.textContent = "";
+      }
+
+      function downloadSelectedSvg() {
+        var variant = VARIANTS[state.selectedIndex];
+        var svgContent = buildStandaloneSvg(variant);
+        var filename = "advanced-oracle-tracer-pulse-" + variant.id + "-" + variant.slug + ".svg";
+
+        try {
+          var blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          window.setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1200);
+
+          clearDownloadStatus();
+          downloadStatus.textContent = "تم تنزيل: " + filename;
+          statusTimer = window.setTimeout(function () {
+            downloadStatus.textContent = "";
+            statusTimer = null;
+          }, 4000);
+        } catch (err) {
+          clearDownloadStatus();
+          downloadStatus.textContent = "تعذّر تنزيل الملف في هذا المتصفح";
+        }
+      }
+
+      themeSwitch.addEventListener("click", function (event) {
+        var btn = event.target.closest("button[data-theme]");
+        if (btn) {
+          applyPreviewTheme(btn.dataset.theme);
+        }
+      });
+
+      downloadBtn.addEventListener("click", downloadSelectedSvg);
+
+      renderTable();
+      applyPreviewTheme(state.previewTheme);
+      renderInspector();
+    })();
+  </script>
+</body>
+</html>

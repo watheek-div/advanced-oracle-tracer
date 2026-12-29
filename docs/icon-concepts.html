@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Oracle Tracer — مفاهيم أيقونة التطبيق</title>
+  <style>
+    :root {
+      --canvas: #f4f7fa;
+      --surface: #ffffff;
+      --surface-subtle: #eaf0f5;
+      --border: #d4dfe9;
+      --border-strong: #b6c5d4;
+      --navy: #0f2236;
+      --navy-secondary: #2c435b;
+      --muted: #5a6f84;
+      --accent: #0e7c7b;
+      --accent-hover: #0a6160;
+      --accent-tint: #e6f3f3;
+      --accent-border: #0e7c7b;
+
+      --preview-bg: #ffffff;
+      --preview-border: #d4dfe9;
+      --preview-label: #5a6f84;
+
+      --font-sans: "Segoe UI", Tahoma, Arial, sans-serif;
+      --radius-lg: 10px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--canvas);
+      color: var(--navy);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 14px 26px 18px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .page-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .header-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-en {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      unicode-bidi: isolate;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--navy);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .header-note {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(390px, 0.92fr);
+      gap: 22px;
+      align-items: stretch;
+      flex: 1;
+    }
+
+    /* Gallery Column */
+    .gallery-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 2px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .section-hint {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      flex: 1;
+    }
+
+    .concept-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px 14px 18px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 140ms ease, background-color 140ms ease;
+      min-height: 210px;
+      width: 100%;
+    }
+
+    .concept-card:hover {
+      border-color: var(--border-strong);
+      background-color: #fafcfd;
+    }
+
+    .concept-card[aria-checked="true"] {
+      border-color: var(--accent-border);
+      background-color: var(--accent-tint);
+    }
+
+    .concept-card[aria-checked="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 18px;
+      bottom: 0;
+      height: 3px;
+      background-color: var(--accent);
+    }
+
+    .card-index {
+      position: absolute;
+      top: 11px;
+      inset-inline-start: 13px;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      unicode-bidi: isolate;
+    }
+
+    .concept-card[aria-checked="true"] .card-index {
+      color: var(--accent);
+    }
+
+    .card-artwork {
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .card-artwork svg {
+      width: 88px;
+      height: 88px;
+      display: block;
+    }
+
+    .card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .card-name {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--navy);
+      line-height: 1.3;
+    }
+
+    .card-en {
+      font-size: 11.5px;
+      color: var(--muted);
+      unicode-bidi: isolate;
+    }
+
+    .gallery-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 2px 0;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .kbd-hint {
+      unicode-bidi: isolate;
+    }
+
+    /* Inspector Column */
+    .inspector-panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      min-width: 0;
+    }
+
+    .inspector-hero {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 18px;
+      align-items: center;
+    }
+
+    .preview-stage {
+      width: 180px;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--preview-bg);
+      border: 1px solid var(--preview-border);
+      border-radius: var(--radius-md);
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .preview-stage svg {
+      width: 160px;
+      height: 160px;
+      display: block;
+    }
+
+    .hero-details {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hero-kicker {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-number {
+      unicode-bidi: isolate;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+
+    .hero-subtitle-en {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+      unicode-bidi: isolate;
+      text-align: start;
+    }
+
+    .hero-description {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--navy-secondary);
+      line-height: 1.5;
+    }
+
+    .palette-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+
+    .swatch-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+    }
+
+    .swatch-box {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      border: 1px solid rgba(15, 34, 54, 0.14);
+      flex-shrink: 0;
+    }
+
+    .export-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .export-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background-color: var(--accent);
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+      align-self: flex-start;
+    }
+
+    .export-btn:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .export-btn svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .export-status {
+      margin: 0;
+      min-height: 16px;
+      font-size: 11.5px;
+      color: var(--accent);
+      unicode-bidi: isolate;
+    }
+
+    /* Controls & Dividers */
+    .inspector-block {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .block-label {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-subtle);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--navy-secondary);
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--navy);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--surface);
+      color: var(--navy);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+
+    .seg-chip {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid rgba(15, 34, 54, 0.22);
+      flex-shrink: 0;
+    }
+
+    /* Pixel Strip */
+    .pixel-strip {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 18px 9px;
+      background-color: var(--preview-bg);
+      border: 1px solid var(--preview-border);
+      border-radius: var(--radius-md);
+      transition: background-color 140ms ease, border-color 140ms ease;
+      flex-wrap: wrap;
+    }
+
+    .pixel-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pixel-frame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 64px;
+    }
+
+    .pixel-frame svg {
+      display: block;
+    }
+
+    .pixel-label {
+      font-size: 11px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--preview-label);
+      unicode-bidi: isolate;
+      transition: color 140ms ease;
+    }
+
+    /* Mock Windows Context */
+    .win-context {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      --win-bar-bg: #f3f6f9;
+      --win-bar-fg: #1b2838;
+      --win-bar-muted: #5b6d80;
+      --win-bar-border: #d0dae4;
+      --win-ctrl-hover: #e2e8ef;
+      --win-taskbar-bg: #eef2f6;
+      --win-taskbar-border: #cdd7e2;
+      --win-active-bg: #dde6f0;
+      --win-active-line: #0e7c7b;
+      --win-stub: #c2ceda;
+      --win-clock: #273748;
+    }
+
+    .win-context[data-win-theme="dark"] {
+      --win-bar-bg: #1e242c;
+      --win-bar-fg: #f0f4f8;
+      --win-bar-muted: #a6b4c3;
+      --win-bar-border: #333e4b;
+      --win-ctrl-hover: #2d3642;
+      --win-taskbar-bg: #1a2027;
+      --win-taskbar-border: #2e3844;
+      --win-active-bg: #29333f;
+      --win-active-line: #2ce0af;
+      --win-stub: #435061;
+      --win-clock: #dce4ec;
+    }
+
+    .win-frame {
+      border: 1px solid var(--win-bar-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    .win-titlebar {
+      height: 36px;
+      padding: 0 0 0 12px;
+      background-color: var(--win-bar-bg);
+      color: var(--win-bar-fg);
+      border-bottom: 1px solid var(--win-bar-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .win-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .win-title-icon {
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .win-title-icon svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .win-title-text {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--win-bar-fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .win-controls {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      flex-shrink: 0;
+    }
+
+    .win-ctrl {
+      width: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--win-bar-muted);
+    }
+
+    .win-ctrl svg {
+      width: 10px;
+      height: 10px;
+      display: block;
+    }
+
+    .win-taskbar {
+      height: 44px;
+      padding: 0 14px;
+      background-color: var(--win-taskbar-bg);
+      border-top: 1px solid var(--win-taskbar-border);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .taskbar-items {
+      grid-column: 2;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .taskbar-stub {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+    }
+
+    .taskbar-stub-shape {
+      width: 18px;
+      height: 18px;
+      background-color: var(--win-stub);
+      border-radius: 3px;
+    }
+
+    .taskbar-stub-shape--round {
+      border-radius: 999px;
+    }
+
+    .taskbar-active-app {
+      position: relative;
+      width: 38px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--win-active-bg);
+      border-radius: 5px;
+    }
+
+    .taskbar-active-app svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+
+    .taskbar-active-app::after {
+      content: "";
+      position: absolute;
+      bottom: 2px;
+      left: 11px;
+      right: 11px;
+      height: 2px;
+      background-color: var(--win-active-line);
+    }
+
+    .taskbar-tray {
+      grid-column: 3;
+      justify-self: end;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.2;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--win-clock);
+    }
+
+    .taskbar-meta {
+      margin: 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr) 410px;
+        gap: 16px;
+      }
+
+      .app-shell {
+        padding: 16px 18px 22px;
+      }
+
+      .inspector-hero {
+        grid-template-columns: 168px minmax(0, 1fr);
+        gap: 14px;
+      }
+
+      .preview-stage {
+        width: 168px;
+        height: 168px;
+      }
+
+      .preview-stage svg {
+        width: 148px;
+        height: 148px;
+      }
+
+      .concept-card {
+        min-height: 192px;
+        padding: 18px 10px 16px;
+      }
+
+      .card-artwork {
+        width: 84px;
+        height: 84px;
+      }
+
+      .card-artwork svg {
+        width: 78px;
+        height: 78px;
+      }
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .gallery-grid {
+        flex: initial;
+      }
+
+      .concept-card {
+        min-height: 176px;
+      }
+
+      .inspector-hero {
+        grid-template-columns: 184px minmax(0, 1fr);
+      }
+
+      .preview-stage {
+        width: 184px;
+        height: 184px;
+      }
+
+      .preview-stage svg {
+        width: 160px;
+        height: 160px;
+      }
+    }
+
+    @media (max-width: 580px) {
+      .app-shell {
+        padding: 14px 14px 20px;
+        gap: 14px;
+      }
+
+      .page-title {
+        font-size: 20px;
+      }
+
+      .gallery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .concept-card {
+        min-height: 162px;
+        padding: 18px 10px 14px;
+      }
+
+      .inspector-panel {
+        padding: 16px;
+      }
+
+      .inspector-hero {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+      }
+
+      .hero-details {
+        align-items: center;
+      }
+
+      .hero-subtitle-en {
+        text-align: center;
+      }
+
+      .palette-row {
+        justify-content: center;
+      }
+
+      .export-row {
+        align-items: center;
+      }
+
+      .export-btn {
+        align-self: center;
+      }
+
+      .pixel-strip {
+        justify-content: center;
+        gap: 14px;
+        padding: 14px 12px 12px;
+      }
+
+      .taskbar-tray {
+        display: none;
+      }
+
+      .win-taskbar {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+
+      .taskbar-items {
+        grid-column: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="page-header">
+      <div class="header-titles">
+        <span class="brand-en" dir="ltr">Advanced Oracle Tracer</span>
+        <h1 class="page-title">مفاهيم أيقونة التطبيق</h1>
+      </div>
+      <p class="header-note">معرض ستة مقترحات بصرية مستقلة لتطبيق Windows — رسم متجهي مسطّح بالكامل</p>
+    </header>
+
+    <main class="workspace">
+      <section class="gallery-section" aria-labelledby="gallery-heading">
+        <div class="section-head">
+          <h2 id="gallery-heading" class="section-title">المقترحات الستة</h2>
+          <p class="section-hint">اختر أيقونة لفحصها بالأحجام القياسية</p>
+        </div>
+
+        <div id="gallery-grid" class="gallery-grid" role="radiogroup" aria-label="اختيار مفهوم الأيقونة"></div>
+
+        <div class="gallery-footer">
+          <span>ملف عرض محلي مستقل — يعمل دون اتصال</span>
+          <span class="kbd-hint">الأسهم للتنقل · Enter / Space للاختيار</span>
+        </div>
+      </section>
+
+      <aside class="inspector-panel" aria-labelledby="inspector-title">
+        <div class="inspector-hero">
+          <div class="preview-stage" id="hero-stage" role="img" aria-label="معاينة كبيرة للأيقونة المختارة"></div>
+
+          <div class="hero-details">
+            <div class="hero-kicker">
+              <span class="hero-number" id="inspector-number" dir="ltr">01 / 06</span>
+              <span>المفهوم المختار</span>
+            </div>
+            <h2 class="hero-title" id="inspector-title">نبض الأسطوانة</h2>
+            <p class="hero-subtitle-en" id="inspector-en" dir="ltr">Cylinder Pulse</p>
+            <p class="hero-description" id="inspector-desc"></p>
+            <div class="palette-row" id="inspector-palette" aria-label="لوحة الألوان"></div>
+            <div class="export-row">
+              <button type="button" class="export-btn" id="export-btn">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 2.5v7.5"/>
+                  <path d="M5 7.5L8 10.5l3-3"/>
+                  <path d="M3 13h10"/>
+                </svg>
+                <span>تصدير SVG للمختارة</span>
+              </button>
+              <p class="export-status" id="export-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-block">
+          <div class="block-header">
+            <h3 class="block-label">الأحجام الفعلية بالبكسل</h3>
+            <div class="segmented-group" id="bg-switch" role="group" aria-label="خلفية المعاينة">
+              <button type="button" class="seg-btn" data-bg="white" aria-pressed="true">
+                <span class="seg-chip" style="background-color:#ffffff;"></span>
+                <span>أبيض</span>
+              </button>
+              <button type="button" class="seg-btn" data-bg="pale" aria-pressed="false">
+                <span class="seg-chip" style="background-color:#eaf0f5;"></span>
+                <span>فاتح</span>
+              </button>
+              <button type="button" class="seg-btn" data-bg="navy" aria-pressed="false">
+                <span class="seg-chip" style="background-color:#162638;"></span>
+                <span>كحلي</span>
+              </button>
+              <button type="button" class="seg-btn" data-bg="dark" aria-pressed="false">
+                <span class="seg-chip" style="background-color:#1c2229;"></span>
+                <span>داكن</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pixel-strip" id="pixel-strip" aria-label="شريط الأحجام القياسية من 16 إلى 64 بكسل"></div>
+        </div>
+
+        <div class="inspector-block">
+          <div class="block-header">
+            <h3 class="block-label">سياق نظام Windows</h3>
+            <div class="segmented-group" id="win-theme-switch" role="group" aria-label="سمة شريط العنوان والمهام">
+              <button type="button" class="seg-btn" data-win-theme="light" aria-pressed="true">فاتح</button>
+              <button type="button" class="seg-btn" data-win-theme="dark" aria-pressed="false">داكن</button>
+            </div>
+          </div>
+
+          <div class="win-context" id="win-context" data-win-theme="light">
+            <div class="win-frame" aria-label="محاكاة شريط عنوان النافذة وشريط المهام">
+              <div class="win-titlebar">
+                <div class="win-title-left">
+                  <div class="win-title-icon" id="win-title-icon" aria-hidden="true"></div>
+                  <span class="win-title-text">Advanced Oracle Tracer</span>
+                </div>
+                <div class="win-controls" aria-hidden="true">
+                  <span class="win-ctrl">
+                    <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">
+                      <line x1="1" y1="5" x2="9" y2="5"/>
+                    </svg>
+                  </span>
+                  <span class="win-ctrl">
+                    <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">
+                      <rect x="1.5" y="1.5" width="7" height="7"/>
+                    </svg>
+                  </span>
+                  <span class="win-ctrl">
+                    <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">
+                      <line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/>
+                      <line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/>
+                    </svg>
+                  </span>
+                </div>
+              </div>
+
+              <div class="win-taskbar">
+                <div class="taskbar-items" aria-hidden="true">
+                  <div class="taskbar-stub"><div class="taskbar-stub-shape"></div></div>
+                  <div class="taskbar-active-app" id="win-taskbar-icon"></div>
+                  <div class="taskbar-stub"><div class="taskbar-stub-shape taskbar-stub-shape--round"></div></div>
+                </div>
+                <div class="taskbar-tray" aria-hidden="true">
+                  <span>11:42</span>
+                  <span>29/12</span>
+                </div>
+              </div>
+            </div>
+            <p class="taskbar-meta">شريط العنوان بحجم <span dir="ltr">16×16</span> وشريط المهام بحجم <span dir="ltr">24×24</span> بكسل</p>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var PIXEL_SIZES = [16, 24, 32, 48, 64];
+
+      var BG_PRESETS = {
+        white: { bg: "#ffffff", border: "#d4dfe9", label: "#5a6f84" },
+        pale:  { bg: "#eaf0f5", border: "#c7d4e0", label: "#43596f" },
+        navy:  { bg: "#162638", border: "#263b52", label: "#b8c7d6" },
+        dark:  { bg: "#1c2229", border: "#303a46", label: "#b5c0cc" }
+      };
+
+      var CONCEPTS = [
+        {
+          id: "01",
+          slug: "cylinder-pulse",
+          nameAr: "نبض الأسطوانة",
+          nameEn: "Cylinder Pulse",
+          description: "أسطوانة بيانات كحلية داكنة يخترقها نبض تتبّع بلون النعناع عبر فراغ سالب حاد يفصل نصفيها بوضوح تام في المقاسات الصغيرة.",
+          palette: ["#224E78", "#4D8CC0", "#2CE0AF"],
+          markup: [
+            '<ellipse cx="32" cy="11" rx="19" ry="5.5" fill="#4D8CC0"/>',
+            '<path d="M13 15A19 5.5 0 0 0 51 15V33H41.51L38 36.51L26 24.51L17.51 33H13Z" fill="#224E78"/>',
+            '<path d="M13 45H22.49L26 41.49L38 53.49L46.49 45H51V53A19 5.5 0 0 1 13 53Z" fill="#1A3E61"/>',
+            '<path d="M6 36H18.76L26 28.76L38 40.76L42.76 36H58V42H45.24L38 49.24L26 37.24L21.24 42H6Z" fill="#2CE0AF"/>'
+          ].join("")
+        },
+        {
+          id: "02",
+          slug: "trace-ribbon-t",
+          nameAr: "شريط التتبّع",
+          nameEn: "Trace Ribbon T",
+          description: "شريط تتبّع هندسي مطوي بلون الكوبالت يشكّل حرف T عبر شق قطري نظيف بزاوية 45 درجة يبرز مسار التنفيذ المترابط.",
+          palette: ["#60A8FF", "#2565E2", "#1A4FBD"],
+          markup: [
+            '<path d="M8 10H37L23 24H8Z" fill="#60A8FF"/>',
+            '<path d="M42 10H56V24H38V14Z" fill="#1A4FBD"/>',
+            '<path d="M25 27L39 13V46L25 54Z" fill="#2565E2"/>'
+          ].join("")
+        },
+        {
+          id: "03",
+          slug: "data-layers",
+          nameAr: "طبقات البيانات",
+          nameEn: "Stacked Data Layers",
+          description: "ثلاث طبقات بيانات مائلة ومتدرجة باللون القرمزي الدافئ، تفصل بينها مساحات هواء دقيقة تعبّر عن لقطات التنفيذ المتعاقبة.",
+          palette: ["#FF7A52", "#E04724", "#BD3219"],
+          markup: [
+            '<path d="M19 10H58L52 21.5H13Z" fill="#FF7A52"/>',
+            '<path d="M15.5 26.5H54.5L48.5 38H9.5Z" fill="#E04724"/>',
+            '<path d="M12 43H51L45 54.5H6Z" fill="#BD3219"/>'
+          ].join("")
+        },
+        {
+          id: "04",
+          slug: "wave-magnifier",
+          nameAr: "عدسة الموجة",
+          nameEn: "Waveform Magnifier",
+          description: "عدسة فحص فيروزية صلبة تشقّها موجة قياس بالفراغ السالب تكشف لون الخلفية مباشرة مع مقبض هندسي واضح القراءة.",
+          palette: ["#1FBAB0", "#16A199", "#0F7E80"],
+          markup: [
+            '<path d="M7.27 22.8A19 19 0 0 1 44.73 22.8H36.67L32 27.47L20 15.47L12.67 22.8Z" fill="#1FBAB0"/>',
+            '<path d="M44.73 29.2A19 19 0 0 1 7.27 29.2H15.33L20 24.53L32 36.53L39.33 29.2Z" fill="#16A199"/>',
+            '<path d="M45.05 38.55L56.25 49.75A4.6 4.6 0 0 1 49.75 56.25L38.55 45.05Z" fill="#0F7E80"/>'
+          ].join("")
+        },
+        {
+          id: "05",
+          slug: "monogram-a",
+          nameAr: "أحادي الحرف A",
+          nameEn: "Geometric A Monogram",
+          description: "حرف A هندسي باللون النيلي مع قطع مسار جريء يفصل العارضة البنفسجية الفاتحة والساق اليمنى في تكوين متوازن وقوي.",
+          palette: ["#464AC9", "#898BFF"],
+          markup: [
+            '<path d="M26.5 8H37.5L48.33 34H35.33L32 26L19.5 56H6.5Z" fill="#464AC9"/>',
+            '<path d="M31.08 39H50.42L57.5 56H44.5L40.75 47H27.75Z" fill="#898BFF"/>'
+          ].join("")
+        },
+        {
+          id: "06",
+          slug: "trace-file",
+          nameAr: "ملف التتبّع",
+          nameEn: "Abstract Trace File",
+          description: "مستند تتبّع باللون الكهرماني الدافئ بطيّة زاوية كحلية، يحتضن ثلاثة أشرطة شلال زمني متدرجة تمثل تسلسل الاستدعاءات.",
+          palette: ["#EAA017", "#173352"],
+          markup: [
+            '<path d="M16 7H36L52 23V53A4 4 0 0 1 48 57H16A4 4 0 0 1 12 53V11A4 4 0 0 1 16 7Z" fill="#EAA017"/>',
+            '<path d="M36 7V19A4 4 0 0 0 40 23H52Z" fill="#173352"/>',
+            '<rect x="19" y="25" width="13" height="6" rx="3" fill="#173352"/>',
+            '<rect x="24" y="35" width="21" height="6" rx="3" fill="#173352"/>',
+            '<rect x="30" y="45" width="11" height="6" rx="3" fill="#173352"/>'
+          ].join("")
+        }
+      ];
+
+      var state = {
+        selectedIndex: 0,
+        bgKey: "white",
+        winTheme: "light"
+      };
+
+      var galleryGrid = document.getElementById("gallery-grid");
+      var heroStage = document.getElementById("hero-stage");
+      var inspectorNumber = document.getElementById("inspector-number");
+      var inspectorTitle = document.getElementById("inspector-title");
+      var inspectorEn = document.getElementById("inspector-en");
+      var inspectorDesc = document.getElementById("inspector-desc");
+      var inspectorPalette = document.getElementById("inspector-palette");
+      var pixelStrip = document.getElementById("pixel-strip");
+      var winContext = document.getElementById("win-context");
+      var winTitleIcon = document.getElementById("win-title-icon");
+      var winTaskbarIcon = document.getElementById("win-taskbar-icon");
+      var bgSwitch = document.getElementById("bg-switch");
+      var winThemeSwitch = document.getElementById("win-theme-switch");
+      var exportBtn = document.getElementById("export-btn");
+      var exportStatus = document.getElementById("export-status");
+
+      var cardButtons = [];
+      var statusTimer = null;
+
+      function buildInlineSvg(concept, sizePx) {
+        var sizeAttr = sizePx ? ' width="' + sizePx + '" height="' + sizePx + '"' : "";
+        return (
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"' +
+          sizeAttr +
+          ' aria-hidden="true">' +
+          concept.markup +
+          "</svg>"
+        );
+      }
+
+      function escapeXml(value) {
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function buildStandaloneSvg(concept) {
+        var indented = concept.markup
+          .replace(/></g, ">\n  <");
+        return [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="Advanced Oracle Tracer - ' + escapeXml(concept.nameEn) + '">',
+          "  <title>Advanced Oracle Tracer - " + escapeXml(concept.nameEn) + " (" + escapeXml(concept.nameAr) + ")</title>",
+          "  <desc>" + escapeXml(concept.description) + "</desc>",
+          "  " + indented,
+          "</svg>",
+          ""
+        ].join("\n");
+      }
+
+      function renderGallery() {
+        galleryGrid.innerHTML = "";
+        cardButtons = CONCEPTS.map(function (concept, index) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "concept-card";
+          btn.setAttribute("role", "radio");
+          btn.setAttribute("aria-checked", index === state.selectedIndex ? "true" : "false");
+          btn.setAttribute("aria-label", concept.id + " — " + concept.nameAr + " (" + concept.nameEn + ")");
+          btn.tabIndex = index === state.selectedIndex ? 0 : -1;
+          btn.dataset.index = String(index);
+
+          btn.innerHTML =
+            '<span class="card-index" dir="ltr">' + concept.id + "</span>" +
+            '<span class="card-artwork" aria-hidden="true">' + buildInlineSvg(concept, 88) + "</span>" +
+            '<span class="card-meta">' +
+              '<span class="card-name">' + concept.nameAr + "</span>" +
+              '<span class="card-en" dir="ltr">' + concept.nameEn + "</span>" +
+            "</span>";
+
+          btn.addEventListener("click", function () {
+            selectConcept(index, false);
+          });
+
+          btn.addEventListener("keydown", function (event) {
+            handleGalleryKeydown(event, index);
+          });
+
+          galleryGrid.appendChild(btn);
+          return btn;
+        });
+      }
+
+      function handleGalleryKeydown(event, index) {
+        var total = CONCEPTS.length;
+        var cols = window.matchMedia("(max-width: 580px)").matches ? 2 : 3;
+        var nextIndex = null;
+
+        // Visual RTL order: ArrowLeft advances forward (right-to-left), ArrowRight moves backward
+        switch (event.key) {
+          case "ArrowLeft":
+            nextIndex = (index + 1) % total;
+            break;
+          case "ArrowRight":
+            nextIndex = (index - 1 + total) % total;
+            break;
+          case "ArrowDown":
+            nextIndex = index + cols < total ? index + cols : index;
+            break;
+          case "ArrowUp":
+            nextIndex = index - cols >= 0 ? index - cols : index;
+            break;
+          case "Home":
+            nextIndex = 0;
+            break;
+          case "End":
+            nextIndex = total - 1;
+            break;
+          default:
+            return;
+        }
+
+        event.preventDefault();
+        selectConcept(nextIndex, true);
+      }
+
+      function renderInspector() {
+        var concept = CONCEPTS[state.selectedIndex];
+
+        heroStage.innerHTML = buildInlineSvg(concept, 160);
+        heroStage.setAttribute(
+          "aria-label",
+          "معاينة كبيرة لمفهوم " + concept.nameAr + " (" + concept.nameEn + ") بحجم 160 بكسل"
+        );
+
+        inspectorNumber.textContent = concept.id + " / 0" + CONCEPTS.length;
+        inspectorTitle.textContent = concept.nameAr;
+        inspectorEn.textContent = concept.nameEn;
+        inspectorDesc.textContent = concept.description;
+
+        inspectorPalette.innerHTML = concept.palette.map(function (hex) {
+          return (
+            '<span class="swatch-item" dir="ltr">' +
+              '<span class="swatch-box" style="background-color:' + hex + ';"></span>' +
+              "<span>" + hex + "</span>" +
+            "</span>"
+          );
+        }).join("");
+
+        pixelStrip.innerHTML = PIXEL_SIZES.map(function (px) {
+          return (
+            '<div class="pixel-slot">' +
+              '<div class="pixel-frame">' + buildInlineSvg(concept, px) + "</div>" +
+              '<span class="pixel-label" dir="ltr">' + px + "×" + px + "</span>" +
+            "</div>"
+          );
+        }).join("");
+
+        winTitleIcon.innerHTML = buildInlineSvg(concept, 16);
+        winTaskbarIcon.innerHTML = buildInlineSvg(concept, 24);
+      }
+
+      function selectConcept(index, moveFocus) {
+        if (index < 0 || index >= CONCEPTS.length) {
+          return;
+        }
+        state.selectedIndex = index;
+
+        cardButtons.forEach(function (btn, i) {
+          var isSelected = i === index;
+          btn.setAttribute("aria-checked", isSelected ? "true" : "false");
+          btn.tabIndex = isSelected ? 0 : -1;
+        });
+
+        clearExportStatus();
+        renderInspector();
+
+        if (moveFocus && cardButtons[index]) {
+          cardButtons[index].focus();
+        }
+      }
+
+      function applyPreviewBackground(bgKey) {
+        var preset = BG_PRESETS[bgKey];
+        if (!preset) {
+          return;
+        }
+        state.bgKey = bgKey;
+        document.documentElement.style.setProperty("--preview-bg", preset.bg);
+        document.documentElement.style.setProperty("--preview-border", preset.border);
+        document.documentElement.style.setProperty("--preview-label", preset.label);
+
+        var buttons = bgSwitch.querySelectorAll("button[data-bg]");
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.dataset.bg === bgKey ? "true" : "false");
+        });
+      }
+
+      function applyWindowsTheme(theme) {
+        if (theme !== "light" && theme !== "dark") {
+          return;
+        }
+        state.winTheme = theme;
+        winContext.setAttribute("data-win-theme", theme);
+
+        var buttons = winThemeSwitch.querySelectorAll("button[data-win-theme]");
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.dataset.winTheme === theme ? "true" : "false");
+        });
+      }
+
+      function clearExportStatus() {
+        if (statusTimer) {
+          window.clearTimeout(statusTimer);
+          statusTimer = null;
+        }
+        exportStatus.textContent = "";
+      }
+
+      function exportSelectedSvg() {
+        var concept = CONCEPTS[state.selectedIndex];
+        var svgContent = buildStandaloneSvg(concept);
+        var filename = "advanced-oracle-tracer-" + concept.id + "-" + concept.slug + ".svg";
+
+        try {
+          var blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          window.setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1200);
+
+          clearExportStatus();
+          exportStatus.textContent = "تم تصدير: " + filename;
+          statusTimer = window.setTimeout(function () {
+            exportStatus.textContent = "";
+            statusTimer = null;
+          }, 4000);
+        } catch (err) {
+          clearExportStatus();
+          exportStatus.textContent = "تعذّر التصدير في هذا المتصفح";
+        }
+      }
+
+      bgSwitch.addEventListener("click", function (event) {
+        var btn = event.target.closest("button[data-bg]");
+        if (btn) {
+          applyPreviewBackground(btn.dataset.bg);
+        }
+      });
+
+      winThemeSwitch.addEventListener("click", function (event) {
+        var btn = event.target.closest("button[data-win-theme]");
+        if (btn) {
+          applyWindowsTheme(btn.dataset.winTheme);
+        }
+      });
+
+      exportBtn.addEventListener("click", exportSelectedSvg);
+
+      renderGallery();
+      applyPreviewBackground(state.bgKey);
+      applyWindowsTheme(state.winTheme);
+      renderInspector();
+    })();
+  </script>
+</body>
+</html>
